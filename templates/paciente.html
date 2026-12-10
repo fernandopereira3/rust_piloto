@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="light overflow-x-hidden">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedFlow 2027 — App do Paciente</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef8ff',
+              100: '#d8eeff',
+              200: '#b9e0ff',
+              300: '#89ceff',
+              400: '#52b2ff',
+              500: '#2990ff',
+              600: '#1270f5',
+              700: '#0c5ae1',
+              800: '#1049b6',
+              900: '#14408f',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    /* Contenção global rigorosa para evitar qualquer transbordamento */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
+    /* Moldura padrão 9:16 responsiva para o app mobile */
+    .phone-frame-9-16 {
+      width: min(100%, 380px, calc(84vh * 9 / 16));
+      aspect-ratio: 9 / 16;
+    }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .mobile-screen-anim {
+      animation: fadeSlideUp 0.2s ease-out;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
+
+    body { transition: background-color 0.2s ease, color 0.2s ease; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-brand-500/20">
+
+  <!-- ================= BARRA SUPERIOR (APP PACIENTE + TEMA) ================= -->
+  <header class="sticky top-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+    <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Marca -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-brand-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-extrabold text-sm sm:text-base tracking-tight">MedFlow <span class="text-brand-600 dark:text-brand-400">2027</span></span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">
+              App Paciente
+            </span>
+          </div>
+          <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 truncate">
+            <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500 animate-pulse"></span>
+            Tempo Real • LGPD &amp; CFM
+          </p>
+        </div>
+      </div>
+
+      <!-- Ações da Barra Superior -->
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
+          <i data-lucide="stethoscope" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>Painel Clínico</span>
+        </a>
+
+        <!-- Botão Alternar Tema Light/Dark -->
+        <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition shrink-0">
+          <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
+          <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+          <span class="dark:hidden">Escuro</span>
+          <span class="hidden dark:inline">Claro</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ================= ÁREA PRINCIPAL: APP MOBILE DO PACIENTE ================= -->
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col overflow-x-hidden">
+    <section id="view-patient" class="w-full">
+      <!-- Moldura de Smartphone 9:16 Padrão -->
+      <div class="phone-frame-9-16 mx-auto rounded-[40px] border-[8px] border-slate-900 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col overflow-hidden relative shadow-2xl">
+
+        <!-- Barra de Status do Celular -->
+        <div class="shrink-0 flex items-center justify-between px-6 pt-2.5 pb-1.5 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-300 select-none">
+          <span>12:25</span>
+          <div class="w-20 h-4 bg-slate-900 dark:bg-slate-950 rounded-full"></div>
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="signal" class="w-3 h-3"></i>
+            <i data-lucide="wifi" class="w-3 h-3"></i>
+            <i data-lucide="battery-full" class="w-3.5 h-3.5"></i>
+          </div>
+        </div>
+
+        <!-- Cabeçalho do App do Paciente -->
+        <div class="shrink-0 px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="mobAvatar" class="w-9 h-9 shrink-0 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center">MC</div>
+            <div class="min-w-0">
+              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-none truncate" id="mobHeaderSub">MedFlow Paciente</p>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white leading-tight mt-0.5 truncate" id="mobHeaderTitle">Olá, Mariana</h2>
+            </div>
+          </div>
+          <span id="mobAgePill" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">34 anos</span>
+        </div>
+
+        <!-- Área Rolável das 4 Telas -->
+        <div id="mobScrollArea" class="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-4 min-w-0">
+
+          <!-- ========== TELA 1: INÍCIO ========== -->
+          <div id="mob-screen-home" class="mobile-screen-anim space-y-3.5 min-w-0">
+            <!-- Card Próxima Consulta -->
+            <div id="mobNextApptCard" class="w-full p-4 rounded-2xl bg-gradient-to-br from-brand-600 to-brand-700 text-white shadow-md space-y-3"></div>
+
+            <!-- Status da Fila em Tempo Real -->
+            <div id="mobQueueCard" class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2"></div>
+
+            <!-- Ações Rápidas -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <button type="button" onclick="switchPatientTab('book')" class="w-full max-w-full min-w-0 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-brand-400 text-left space-y-1.5 shadow-sm transition">
+                <div class="w-8 h-8 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                  <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                </div>
+                <p class="font-bold text-xs leading-tight">Nova Consulta</p>
+                <p class="text-[10px] text-slate-500 leading-tight">Agendamento 24/7</p>
+              </button>
+              <button type="button" onclick="switchPatientTab('health')" class="w-full max-w-full min-w-0 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 text-left space-y-1.5 shadow-sm transition">
+                <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                </div>
+                <p class="font-bold text-xs leading-tight">Receitas Digitais</p>
+                <p class="text-[10px] text-slate-500 leading-tight">Assinadas ICP-Brasil</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- ========== TELA 2: AGENDAR (STEPPER 4 ETAPAS) ========== -->
+          <div id="mob-screen-book" class="hidden mobile-screen-anim space-y-3.5 min-w-0">
+            <!-- Indicador de Etapas -->
+            <div class="w-full p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between text-[11px] font-bold mb-2">
+                <span id="wizardStepLabel" class="text-brand-600 dark:text-brand-400">Etapa 1 de 4</span>
+                <span id="wizardStepTitle" class="text-slate-500 truncate">Especialidade &amp; Convênio</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div id="wizardProgressBar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 25%"></div>
+              </div>
+            </div>
+
+            <form id="wizardForm" onsubmit="submitWizardBooking(event)" class="space-y-3 min-w-0">
+              <!-- Etapa 1: Especialidade, Médico e Convênio (SP) -->
+              <div id="wizard-step-1" class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Especialidade</label>
+                  <select id="wizSpecialty" onchange="updateWizardDoctors()" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <option value="Cardiologia">Cardiologia</option>
+                    <option value="Dermatologia">Dermatologia</option>
+                    <option value="Clínica Geral">Clínica Geral</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Profissional</label>
+                  <select id="wizDoctor" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Convênio (Estado de São Paulo)</label>
+                  <select id="wizPlan" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+                </div>
+              </div>
+
+              <!-- Etapa 2: Data e Horário -->
+              <div id="wizard-step-2" class="hidden w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Data da Consulta</label>
+                  <input type="date" id="wizDate" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold mb-1.5">Horários Disponíveis</label>
+                  <div id="wizTimeSlots" class="grid grid-cols-3 gap-2"></div>
+                </div>
+              </div>
+
+              <!-- Etapa 3: Dados do Paciente + Pré-Triagem -->
+              <div id="wizard-step-3" class="hidden w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">Nome Completo</label>
+                  <input type="text" id="wizName" placeholder="Ex: Rafael Oliveira" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+                <div class="grid grid-cols-12 gap-2">
+                  <div class="col-span-8">
+                    <label class="block text-[11px] font-bold mb-1">Nascimento (DD/MM/AAAA)</label>
+                    <input type="text" id="wizBirth" inputmode="numeric" maxlength="10" placeholder="15/04/1990" oninput="handleBirthDateInput(this, 'wizAge', 'wizBirthError')" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                    <p id="wizBirthError" class="hidden text-[10px] text-red-500 mt-0.5 font-semibold"></p>
+                  </div>
+                  <div class="col-span-4">
+                    <label class="block text-[11px] font-bold mb-1">Idade</label>
+                    <input type="number" id="wizAge" min="0" max="120" placeholder="36" oninput="handleAgeManualInput(this, 'wizBirth')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold mb-1">WhatsApp / Telefone</label>
+                  <input type="tel" id="wizPhone" inputmode="numeric" maxlength="15" placeholder="(11) 99999.9999" oninput="handlePhoneInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+
+                <div class="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                  <p class="text-[11px] font-bold text-violet-600 dark:text-violet-400">Pré-Triagem Inteligente (Opcional)</p>
+                  <textarea id="wizComplaint" rows="2" placeholder="Qual o motivo principal da consulta?" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input type="text" id="wizAllergies" placeholder="Alergias" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                    <input type="text" id="wizMeds" placeholder="Medicações" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                  </div>
+                  <label class="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 dark:bg-brand-950/30 text-brand-700 dark:text-brand-300 text-[11px] font-bold cursor-pointer hover:bg-brand-50 transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span id="wizExamLabel" class="truncate">Anexar Exame Anterior (PDF/JPG)</span>
+                    <input type="file" class="hidden" onchange="handleExamUpload(this)" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Etapa 4: Resumo -->
+              <div id="wizard-step-4" class="hidden w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2.5">
+                <h4 class="font-bold text-xs text-slate-900 dark:text-white">Confirme seu Agendamento</h4>
+                <div id="wizardSummaryBox" class="space-y-1.5 text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 p-3 rounded-xl"></div>
+              </div>
+
+              <!-- Botões de Navegação do Stepper -->
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" id="wizBtnPrev" onclick="prevWizardStep()" class="hidden w-full max-w-full min-w-0 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold transition">
+                  Voltar
+                </button>
+                <button type="button" id="wizBtnNext" onclick="nextWizardStep()" class="col-span-2 w-full max-w-full min-w-0 py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                  Continuar
+                </button>
+                <button type="submit" id="wizBtnSubmit" class="hidden w-full max-w-full min-w-0 py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                  Confirmar Consulta
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- ========== TELA 3: SAÚDE (CARTEIRA) ========== -->
+          <div id="mob-screen-health" class="hidden mobile-screen-anim space-y-3 min-w-0">
+            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
+              <button type="button" onclick="switchHealthSubTab('rx')" id="hsub-rx" class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate">Receitas</button>
+              <button type="button" onclick="switchHealthSubTab('exams')" id="hsub-exams" class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate">Exames</button>
+              <button type="button" onclick="switchHealthSubTab('history')" id="hsub-history" class="py-1.5 px-2 rounded-lg text-[11px] font-bold transition truncate">Histórico</button>
+            </div>
+            <div id="mobHealthContent" class="space-y-2.5 min-w-0"></div>
+          </div>
+
+          <!-- ========== TELA 4: PERFIL ========== -->
+          <div id="mob-screen-profile" class="hidden mobile-screen-anim space-y-3.5 min-w-0">
+            <!-- Trocar Paciente Ativo (para testes rápidos) -->
+            <div class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+              <label class="block text-[11px] font-bold text-slate-500">Visualizar App como:</label>
+              <select id="profPatientSwitcher" onchange="switchActivePatient(Number(this.value))" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+            </div>
+
+            <!-- Formulário de Edição do Perfil -->
+            <form onsubmit="savePatientProfile(event)" class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+              <h4 class="font-bold text-xs">Meus Dados Pessoais</h4>
+              <div>
+                <label class="block text-[11px] font-bold mb-1">Nome Completo</label>
+                <input type="text" id="profName" required class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div class="grid grid-cols-12 gap-2">
+                <div class="col-span-8">
+                  <label class="block text-[11px] font-bold mb-1">Nascimento (DD/MM/AAAA)</label>
+                  <input type="text" id="profBirth" inputmode="numeric" maxlength="10" placeholder="14/05/1992" oninput="handleBirthDateInput(this, 'profAge', 'profBirthError')" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                  <p id="profBirthError" class="hidden text-[10px] text-red-500 mt-0.5 font-semibold"></p>
+                </div>
+                <div class="col-span-4">
+                  <label class="block text-[11px] font-bold mb-1">Idade</label>
+                  <input type="number" id="profAge" min="0" max="120" required oninput="handleAgeManualInput(this, 'profBirth')" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold mb-1">Telefone / WhatsApp</label>
+                <input type="tel" id="profPhone" inputmode="numeric" maxlength="15" required oninput="handlePhoneInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold mb-1">Convênio (São Paulo)</label>
+                <select id="profPlan" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></select>
+              </div>
+              <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                Salvar Alterações
+              </button>
+            </form>
+
+            <!-- Selo LGPD -->
+            <div class="w-full p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 flex items-start gap-2.5 text-[11px] text-emerald-800 dark:text-emerald-300">
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0 mt-0.5"></i>
+              <p>Seus dados de saúde são criptografados (AES-256) e protegidos conforme a LGPD e normas do CFM.</p>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Barra de Navegação Inferior Fixa do Paciente (4 Abas) -->
+        <nav aria-label="Menu inferior do paciente" class="shrink-0 w-full grid grid-cols-4 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-1.5 py-2">
+          <button type="button" onclick="switchPatientTab('home')" id="btab-home" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
+            <i data-lucide="home" class="w-5 h-5 shrink-0"></i>
+            <span class="text-[10px] font-bold truncate max-w-full">Início</span>
+          </button>
+          <button type="button" onclick="switchPatientTab('book')" id="btab-book" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
+            <i data-lucide="calendar-plus" class="w-5 h-5 shrink-0"></i>
+            <span class="text-[10px] font-bold truncate max-w-full">Agendar</span>
+          </button>
+          <button type="button" onclick="switchPatientTab('health')" id="btab-health" class="relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
+            <i data-lucide="heart-pulse" class="w-5 h-5 shrink-0"></i>
+            <span class="text-[10px] font-bold truncate max-w-full">Saúde</span>
+            <span id="healthBadge" class="hidden absolute top-0.5 right-3 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[9px] font-extrabold flex items-center justify-center">0</span>
+          </button>
+          <button type="button" onclick="switchPatientTab('profile')" id="btab-profile" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
+            <i data-lucide="user-round" class="w-5 h-5 shrink-0"></i>
+            <span class="text-[10px] font-bold truncate max-w-full">Perfil</span>
+          </button>
+        </nav>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MODAIS ================= -->
+
+  <!-- Modal 1: Check-in QR Code -->
+  <div id="modalCheckin" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-[350px] p-5 shadow-2xl space-y-4 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+        <i data-lucide="scan-line" class="w-6 h-6"></i>
+      </div>
+      <div>
+        <h3 class="font-extrabold text-base">Check-in Digital via QR Code</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Confirme sua chegada à clínica para entrar automaticamente na fila.</p>
+      </div>
+      <div class="w-36 h-36 mx-auto rounded-2xl border-2 border-dashed border-brand-500 bg-slate-50 dark:bg-slate-800 flex flex-col items-center justify-center gap-1.5">
+        <i data-lucide="qr-code" class="w-16 h-16 text-slate-800 dark:text-slate-200"></i>
+        <span class="text-[10px] font-bold text-brand-600 dark:text-brand-400">Totem Recepção #01</span>
+      </div>
+      <div class="space-y-2 pt-1">
+        <button type="button" onclick="confirmDigitalCheckin()" class="w-full py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+          Confirmar Chegada
+        </button>
+        <button type="button" onclick="closeModal('modalCheckin')" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition">
+          Cancelar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2: Pagamento Pix -->
+  <div id="modalPix" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-[350px] p-5 shadow-2xl space-y-4 text-center">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1.5">
+          <i data-lucide="zap" class="w-4 h-4"></i> Pix Instantâneo
+        </span>
+        <button type="button" onclick="closeModal('modalPix')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div>
+        <p class="text-2xl font-extrabold">R$ 350,00</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Consulta Particular • MedFlow 2027</p>
+      </div>
+      <div class="w-36 h-36 mx-auto bg-white p-2.5 rounded-2xl border border-slate-200 flex items-center justify-center">
+        <svg viewBox="0 0 100 100" class="w-full h-full text-slate-900" fill="currentColor">
+          <rect x="5" y="5" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+          <rect x="12" y="12" width="11" height="11" rx="1"/>
+          <rect x="70" y="5" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+          <rect x="77" y="12" width="11" height="11" rx="1"/>
+          <rect x="5" y="70" width="25" height="25" rx="3" fill="none" stroke="currentColor" stroke-width="5"/>
+          <rect x="12" y="77" width="11" height="11" rx="1"/>
+          <rect x="40" y="10" width="8" height="8"/><rect x="52" y="10" width="8" height="8"/>
+          <rect x="40" y="24" width="8" height="16"/><rect x="54" y="28" width="10" height="8"/>
+          <rect x="10" y="42" width="12" height="8"/><rect x="28" y="42" width="14" height="12"/>
+          <rect x="48" y="44" width="12" height="12"/><rect x="68" y="42" width="10" height="14"/>
+          <rect x="40" y="64" width="12" height="10"/><rect x="58" y="66" width="14" height="8"/>
+          <rect x="40" y="82" width="18" height="12"/><rect x="66" y="82" width="12" height="12"/>
+        </svg>
+      </div>
+      <div class="space-y-2">
+        <button type="button" onclick="copyPixCode()" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Pix Copia e Cola
+        </button>
+        <button type="button" onclick="confirmPixPayment()" class="w-full py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition">
+          Simular Pagamento Confirmado
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Detalhe Receita ICP-Brasil -->
+  <div id="modalRxDetail" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-[350px] p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i>
+          <h3 class="font-extrabold text-sm">Receita Digital ICP-Brasil</h3>
+        </div>
+        <button type="button" onclick="closeModal('modalRxDetail')" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="rxModalContent" class="space-y-3 text-xs break-words"></div>
+      <button type="button" onclick="closeModal('modalRxDetail')" class="w-full py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-bold transition">
+        Fechar
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= CONTAINER DE TOASTS ================= -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
+
+  <!-- ================= JAVASCRIPT DO APP DO PACIENTE ================= -->
+  <script>
+    const STORAGE_KEY = 'medflow_2027_state_v1';
+    const THEME_KEY = 'medflow_2027_theme';
+
+    // 12 Principais Convênios do Estado de São Paulo
+    const spHealthPlans = [
+      'Particular',
+      'Unimed',
+      'Bradesco Saúde',
+      'SulAmérica',
+      'Amil',
+      'NotreDame Intermédica / Hapvida',
+      'Porto Saúde',
+      'Prevent Senior',
+      'São Cristóvão Saúde',
+      'Omint',
+      'Cassi',
+      'IAMSPE'
+    ];
+
+    const doctorsBySpecialty = {
+      'Cardiologia': ['Dr. Ricardo Almeida (CRM-SP 142890)', 'Dra. Camila Nogueira (CRM-SP 158320)'],
+      'Dermatologia': ['Dra. Fernanda Vasconcelos (CRM-SP 164112)'],
+      'Clínica Geral': ['Dr. Lucas Mendonça (CRM-SP 171045)']
+    };
+
+    const timeSlots = ['09:00', '10:30', '11:15', '14:00', '15:30', '16:45'];
+
+    function getDefaultSharedState() {
+      const todayIso = new Date().toISOString().split('T')[0];
+      return {
+        unreadRxCount: 0,
+        activePatientId: 1,
+        revenueToday: 1400,
+        appointments: [
+          {
+            id: 1,
+            patientName: 'Mariana Costa',
+            birthDate: '14/05/1992',
+            age: 34,
+            phone: '(11) 99842.1102',
+            specialty: 'Cardiologia',
+            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
+            date: todayIso,
+            time: '09:30',
+            plan: 'Particular',
+            paymentStatus: 'Pendente Pix',
+            status: 'Confirmado',
+            triage: {
+              complaint: 'Cefaleia frontal leve há 4 dias e picos de pressão à noite.',
+              allergies: 'Dipirona sódica',
+              meds: 'Losartana 50mg (1x ao dia)',
+              examFile: 'Eletrocardiograma_2026.pdf'
+            },
+            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
+          },
+          {
+            id: 2,
+            patientName: 'Carlos Eduardo Silva',
+            birthDate: '21/08/1972',
+            age: 54,
+            phone: '(11) 98711.3340',
+            specialty: 'Cardiologia',
+            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
+            date: todayIso,
+            time: '10:15',
+            plan: 'Unimed',
+            paymentStatus: 'Convênio TISS',
+            status: 'Aguardando',
+            triage: {
+              complaint: 'Retorno para avaliação de exames de sangue e colesterol.',
+              allergies: 'Nenhuma',
+              meds: 'Rosuvastatina 10mg',
+              examFile: 'Lipidograma_2026.pdf'
+            },
+            soap: {
+              s: 'Assintomático, boa adesão ao tratamento.',
+              o: 'PA 124/78 mmHg, FC 68 bpm.',
+              a: 'Dislipidemia controlada.',
+              p: 'Manter medicação e retorno em 6 meses.',
+              cidText: 'E78.0 — Hipercolesterolemia pura',
+              cids: ['E78.0 — Hipercolesterolemia pura']
+            }
+          },
+          {
+            id: 3,
+            patientName: 'Juliana Pereira Mendes',
+            birthDate: '10/03/1997',
+            age: 29,
+            phone: '(11) 99105.8821',
+            specialty: 'Dermatologia',
+            doctor: 'Dra. Fernanda Vasconcelos (CRM-SP 164112)',
+            date: todayIso,
+            time: '11:00',
+            plan: 'Bradesco Saúde',
+            paymentStatus: 'Convênio TISS',
+            status: 'Em Atendimento',
+            triage: null,
+            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
+          }
+        ],
+        prescriptions: [
+          {
+            id: 'RX-2027-8841',
+            patientId: 1,
+            patientName: 'Mariana Costa',
+            patientAge: 34,
+            doctor: 'Dr. Ricardo Almeida • CRM-SP 142890',
+            medication: 'Losartana Potássica 50mg',
+            dosage: 'Tomar 1 comprimido via oral pela manhã, uso contínuo.',
+            date: 'Hoje, 08:45',
+            hash: 'ICP-BR-9F8A2C1D'
+          }
+        ],
+        auditLogs: [
+          { dateTime: 'Hoje 08:45:12', role: 'Médico', ip: '187.45.112.18', desc: 'Dr. Ricardo assinou receita ICP-Brasil (RX-2027-8841) para Mariana Costa (34 anos).' },
+          { dateTime: 'Hoje 08:20:04', role: 'Sistema', ip: '10.0.14.22', desc: 'Lembrete WhatsApp 24h enviado para 3 pacientes confirmados.' }
+        ]
+      };
+    }
+
+    const state = {
+      patientTab: 'home',
+      healthSubTab: 'rx',
+      wizardStep: 1,
+      wizardTime: '14:00',
+      wizardExamFile: null,
+      ...getDefaultSharedState()
+    };
+
+    function loadSharedState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          saveSharedState();
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.appointments)) {
+          state.unreadRxCount = parsed.unreadRxCount ?? state.unreadRxCount;
+          state.activePatientId = parsed.activePatientId ?? state.activePatientId;
+          state.revenueToday = parsed.revenueToday ?? state.revenueToday;
+          state.appointments = parsed.appointments;
+          state.prescriptions = Array.isArray(parsed.prescriptions) ? parsed.prescriptions : state.prescriptions;
+          state.auditLogs = Array.isArray(parsed.auditLogs) ? parsed.auditLogs : state.auditLogs;
+        }
+      } catch (e) {}
+    }
+
+    function saveSharedState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          unreadRxCount: state.unreadRxCount,
+          activePatientId: state.activePatientId,
+          revenueToday: state.revenueToday,
+          appointments: state.appointments,
+          prescriptions: state.prescriptions,
+          auditLogs: state.auditLogs
+        }));
+      } catch (e) {}
+    }
+
+    // =========================================================
+    // UTILITÁRIOS: MÁSCARAS, TEMA, TOAST, MODAIS E AUDITORIA
+    // =========================================================
+    function populatePlanSelects() {
+      const optionsHtml = spHealthPlans.map(p => `<option value="${p}">${p}</option>`).join('');
+      const wizPlan = document.getElementById('wizPlan');
+      const profPlan = document.getElementById('profPlan');
+      if (wizPlan) wizPlan.innerHTML = optionsHtml;
+      if (profPlan) profPlan.innerHTML = optionsHtml;
+    }
+
+    function formatPhoneBR(value) {
+      const digits = String(value || '').replace(/\D/g, '').slice(0, 11);
+      if (digits.length === 0) return '';
+      if (digits.length <= 2) return `(${digits}`;
+      if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
+      if (digits.length <= 10) return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}.${digits.slice(6)}`;
+      return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}.${digits.slice(7)}`;
+    }
+
+    function handlePhoneInput(inputEl) {
+      inputEl.value = formatPhoneBR(inputEl.value);
+    }
+
+    function calculateAgeFromBRDate(dateStr) {
+      const parts = String(dateStr || '').split('/');
+      if (parts.length !== 3) return null;
+      const day = parseInt(parts[0], 10);
+      const month = parseInt(parts[1], 10);
+      const year = parseInt(parts[2], 10);
+      if (!day || !month || !year || year < 1900 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+
+      const birth = new Date(year, month - 1, day);
+      if (birth.getFullYear() !== year || birth.getMonth() !== month - 1 || birth.getDate() !== day) return null;
+
+      const today = new Date();
+      if (birth > today) return -1;
+
+      let age = today.getFullYear() - year;
+      const m = today.getMonth() - (month - 1);
+      if (m < 0 || (m === 0 && today.getDate() < day)) age--;
+      return age;
+    }
+
+    function handleBirthDateInput(inputEl, ageInputId, errorId) {
+      let digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
+      if (digits.length >= 5) {
+        inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+      } else if (digits.length >= 3) {
+        inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      } else {
+        inputEl.value = digits;
+      }
+
+      const errEl = document.getElementById(errorId);
+      const ageEl = document.getElementById(ageInputId);
+
+      if (digits.length === 8) {
+        const age = calculateAgeFromBRDate(inputEl.value);
+        if (age === null || age < 0 || age > 120) {
+          if (errEl) {
+            errEl.textContent = age === -1 ? 'Data não pode ser futura.' : 'Data inválida.';
+            errEl.classList.remove('hidden');
+          }
+        } else {
+          if (errEl) errEl.classList.add('hidden');
+          if (ageEl) ageEl.value = age;
+        }
+      } else if (errEl) {
+        errEl.classList.add('hidden');
+      }
+    }
+
+    function handleAgeManualInput(ageEl, birthInputId) {
+      const val = parseInt(ageEl.value, 10);
+      if (!isNaN(val) && val >= 0 && val <= 120) {
+        const birthEl = document.getElementById(birthInputId);
+        if (birthEl && !birthEl.value) {
+          const approxYear = new Date().getFullYear() - val;
+          birthEl.placeholder = `DD/MM/${approxYear}`;
+        }
+      }
+    }
+
+    function getInitials(name) {
+      const parts = String(name || 'P').trim().split(/\s+/);
+      return ((parts[0]?.[0] || '') + (parts[parts.length - 1]?.[0] || '')).toUpperCase() || 'MF';
+    }
+
+    function applyStoredTheme() {
+      try {
+        const saved = localStorage.getItem(THEME_KEY);
+        if (saved === 'dark' || saved === 'light') {
+          const html = document.documentElement;
+          html.classList.toggle('dark', saved === 'dark');
+          html.classList.toggle('light', saved === 'light');
+        }
+      } catch (e) {}
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.classList.toggle('light', !isDark);
+      try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch (e) {}
+      lucide.createIcons();
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const styles = {
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-500 text-slate-950',
+        error: 'bg-red-600 text-white',
+        info: 'bg-slate-900 dark:bg-brand-600 text-white'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold flex items-center gap-2 mobile-screen-anim ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function addAuditLog(role, desc) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      const ipMap = { 'Paciente': '177.92.41.105', 'Médico': '187.45.112.18', 'Recepção': '192.168.10.42', 'Sistema': '10.0.14.22' };
+      state.auditLogs.unshift({
+        dateTime: `Hoje ${hh}:${mm}:${ss}`,
+        role,
+        ip: ipMap[role] || '187.45.112.99',
+        desc
+      });
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
+
+    function getActiveAppointment() {
+      return state.appointments.find(a => a.id === state.activePatientId) || state.appointments[0];
+    }
+
+    function getStatusBadgeClass(status) {
+      const map = {
+        'Confirmado': 'bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-300',
+        'Aguardando': 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300',
+        'Em Atendimento': 'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300',
+        'Finalizado': 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300',
+        'Cancelado': 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
+      };
+      return map[status] || 'bg-slate-100 text-slate-700';
+    }
+
+    // =========================================================
+    // APP MOBILE DO PACIENTE
+    // =========================================================
+    function switchPatientTab(tab) {
+      state.patientTab = tab;
+      if (tab === 'health' && state.unreadRxCount > 0) {
+        state.unreadRxCount = 0;
+        saveSharedState();
+      }
+
+      ['home', 'book', 'health', 'profile'].forEach(t => {
+        const screen = document.getElementById(`mob-screen-${t}`);
+        const btab = document.getElementById(`btab-${t}`);
+        if (screen) screen.classList.toggle('hidden', t !== tab);
+        if (btab) {
+          if (t === tab) {
+            btab.classList.add('text-brand-600', 'dark:text-brand-400');
+            btab.classList.remove('text-slate-400', 'dark:text-slate-500');
+          } else {
+            btab.classList.remove('text-brand-600', 'dark:text-brand-400');
+            btab.classList.add('text-slate-400', 'dark:text-slate-500');
+          }
+        }
+      });
+
+      const scrollArea = document.getElementById('mobScrollArea');
+      if (scrollArea) scrollArea.scrollTop = 0;
+      renderAll();
+    }
+
+    function switchHealthSubTab(sub) {
+      state.healthSubTab = sub;
+      ['rx', 'exams', 'history'].forEach(s => {
+        const btn = document.getElementById(`hsub-${s}`);
+        if (!btn) return;
+        if (s === sub) {
+          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+          btn.classList.remove('text-slate-500', 'dark:text-slate-400');
+        } else {
+          btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
+          btn.classList.add('text-slate-500', 'dark:text-slate-400');
+        }
+      });
+      renderHealthContent();
+      lucide.createIcons();
+    }
+
+    function renderHealthContent() {
+      const container = document.getElementById('mobHealthContent');
+      const appt = getActiveAppointment();
+      if (!container || !appt) return;
+
+      if (state.healthSubTab === 'rx') {
+        const rxList = state.prescriptions.filter(r => r.patientId === appt.id);
+        if (rxList.length === 0) {
+          container.innerHTML = `<div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">Nenhuma receita digital emitida ainda.</div>`;
+          return;
+        }
+        container.innerHTML = rxList.map(r => `
+          <div class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">ICP-Brasil</span>
+              <span class="text-[10px] text-slate-400 font-mono">${r.date}</span>
+            </div>
+            <p class="font-bold text-xs">${r.medication}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">${r.dosage}</p>
+            <button type="button" onclick="openRxDetail('${r.id}')" class="w-full py-2 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand-50 dark:hover:bg-brand-900/30 text-brand-600 dark:text-brand-400 text-[11px] font-bold transition">
+              Abrir Receita &amp; QR Code ITI
+            </button>
+          </div>
+        `).join('');
+      } else if (state.healthSubTab === 'exams') {
+        const examName = appt.triage?.examFile;
+        container.innerHTML = examName
+          ? `<div class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-2">
+               <div class="flex items-center gap-2.5 min-w-0">
+                 <div class="p-2 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 shrink-0"><i data-lucide="file-text" class="w-4 h-4"></i></div>
+                 <div class="min-w-0">
+                   <p class="font-bold text-xs truncate">${examName}</p>
+                   <p class="text-[10px] text-emerald-600">Enviado na pré-triagem</p>
+                 </div>
+               </div>
+             </div>`
+          : `<div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">Nenhum exame anexado por este paciente.</div>`;
+      } else {
+        container.innerHTML = `
+          <div class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">${appt.specialty}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(appt.status)}">${appt.status}</span>
+            </div>
+            <p class="text-[11px] text-slate-500">${appt.doctor}</p>
+            <p class="text-[11px] text-slate-400">Hoje às ${appt.time} • ${appt.plan}</p>
+          </div>
+        `;
+      }
+    }
+
+    function openRxDetail(rxId) {
+      const rx = state.prescriptions.find(r => r.id === rxId);
+      if (!rx) return;
+      document.getElementById('rxModalContent').innerHTML = `
+        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-1.5">
+          <p class="text-[10px] font-mono text-slate-400">ID: ${rx.id} • Hash: ${rx.hash}</p>
+          <p class="font-bold text-sm">${rx.patientName} (${rx.patientAge} anos)</p>
+          <p class="text-[11px] text-slate-500">${rx.doctor}</p>
+        </div>
+        <div class="space-y-1">
+          <p class="font-bold text-xs text-emerald-600 dark:text-emerald-400">Medicamento Prescrito</p>
+          <p class="font-bold text-sm">${rx.medication}</p>
+          <p class="text-xs text-slate-600 dark:text-slate-300">${rx.dosage}</p>
+        </div>
+        <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-800 dark:text-emerald-300">
+          Assinatura eletrônica qualificada ICP-Brasil validada pelo ITI.
+        </div>
+      `;
+      openModal('modalRxDetail');
+    }
+
+    function confirmDigitalCheckin() {
+      const appt = getActiveAppointment();
+      if (!appt) return;
+      appt.status = 'Aguardando';
+      closeModal('modalCheckin');
+      addAuditLog('Paciente', `${appt.patientName} (${appt.age} anos) realizou Check-in Digital via QR Code.`);
+      saveSharedState();
+      showToast('Check-in confirmado! Você entrou na fila em tempo real.', 'success');
+      renderAll();
+    }
+
+    function copyPixCode() {
+      const code = '00020126580014BR.GOV.BCB.PIX0136medflow-2027-pix-clinica-sp5204000053039865406350.005802BR';
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      showToast('Código Pix Copia e Cola copiado!', 'success');
+    }
+
+    function confirmPixPayment() {
+      const appt = getActiveAppointment();
+      if (!appt) return;
+      if (appt.paymentStatus !== 'Pago via Pix') {
+        appt.paymentStatus = 'Pago via Pix';
+        state.revenueToday += 350;
+      }
+      closeModal('modalPix');
+      addAuditLog('Paciente', `Pagamento Pix (R$ 350,00) confirmado para ${appt.patientName} (${appt.age} anos).`);
+      saveSharedState();
+      showToast('Pagamento Pix confirmado! Recibo emitido.', 'success');
+      renderAll();
+    }
+
+    function renderPatientMobile() {
+      const appt = getActiveAppointment();
+      if (!appt) return;
+
+      const firstName = appt.patientName.split(' ')[0];
+      const avatarEl = document.getElementById('mobAvatar');
+      const titleEl = document.getElementById('mobHeaderTitle');
+      const agePillEl = document.getElementById('mobAgePill');
+      if (avatarEl) avatarEl.textContent = getInitials(appt.patientName);
+      if (titleEl) titleEl.textContent = `Olá, ${firstName}`;
+      if (agePillEl) agePillEl.textContent = `${appt.age} anos`;
+
+      // Badge de novas receitas
+      const badgeEl = document.getElementById('healthBadge');
+      if (badgeEl) {
+        badgeEl.textContent = state.unreadRxCount;
+        badgeEl.classList.toggle('hidden', state.unreadRxCount <= 0);
+      }
+
+      // Card Próxima Consulta
+      const nextCard = document.getElementById('mobNextApptCard');
+      if (nextCard) {
+        const showPixBtn = appt.plan === 'Particular' && appt.paymentStatus !== 'Pago via Pix' && appt.status !== 'Cancelado';
+        const showCheckinBtn = appt.status === 'Confirmado';
+        nextCard.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider bg-white/20 px-2.5 py-0.5 rounded-full">Próxima Consulta</span>
+            <span class="text-xs font-mono font-bold">Hoje • ${appt.time}</span>
+          </div>
+          <div>
+            <h3 class="font-extrabold text-base leading-tight">${appt.specialty}</h3>
+            <p class="text-xs text-brand-100 mt-0.5">${appt.doctor}</p>
+            <p class="text-[11px] text-brand-100 mt-1">${appt.plan} • <strong>${appt.paymentStatus}</strong></p>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            ${showCheckinBtn
+              ? `<button type="button" onclick="openModal('modalCheckin')" class="flex-1 py-2 px-3 rounded-xl bg-white text-brand-700 hover:bg-brand-50 text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
+                   <i data-lucide="qr-code" class="w-3.5 h-3.5 shrink-0"></i><span>Fazer Check-in</span>
+                 </button>`
+              : `<span class="flex-1 py-2 px-3 rounded-xl bg-white/15 text-white text-xs font-bold text-center">Status: ${appt.status}</span>`
+            }
+            ${showPixBtn
+              ? `<button type="button" onclick="openModal('modalPix')" class="flex-1 py-2 px-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-white text-xs font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
+                   <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0"></i><span>Pagar Pix</span>
+                 </button>`
+              : ''
+            }
+          </div>
+        `;
+      }
+
+      // Card Fila em Tempo Real
+      const queueCard = document.getElementById('mobQueueCard');
+      if (queueCard) {
+        const waitingList = state.appointments.filter(a => a.status === 'Aguardando');
+        const pos = waitingList.findIndex(a => a.id === appt.id);
+        let queueMsg = 'Faça o Check-in Digital ao chegar à clínica para acompanhar sua posição.';
+        if (appt.status === 'Em Atendimento') queueMsg = 'É a sua vez! Dirija-se ao Consultório 02.';
+        else if (appt.status === 'Finalizado') queueMsg = 'Consulta concluída. Suas receitas estão na aba Saúde.';
+        else if (pos >= 0) queueMsg = `Você é o #${pos + 1} da fila • Espera estimada: ${(pos + 1) * 8} min.`;
+
+        queueCard.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5 text-brand-600"></i> Fila em Tempo Real</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(appt.status)}">${appt.status}</span>
+          </div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">${queueMsg}</p>
+        `;
+      }
+
+      // Tela Saúde
+      renderHealthContent();
+
+      // Tela Perfil (Switcher + Formulário)
+      const switcher = document.getElementById('profPatientSwitcher');
+      if (switcher) {
+        switcher.innerHTML = state.appointments.map(a =>
+          `<option value="${a.id}" ${a.id === appt.id ? 'selected' : ''}>${a.patientName} (${a.age} anos) — ${a.time}</option>`
+        ).join('');
+      }
+      const pName = document.getElementById('profName');
+      const pBirth = document.getElementById('profBirth');
+      const pAge = document.getElementById('profAge');
+      const pPhone = document.getElementById('profPhone');
+      const pPlan = document.getElementById('profPlan');
+      if (pName) pName.value = appt.patientName;
+      if (pBirth) pBirth.value = appt.birthDate || '';
+      if (pAge) pAge.value = appt.age;
+      if (pPhone) pPhone.value = formatPhoneBR(appt.phone);
+      if (pPlan) pPlan.value = appt.plan;
+    }
+
+    function switchActivePatient(id) {
+      state.activePatientId = id;
+      saveSharedState();
+      renderAll();
+    }
+
+    function savePatientProfile(event) {
+      event.preventDefault();
+      const appt = getActiveAppointment();
+      if (!appt) return;
+
+      const birthVal = document.getElementById('profBirth').value.trim();
+      if (birthVal.length === 10) {
+        const calcAge = calculateAgeFromBRDate(birthVal);
+        if (calcAge === null || calcAge < 0 || calcAge > 120) {
+          showToast('Verifique a data de nascimento informada.', 'error');
+          return;
+        }
+        appt.birthDate = birthVal;
+        appt.age = calcAge;
+      } else {
+        appt.age = parseInt(document.getElementById('profAge').value, 10) || appt.age;
+      }
+
+      appt.patientName = document.getElementById('profName').value.trim() || appt.patientName;
+      appt.phone = formatPhoneBR(document.getElementById('profPhone').value);
+      const newPlan = document.getElementById('profPlan').value;
+      if (newPlan !== appt.plan) {
+        appt.plan = newPlan;
+        appt.paymentStatus = newPlan === 'Particular' ? 'Pendente Pix' : 'Convênio TISS';
+      }
+
+      // Sincroniza nome/idade nas receitas do paciente
+      state.prescriptions.forEach(r => {
+        if (r.patientId === appt.id) {
+          r.patientName = appt.patientName;
+          r.patientAge = appt.age;
+        }
+      });
+
+      addAuditLog('Paciente', `Dados atualizados: ${appt.patientName} (${appt.age} anos) • ${appt.plan}.`);
+      saveSharedState();
+      showToast('Perfil atualizado e sincronizado!', 'success');
+      renderAll();
+    }
+
+    // =========================================================
+    // WIZARD DE AGENDAMENTO 24/7 (4 ETAPAS)
+    // =========================================================
+    function updateWizardDoctors() {
+      const spec = document.getElementById('wizSpecialty')?.value || 'Cardiologia';
+      const docSelect = document.getElementById('wizDoctor');
+      if (!docSelect) return;
+      const docs = doctorsBySpecialty[spec] || doctorsBySpecialty['Cardiologia'];
+      docSelect.innerHTML = docs.map(d => `<option value="${d}">${d}</option>`).join('');
+    }
+
+    function selectWizardTime(slot) {
+      state.wizardTime = slot;
+      renderWizardTimeSlots();
+    }
+
+    function renderWizardTimeSlots() {
+      const box = document.getElementById('wizTimeSlots');
+      if (!box) return;
+      box.innerHTML = timeSlots.map(slot => {
+        const active = slot === state.wizardTime;
+        return `<button type="button" onclick="selectWizardTime('${slot}')" class="py-2 px-2 rounded-xl text-xs font-bold border transition ${
+          active
+            ? 'bg-brand-600 text-white border-brand-600 shadow-sm'
+            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 hover:border-brand-400'
+        }">${slot}</button>`;
+      }).join('');
+    }
+
+    function handleExamUpload(inputEl) {
+      const file = inputEl.files?.[0];
+      state.wizardExamFile = file ? file.name : null;
+      const label = document.getElementById('wizExamLabel');
+      if (label) label.textContent = file ? `Anexado: ${file.name}` : 'Anexar Exame Anterior (PDF/JPG)';
+    }
+
+    function updateWizardUI() {
+      const titles = {
+        1: 'Especialidade & Convênio',
+        2: 'Data & Horário',
+        3: 'Dados & Pré-Triagem',
+        4: 'Confirmação'
+      };
+      const step = state.wizardStep;
+      const labelEl = document.getElementById('wizardStepLabel');
+      const titleEl = document.getElementById('wizardStepTitle');
+      const barEl = document.getElementById('wizardProgressBar');
+      if (labelEl) labelEl.textContent = `Etapa ${step} de 4`;
+      if (titleEl) titleEl.textContent = titles[step];
+      if (barEl) barEl.style.width = `${step * 25}%`;
+
+      for (let i = 1; i <= 4; i++) {
+        const el = document.getElementById(`wizard-step-${i}`);
+        if (el) el.classList.toggle('hidden', i !== step);
+      }
+
+      const btnPrev = document.getElementById('wizBtnPrev');
+      const btnNext = document.getElementById('wizBtnNext');
+      const btnSubmit = document.getElementById('wizBtnSubmit');
+      if (btnPrev) btnPrev.classList.toggle('hidden', step === 1);
+      if (btnNext) {
+        btnNext.classList.toggle('hidden', step === 4);
+        btnNext.classList.toggle('col-span-2', step === 1);
+      }
+      if (btnSubmit) btnSubmit.classList.toggle('hidden', step !== 4);
+
+      if (step === 2) renderWizardTimeSlots();
+      if (step === 4) {
+        const name = document.getElementById('wizName').value.trim() || 'Novo Paciente';
+        const age = document.getElementById('wizAge').value || '30';
+        const spec = document.getElementById('wizSpecialty').value;
+        const doc = document.getElementById('wizDoctor').value;
+        const plan = document.getElementById('wizPlan').value;
+        const dateVal = document.getElementById('wizDate').value || new Date().toISOString().split('T')[0];
+        const summary = document.getElementById('wizardSummaryBox');
+        if (summary) {
+          summary.innerHTML = `
+            <p><strong>Paciente:</strong> ${name} (${age} anos)</p>
+            <p><strong>Especialidade:</strong> ${spec}</p>
+            <p><strong>Profissional:</strong> ${doc}</p>
+            <p><strong>Convênio:</strong> ${plan}</p>
+            <p><strong>Data/Hora:</strong> ${dateVal} às ${state.wizardTime}</p>
+          `;
+        }
+      }
+    }
+
+    function nextWizardStep() {
+      if (state.wizardStep === 3) {
+        const name = document.getElementById('wizName').value.trim();
+        const age = document.getElementById('wizAge').value;
+        if (!name || !age) {
+          showToast('Preencha o nome e a data de nascimento/idade.', 'warning');
+          return;
+        }
+      }
+      if (state.wizardStep < 4) {
+        state.wizardStep++;
+        updateWizardUI();
+      }
+    }
+
+    function prevWizardStep() {
+      if (state.wizardStep > 1) {
+        state.wizardStep--;
+        updateWizardUI();
+      }
+    }
+
+    function submitWizardBooking(event) {
+      event.preventDefault();
+      const name = document.getElementById('wizName').value.trim() || 'Paciente Novo';
+      const birth = document.getElementById('wizBirth').value.trim() || '01/01/1990';
+      const age = parseInt(document.getElementById('wizAge').value, 10) || 36;
+      const phone = formatPhoneBR(document.getElementById('wizPhone').value || '11999998888');
+      const specialty = document.getElementById('wizSpecialty').value;
+      const doctor = document.getElementById('wizDoctor').value;
+      const plan = document.getElementById('wizPlan').value;
+      const dateVal = document.getElementById('wizDate').value || new Date().toISOString().split('T')[0];
+      const complaint = document.getElementById('wizComplaint').value.trim();
+      const allergies = document.getElementById('wizAllergies').value.trim();
+      const meds = document.getElementById('wizMeds').value.trim();
+
+      const newAppt = {
+        id: Date.now(),
+        patientName: name,
+        birthDate: birth,
+        age,
+        phone,
+        specialty,
+        doctor,
+        date: dateVal,
+        time: state.wizardTime,
+        plan,
+        paymentStatus: plan === 'Particular' ? 'Pendente Pix' : 'Convênio TISS',
+        status: 'Confirmado',
+        triage: (complaint || allergies || meds || state.wizardExamFile) ? {
+          complaint: complaint || 'Não informada',
+          allergies: allergies || 'Nenhuma informada',
+          meds: meds || 'Nenhum informado',
+          examFile: state.wizardExamFile
+        } : null,
+        soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
+      };
+
+      state.appointments.unshift(newAppt);
+      state.activePatientId = newAppt.id;
+      state.wizardStep = 1;
+      state.wizardExamFile = null;
+      document.getElementById('wizardForm').reset();
+      document.getElementById('wizDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('wizExamLabel').textContent = 'Anexar Exame Anterior (PDF/JPG)';
+      updateWizardDoctors();
+      updateWizardUI();
+
+      addAuditLog('Paciente', `Agendamento 24/7 criado para ${name} (${age} anos) • ${specialty} (${plan}).`);
+      saveSharedState();
+      showToast('Consulta agendada com sucesso!', 'success');
+      switchPatientTab('home');
+    }
+
+    // =========================================================
+    // INICIALIZAÇÃO & SINCRONIZAÇÃO ENTRE ABAS
+    // =========================================================
+    function renderAll() {
+      renderPatientMobile();
+      lucide.createIcons();
+    }
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        loadSharedState();
+        renderAll();
+      } else if (e.key === THEME_KEY) {
+        applyStoredTheme();
+        lucide.createIcons();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyStoredTheme();
+      loadSharedState();
+
+      const wizDate = document.getElementById('wizDate');
+      if (wizDate) wizDate.value = new Date().toISOString().split('T')[0];
+
+      populatePlanSelects();
+      updateWizardDoctors();
+      updateWizardUI();
+      switchPatientTab('home');
+      switchHealthSubTab('rx');
+    });
+  </script>
+</body>
+</html>

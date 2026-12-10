@@ -18,14 +18,26 @@ use cot::{App, AppBuilder, Project, static_files, Template};
 
 #[derive(Debug, Template)]
 #[template(path = "index.html")]
-
 struct IndexTemplate {
+    static_files: StaticFiles,
+}
+
+#[derive(Debug, Template)]
+#[template(path = "paciente.html")]
+struct PacienteTemplate {
     static_files: StaticFiles,
 }
 
 async fn index(static_files: StaticFiles) -> cot::Result<Html> {
     let index_template = IndexTemplate { static_files };
     let rendered = index_template.render()?;
+
+    Ok(Html::new(rendered))
+}
+
+async fn paciente(static_files: StaticFiles) -> cot::Result<Html> {
+    let paciente_template = PacienteTemplate { static_files };
+    let rendered = paciente_template.render()?;
 
     Ok(Html::new(rendered))
 }
@@ -49,6 +61,7 @@ impl App for ProjetoPilotoApp {
     fn router(&self) -> Router {
     Router::with_urls([
         Route::with_handler_and_name("/", index, "index"),
+        Route::with_handler_and_name("/paciente/", paciente, "paciente"),
         Route::with_handler_and_name("/usuarios/", views::usuarios, "usuarios"),
     ])
     }
