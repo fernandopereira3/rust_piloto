@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedFlow</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef8ff', 100: '#d8eeff', 200: '#b9e0ff', 300: '#89ceff', 400: '#52b2ff',
+              500: '#2990ff', 600: '#1270f5', 700: '#0c5ae1', 800: '#1049b6', 900: '#14408f',
+            },
+          },
+        },
+      },
+    };
+    // mesmo tema (claro/escuro) salvo pelo painel
+    try {
+      if (localStorage.getItem('medflow_2027_theme') === 'dark') {
+        document.documentElement.classList.replace('light', 'dark');
+      }
+    } catch (e) {}
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex items-center justify-center antialiased p-4">
+
+  <main class="w-full max-w-sm">
+    <!-- Marca -->
+    <div class="flex flex-col items-center gap-2 mb-6">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-brand-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
+        <i data-lucide="activity" class="w-6 h-6"></i>
+      </div>
+      <span class="font-extrabold text-xl tracking-tight">MedFlow</span>
+      <p class="text-xs text-slate-500 dark:text-slate-400">{% block subtitulo %}{% endblock %}</p>
+    </div>
+
+    <!-- Cartão -->
+    <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+      {% if let Some(erro) = erro %}
+      <p class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900">
+        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+        {{ erro }}
+      </p>
+      {% endif %}
+
+      {% block conteudo %}{% endblock %}
+    </div>
+  </main>
+
+  <script>lucide.createIcons();</script>
+</body>
+</html>

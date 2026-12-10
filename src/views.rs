@@ -1,3 +1,7 @@
+pub mod auth;
+pub mod gestao;
+pub mod medico;
+pub mod paciente;
 use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::html::{Html, HtmlTag};

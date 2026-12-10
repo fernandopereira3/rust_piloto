@@ -5,42 +5,15 @@ mod migrations;
 use cot::auth::db::DatabaseUserApp;
 use cot::cli::CliMetadata;
 use cot::db::migrations::SyncDynMigration;
-use cot::html::Html;
 use cot::middleware::{
     AuthMiddleware, LiveReloadMiddleware, SessionMiddleware, TrailingSlashMiddleware,
 };
 use cot::project::{MiddlewareContext, RegisterAppsContext, RootHandler, RootHandlerBuilder};
-use cot::request::extractors::StaticFiles;
 use cot::router::{Route, Router};
+use cot::router::method::get;
 use cot::static_files::{StaticFile, StaticFilesMiddleware};
 use cot::session::db::SessionApp;
-use cot::{App, AppBuilder, Project, static_files, Template};
-
-#[derive(Debug, Template)]
-#[template(path = "index.html")]
-struct IndexTemplate {
-    static_files: StaticFiles,
-}
-
-#[derive(Debug, Template)]
-#[template(path = "paciente.html")]
-struct PacienteTemplate {
-    static_files: StaticFiles,
-}
-
-async fn index(static_files: StaticFiles) -> cot::Result<Html> {
-    let index_template = IndexTemplate { static_files };
-    let rendered = index_template.render()?;
-
-    Ok(Html::new(rendered))
-}
-
-async fn paciente(static_files: StaticFiles) -> cot::Result<Html> {
-    let paciente_template = PacienteTemplate { static_files };
-    let rendered = paciente_template.render()?;
-
-    Ok(Html::new(rendered))
-}
+use cot::{App, AppBuilder, Project, static_files};
 
 struct ProjetoPilotoApp;
 
@@ -60,8 +33,11 @@ impl App for ProjetoPilotoApp {
 
     fn router(&self) -> Router {
     Router::with_urls([
-        Route::with_handler_and_name("/", index, "index"),
-        Route::with_handler_and_name("/paciente/", paciente, "paciente"),
+        Route::with_handler_and_name("/", get(views::auth::login_page).post(views::auth::login_submit), "login"),
+        Route::with_handler_and_name("/cadastro/", get(views::auth::cadastro_page).post(views::auth::cadastro_submit), "cadastro"),
+        Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
+        Route::with_handler_and_name("/medico/", views::medico::painel, "medico"),
+        Route::with_handler_and_name("/paciente/", views::paciente::painel, "paciente"),
         Route::with_handler_and_name("/usuarios/", views::usuarios, "usuarios"),
     ])
     }
