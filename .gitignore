@@ -16,3 +16,6 @@ target/
 *.db
 *.sqlite3
 *.sqlite3-journal
+
+# Config de produção (tem secret_key e senha do banco)
+config/prod.toml
