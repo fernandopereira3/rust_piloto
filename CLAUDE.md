@@ -26,9 +26,12 @@ Protótipo de sistema clínico em **Rust** com o framework **Cot 0.8** (inspirad
 ## Estrutura
 
 - "Apps" = módulos em `src/views/<app>.rs` (declarados com `pub mod` em `src/views.rs`), templates em `templates/<app>/`. Ver a nota abaixo sobre por que não são `App` do Cot.
-  - `auth`: `/` (login, GET+POST, usa `DatabaseUser` do Cot) e `/cadastro/`; login redireciona para `/gestao/`.
-  - `gestao`, `medico`, `paciente`: `/gestao/`, `/medico/`, `/paciente/` → `templates/<app>/painel.html`.
-- Bases: `templates/base_auth.html` (login/cadastro) e `templates/base_painel.html` (cabeçalho, menu e JS compartilhado de médico/gestão; cada página define `renderView()` e `initView()`).
+  - `auth`: `/` (login, GET+POST, usa `DatabaseUser` do Cot) e `/cadastro/`; login redireciona para `/controle/` (exibido como **Configurações** nos templates, com cartões para as 3 áreas; rota/módulo ainda são `controle`).
+  - `controle`, `gestao`, `medico`, `paciente`: `/controle/`, `/gestao/`, `/medico/`, `/paciente/` → `templates/<app>/painel.html`.
+- Bases: `templates/base_auth.html` (login/cadastro) e `templates/base_painel.html` (cabeçalho `h-14`, menu lateral `<aside id="sidebar">` com as áreas, e JS compartilhado de médico/gestão; cada página define `renderView()` e `initView()`).
+  - Menu lateral: no desktop é fixo em altura total e **totalmente retrátil** (`0px`) via botão no cabeçalho ou `Ctrl+B` (estado salvo em `localStorage`, chave `medflow_2027_sidebar_collapsed`); no celular abre como gaveta deslizante (drawer) pelo botão hambúrguer. Ordem dos itens: **Clínica** (Gestão & Recepção, Médico (PEP), Configurações), **Externo** (App Paciente) e rodapé com **Sair da conta** (`/`). O link ativo é destacado por `marcarAbaAtiva()`. A marca MedFlow no cabeçalho leva a `/controle/`. Página nova = view + `pub mod` + rota + link no `<aside>` e cartão em `controle/painel.html`.
+  - `paciente/painel.html` **não** estende `base_painel.html` (é página completa): não tem menu lateral nem link de volta.
+- "Modo Mobile" dos painéis médico/gestão é um celular **simulado** (moldura `.phone-frame-9-16` alternada por JS), não layout responsivo.
 - Os painéis são mockups de frontend (Tailwind/Lucide via CDN); os dados vivem no `localStorage` do navegador, não no backend. As páginas ainda não exigem login.
 - `/usuarios/` → `views::usuarios` (POST cadastra o model `Usuario`, que **não** é o usuário de login).
 - Nota: o Cot gera migrações por crate, então um segundo `App` com models próprios exigiria outro crate; por isso os "apps" são só módulos.

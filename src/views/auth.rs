@@ -46,7 +46,7 @@ pub async fn login_submit(auth: Auth, RequestForm(form): RequestForm<LoginForm>)
     match auth.authenticate(&credenciais).await? {
         Some(usuario) => {
             auth.login(usuario).await?;
-            Redirect::new("/gestao/").into_response() // ≈ redirect("/gestao/")
+            Redirect::new("/controle/").into_response() // ≈ redirect("/controle/")
         }
         None => tela_login(Some("Usuário ou senha inválidos.".into())),
     }

@@ -13,22 +13,24 @@ src/
   views.rs           ≈ views/__init__.py: declara os "apps" + view /usuarios/
   views/
     auth.rs          → /  (login)  e  /cadastro/
+    controle.rs      → /controle/  (painel de controle)
     gestao.rs        → /gestao/
     medico.rs        → /medico/
     paciente.rs      → /paciente/
 templates/
   base_auth.html     ≈ base.html do login/cadastro
-  base_painel.html   ≈ base.html dos painéis (cabeçalho, menu, JS compartilhado)
+  base_painel.html   ≈ base.html dos painéis (cabeçalho, menu lateral, JS compartilhado)
   auth/login.html, auth/cadastro.html
-  gestao/painel.html, medico/painel.html, paciente/painel.html
+  controle/painel.html, gestao/painel.html, medico/painel.html, paciente/painel.html
 ```
 
 ### Rotas (`fn router()` em `src/main.rs`)
 
 | URL | View | Faz o quê |
 |---|---|---|
-| `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Login certo leva para `/gestao/` |
+| `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Login certo leva para `/controle/` |
 | `/cadastro/` | `views::auth::cadastro_page` / `cadastro_submit` | Cria usuário de login |
+| `/controle/` | `views::controle::painel` | Painel de Controle: cartões para as 3 áreas |
 | `/gestao/` | `views::gestao::painel` | Painel Gestão & Recepção |
 | `/medico/` | `views::medico::painel` | Painel do Médico (PEP) |
 | `/paciente/` | `views::paciente::painel` | App do Paciente |
@@ -87,6 +89,32 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 - Foram criados `views/gestao.rs`, `views/medico.rs` e `views/paciente.rs` (a view do paciente saiu do `main.rs`).
 - Os templates foram para pastas por app (`templates/<app>/`), como no Django.
 - `/` passou a ser o login, e o `index.html` antigo foi apagado.
+
+### 2.6 Painel de Controle (template e Rust pelo Claude, a seu pedido)
+- `templates/controle/painel.html`: os 3 links do menu (Médico, Gestão, Paciente) viraram cartões grandes. Estende `base_painel.html` e define `renderView()`/`initView()` vazias, porque a base chama as duas.
+- Criar uma página nova são sempre os mesmos 3 passos, como no Django:
+  1. **View** `src/views/controle.rs` (cópia do `gestao.rs`, trocando o nome da struct e o template) ≈ `def painel(request): return render(request, "controle/painel.html")`.
+  2. **Registrar o módulo**: `pub mod controle;` no `views.rs`. No Rust, um arquivo que ninguém declara com `mod` não é compilado.
+  3. **URL**: `Route::with_handler_and_name("/controle/", views::controle::painel, "controle")` ≈ `path("controle/", views.painel, name="controle")`.
+- O login agora redireciona para `/controle/` em vez de `/gestao/`.
+- O menu do cabeçalho saiu do `base_painel.html` (o painel faz esse papel agora). Para voltar ao painel, a marca **MedFlow** no canto do cabeçalho virou um link (`<a href="/controle/">`). A função JS `marcarAbaAtiva()`, que destacava a aba do menu, foi apagada junto.
+
+### 2.7 Menu lateral (feito pelo Claude)
+- No `base_painel.html`, o conteúdo agora fica numa linha com duas colunas: `<aside>` (menu) + `<main>` (o `{% block conteudo %}` de cada página).
+- Links: Painel de Controle, Médico, Gestão e App Paciente. O da página atual fica destacado pela função JS `marcarAbaAtiva()` (que voltou), comparando o `href` com `location.pathname`.
+- É responsivo de verdade (≠ do "Modo Mobile" simulado): `flex-col md:flex-row` = no celular o menu é uma faixa no topo; a partir de 768px (`md:`) vira coluna à esquerda. Os prefixos `sm:`/`md:`/`lg:` do Tailwind são os `@media` do CSS.
+
+### 2.8 Melhoria visual do menu lateral (feito pelo Gemini)
+- Refatorado apenas o `templates/base_painel.html` (sem mexer em Rust):
+  - **Superfície própria em altura total**: `<aside id="sidebar">` ganhou fundo branco/escuro com borda lateral fixa abaixo do cabeçalho (`h-14` + `md:top-14 md:h-[calc(100vh-3.5rem)]`), separando visualmente a navegação do conteúdo (`max-w-7xl` mantido dentro do `<main>`).
+  - **Agrupamento e destaque ativo**: links separados em **Clínica** e **Externo** (App Paciente com seta `arrow-up-right`), cada um com caixa de ícone, subtítulo e indicador lateral azul na página ativa (`marcarAbaAtiva()`).
+  - **Totalmente retrátil no desktop**: botão no cabeçalho (ou atalho `Ctrl+B`) oculta a barra suavemente para `0px`, liberando 100% da largura da tela, e salva o estado no `localStorage` (`medflow_2027_sidebar_collapsed`) sem piscar ao trocar de página.
+  - **Gaveta deslizante no celular**: em telas pequenas, o menu sai do topo e vira um drawer lateral aberto pelo botão hambúrguer (fecha no `X`, clicando fora ou com `Esc`).
+  - **Rodapé da barra**: selo de ambiente seguro e atalho **Sair da conta** apontando para `/` (por enquanto só navega; o logout de sessão no backend fica para o próximo passo).
+
+### 2.9 Renomeação "Painel de Controle" → "Configurações" nos templates (feito pelo Gemini)
+- Em `templates/base_painel.html` e `templates/controle/painel.html`, o item e o título passaram para **Configurações** (com ícone `settings` no menu lateral), e a ordem na barra lateral foi trocada para **Gestão & Recepção**, **Médico (PEP)** e **Configurações**.
+- A rota `/controle/` e o módulo `src/views/controle.rs` continuam iguais por enquanto (sem mexer no backend Rust).
 
 ---
 

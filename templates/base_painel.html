@@ -73,48 +73,64 @@
     ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
 
     body { transition: background-color 0.2s ease, color 0.2s ease; }
+
+    /* Menu lateral totalmente retrátil no desktop (oculta para 0px liberando 100% da tela) */
+    @media (min-width: 768px) {
+      #sidebar.sidebar-anim {
+        transition: width 0.22s ease, border-color 0.22s ease;
+      }
+      #sidebar .sidebar-inner {
+        transition: opacity 0.16s ease, transform 0.22s ease;
+      }
+      #sidebar.sidebar-collapsed {
+        width: 0 !important;
+        border-right-width: 0;
+      }
+      #sidebar.sidebar-collapsed .sidebar-inner {
+        opacity: 0;
+        transform: translateX(-16px);
+        visibility: hidden;
+        pointer-events: none;
+      }
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-brand-500/20">
 
-  <!-- ================= BARRA SUPERIOR GLOBAL (SELETOR RBAC + TEMA) ================= -->
-  <header class="sticky top-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
-    <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <!-- Marca -->
-      <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-brand-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
-          <i data-lucide="activity" class="w-4 h-4"></i>
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-extrabold text-sm sm:text-base tracking-tight">MedFlow <span class="text-brand-600 dark:text-brand-400">2027</span></span>
-            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              RBAC Ativo
-            </span>
-          </div>
-          <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 truncate">
-            <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500 animate-pulse"></span>
-            Tempo Real • LGPD &amp; CFM
-          </p>
-        </div>
-      </div>
+  <!-- ================= BARRA SUPERIOR GLOBAL ================= -->
+  <header class="sticky top-0 z-40 w-full h-14 border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center">
+    <div class="w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+        <!-- Botão gaveta mobile -->
+        <button type="button" onclick="openMobileSidebar()" aria-label="Abrir menu de navegação" class="md:hidden w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+          <i data-lucide="menu" class="w-4 h-4"></i>
+        </button>
 
-      <!-- Navegação entre os apps (a aba ativa é destacada pelo JS abaixo) -->
-      <nav aria-label="Áreas do sistema" class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 max-w-full">
-        <a href="/medico/" data-aba class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition max-w-full min-w-0">
-          <i data-lucide="stethoscope" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>Médico (PEP)</span>
+        <!-- Botão ocultar/mostrar menu lateral no desktop -->
+        <button type="button" id="sidebarCollapseBtn" onclick="toggleDesktopSidebar()" aria-label="Ocultar ou mostrar menu lateral" aria-expanded="true" title="Ocultar menu (Ctrl+B)" class="hidden md:inline-flex w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 items-center justify-center text-slate-600 dark:text-slate-300 transition">
+          <i data-lucide="panel-left-close" id="sidebarIconClose" class="w-4 h-4"></i>
+          <i data-lucide="panel-left-open" id="sidebarIconOpen" class="w-4 h-4 hidden"></i>
+        </button>
+
+        <!-- Marca: volta para Configurações -->
+        <a href="/controle/" aria-label="Voltar para Configurações" class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-brand-600 to-teal-500 flex items-center justify-center text-white shadow-sm">
+            <i data-lucide="activity" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-extrabold text-sm sm:text-base tracking-tight">MedFlow <span class="text-brand-600 dark:text-brand-400">2027</span></span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+                RBAC Ativo
+              </span>
+            </div>
+            <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 truncate">
+              <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500 animate-pulse"></span>
+              Tempo Real • LGPD &amp; CFM
+            </p>
+          </div>
         </a>
-        <a href="/gestao/" data-aba class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition max-w-full min-w-0">
-          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>Gestão &amp; Recepção</span>
-        </a>
-        <a href="/paciente/" data-aba class="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 transition max-w-full min-w-0">
-          <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i>
-          <span>App Paciente</span>
-          <i data-lucide="arrow-up-right" class="w-3 h-3 shrink-0 opacity-70"></i>
-        </a>
-      </nav>
+      </div>
 
       <!-- Botão Alternar Tema Light/Dark -->
       <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition shrink-0">
@@ -126,12 +142,124 @@
     </div>
   </header>
 
-  <!-- ================= ÁREA PRINCIPAL ================= -->
-  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col overflow-x-hidden">
+  <!-- Fundo escuro da gaveta no celular -->
+  <div id="sidebarBackdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm md:hidden transition-opacity"></div>
 
-    {% block conteudo %}{% endblock %}
+  <div class="flex-1 w-full flex min-h-0">
 
-  </main>
+    <!-- ================= MENU LATERAL ================= -->
+    <!-- No celular abre como gaveta deslizante; no desktop retrai completamente para 0px -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 md:w-64 shrink-0 overflow-hidden -translate-x-full md:translate-x-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800/90 transition-transform duration-200 md:transition-none shadow-2xl md:shadow-none">
+      <div class="sidebar-inner w-72 md:w-64 h-full flex flex-col">
+
+      <!-- Cabeçalho da gaveta (visível só no celular) -->
+      <div class="md:hidden flex items-center justify-between px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-brand-600 to-teal-500 flex items-center justify-center text-white">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          </div>
+          <span class="font-extrabold text-sm">MedFlow <span class="text-brand-600 dark:text-brand-400">2027</span></span>
+        </div>
+        <button type="button" onclick="closeMobileSidebar()" aria-label="Fechar menu" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Links de navegação -->
+      <nav aria-label="Áreas do sistema" class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <div>
+          <p class="sidebar-section-title px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Clínica
+          </p>
+          <div class="space-y-1">
+            <a href="/gestao/" data-aba title="Gestão &amp; Recepção" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 flex items-center justify-center transition">
+                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+              </span>
+              <span class="sidebar-label min-w-0 flex-1">
+                <span class="block text-xs font-bold leading-tight truncate">Gestão &amp; Recepção</span>
+                <span class="block text-[11px] font-normal text-slate-400 dark:text-slate-500 truncate mt-0.5">Agenda e auditoria</span>
+              </span>
+            </a>
+
+            <a href="/medico/" data-aba title="Médico (PEP)" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+                <i data-lucide="stethoscope" class="w-4 h-4"></i>
+              </span>
+              <span class="sidebar-label min-w-0 flex-1">
+                <span class="block text-xs font-bold leading-tight truncate">Médico (PEP)</span>
+                <span class="block text-[11px] font-normal text-slate-400 dark:text-slate-500 truncate mt-0.5">Fila e prontuário</span>
+              </span>
+            </a>
+
+            <a href="/controle/" data-aba title="Configurações" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+              </span>
+              <span class="sidebar-label min-w-0 flex-1">
+                <span class="block text-xs font-bold leading-tight truncate">Configurações</span>
+                <span class="block text-[11px] font-normal text-slate-400 dark:text-slate-500 truncate mt-0.5">Sistema e acessos</span>
+              </span>
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200/80 dark:border-slate-800/80">
+          <p class="sidebar-section-title px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            Externo
+          </p>
+          <a href="/paciente/" data-aba title="App Paciente" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
+            <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center transition">
+              <i data-lucide="smartphone" class="w-4 h-4"></i>
+            </span>
+            <span class="sidebar-label min-w-0 flex-1">
+              <span class="block text-xs font-bold leading-tight truncate">App Paciente</span>
+              <span class="block text-[11px] font-normal text-slate-400 dark:text-slate-500 truncate mt-0.5">Portal mobile</span>
+            </span>
+            <i data-lucide="arrow-up-right" class="sidebar-label w-3.5 h-3.5 shrink-0 text-slate-400 group-hover:text-sky-500 transition"></i>
+          </a>
+        </div>
+      </nav>
+
+      <!-- Rodapé do menu lateral -->
+      <div class="shrink-0 p-3 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2">
+        <div class="sidebar-footer-card px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400"></i>
+          <div class="min-w-0">
+            <p class="text-[11px] font-bold leading-tight truncate">Ambiente Seguro</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Criptografia AES-256</p>
+          </div>
+        </div>
+        <a href="/" title="Sair para login" class="sidebar-link flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition">
+          <span class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </span>
+          <span class="sidebar-label truncate">Sair da conta</span>
+        </a>
+      </div>
+      </div>
+    </aside>
+    <script>
+      // Restaura o estado recolhido antes da pintura para evitar piscar ao trocar de página
+      try {
+        const sb = document.getElementById('sidebar');
+        if (localStorage.getItem('medflow_2027_sidebar_collapsed') === '1') {
+          sb.classList.add('sidebar-collapsed');
+        }
+        requestAnimationFrame(() => sb.classList.add('sidebar-anim'));
+      } catch (e) {}
+    </script>
+
+    <!-- ================= ÁREA PRINCIPAL ================= -->
+    <main class="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col overflow-x-hidden">
+      <div class="w-full max-w-7xl mx-auto flex-1 flex flex-col min-w-0">
+        {% block conteudo %}{% endblock %}
+      </div>
+    </main>
+  </div>
 
   <!-- ================= CONTAINER DE TOASTS ================= -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] pointer-events-none"></div>
@@ -140,6 +268,7 @@
   <script>
     const STORAGE_KEY = 'medflow_2027_state_v1';
     const THEME_KEY = 'medflow_2027_theme';
+    const SIDEBAR_KEY = 'medflow_2027_sidebar_collapsed';
 
     const cidOptions = [
       'I10 — Hipertensão essencial',
@@ -371,12 +500,71 @@
       lucide.createIcons();
     }
 
-    // destaca no menu o link da página atual
+    // =========================================================
+    // MENU LATERAL (GAVETA MOBILE + RECOLHER DESKTOP + ABA ATIVA)
+    // =========================================================
+    function openMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (sidebar) sidebar.classList.remove('-translate-x-full');
+      if (backdrop) backdrop.classList.remove('hidden');
+    }
+
+    function closeMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (sidebar) sidebar.classList.add('-translate-x-full');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    function syncSidebarToggleButton() {
+      const sidebar = document.getElementById('sidebar');
+      const btn = document.getElementById('sidebarCollapseBtn');
+      const iconClose = document.getElementById('sidebarIconClose');
+      const iconOpen = document.getElementById('sidebarIconOpen');
+      if (!sidebar || !btn) return;
+      const collapsed = sidebar.classList.contains('sidebar-collapsed');
+      btn.setAttribute('aria-expanded', String(!collapsed));
+      btn.setAttribute('title', collapsed ? 'Mostrar menu (Ctrl+B)' : 'Ocultar menu (Ctrl+B)');
+      if (iconClose) iconClose.classList.toggle('hidden', collapsed);
+      if (iconOpen) iconOpen.classList.toggle('hidden', !collapsed);
+    }
+
+    function toggleDesktopSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar) return;
+      const collapsed = sidebar.classList.toggle('sidebar-collapsed');
+      try { localStorage.setItem(SIDEBAR_KEY, collapsed ? '1' : '0'); } catch (e) {}
+      syncSidebarToggleButton();
+    }
+
+    // fecha a gaveta mobile no Esc e retrai/abre no desktop com Ctrl+B
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMobileSidebar();
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && window.innerWidth >= 768) {
+        e.preventDefault();
+        toggleDesktopSidebar();
+      }
+    });
+
+    // destaca no menu lateral o link da página atual
     function marcarAbaAtiva() {
       document.querySelectorAll('nav a[data-aba]').forEach(a => {
         if (a.getAttribute('href') === location.pathname) {
-          a.classList.add('bg-white', 'dark:bg-slate-900', 'text-brand-600', 'dark:text-brand-400', 'shadow-sm');
-          a.classList.remove('text-slate-600', 'dark:text-slate-400');
+          a.setAttribute('aria-current', 'page');
+          a.classList.add('bg-brand-50', 'dark:bg-brand-950/60', 'text-brand-700', 'dark:text-brand-300', 'ring-1', 'ring-brand-200/80', 'dark:ring-brand-800/70', 'shadow-sm');
+          a.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100/80', 'dark:hover:bg-slate-800/70');
+
+          const iconBox = a.querySelector('[data-aba-icon]');
+          if (iconBox) {
+            iconBox.classList.remove('bg-slate-100', 'dark:bg-slate-800', 'text-slate-500', 'dark:text-slate-400');
+            iconBox.classList.add('bg-brand-600', 'text-white', 'shadow-sm');
+          }
+          const bar = a.querySelector('[data-aba-bar]');
+          if (bar) {
+            bar.classList.remove('opacity-0');
+            bar.classList.add('opacity-100');
+          }
         }
       });
     }
@@ -395,6 +583,7 @@
     window.addEventListener('DOMContentLoaded', () => {
       applyStoredTheme();
       loadSharedState();
+      syncSidebarToggleButton();
       marcarAbaAtiva();
       initView();
       renderAll();

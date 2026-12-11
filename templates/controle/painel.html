@@ -1,0 +1,44 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Configurações{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div>
+        <h1 class="font-extrabold text-lg sm:text-xl">Configurações</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Gerencie os acessos e áreas do sistema.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <a href="/medico/" class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-brand-500 transition">
+          <div class="w-10 h-10 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-3">
+            <i data-lucide="stethoscope" class="w-5 h-5"></i>
+          </div>
+          <h2 class="font-bold">Médico (PEP)</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Fila de atendimento e prontuário eletrônico.</p>
+        </a>
+
+        <a href="/gestao/" class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-emerald-500 transition">
+          <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          </div>
+          <h2 class="font-bold">Gestão &amp; Recepção</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Agenda, indicadores e auditoria LGPD.</p>
+        </a>
+
+        <a href="/paciente/" class="group rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:border-sky-500 transition">
+          <div class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center mb-3">
+            <i data-lucide="smartphone" class="w-5 h-5"></i>
+          </div>
+          <h2 class="font-bold flex items-center gap-1">App Paciente <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 opacity-70"></i></h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Aplicativo do paciente.</p>
+        </a>
+      </div>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    // a base_painel.html chama estas duas funções; aqui não há nada dinâmico
+    function renderView() {}
+    function initView() {}
+{% endblock %}

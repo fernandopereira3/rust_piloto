@@ -35,6 +35,7 @@ impl App for ProjetoPilotoApp {
     Router::with_urls([
         Route::with_handler_and_name("/", get(views::auth::login_page).post(views::auth::login_submit), "login"),
         Route::with_handler_and_name("/cadastro/", get(views::auth::cadastro_page).post(views::auth::cadastro_submit), "cadastro"),
+        Route::with_handler_and_name("/controle/", views::controle::painel, "controle"),
         Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
         Route::with_handler_and_name("/medico/", views::medico::painel, "medico"),
         Route::with_handler_and_name("/paciente/", views::paciente::painel, "paciente"),
