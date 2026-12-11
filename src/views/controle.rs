@@ -9,14 +9,14 @@ use crate::models::Medico;
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
-struct ControleTemplate;
+struct ControleTemplate { usuario: String }
 
 // GET /controle/
 pub async fn painel(auth: Auth) -> cot::Result<Response> {
     if !auth.user().is_authenticated() {          // ≈ @login_required
         return Redirect::new("/").into_response();
     }
-    Html::new(ControleTemplate.render()?).into_response()
+    Html::new(ControleTemplate { usuario: super::usuario(&auth) }.render()?).into_response()
 }
 
 // ================= MÉDICOS =================
@@ -37,12 +37,13 @@ pub struct MedicoForm {
 struct MedicosTemplate {
     medicos: Vec<Medico>, // ≈ {"medicos": Medico.objects.all()}
     erro: Option<String>,
+    usuario: String,
 }
 
 // monta a tela (usada pelo GET e pelo POST com erro)
-async fn tela_medicos(db: &Database, erro: Option<String>) -> cot::Result<Response> {
+async fn tela_medicos(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
     let medicos = Medico::objects().all(db).await?;
-    Html::new(MedicosTemplate { medicos, erro }.render()?).into_response()
+    Html::new(MedicosTemplate { medicos, erro, usuario: super::usuario(auth) }.render()?).into_response()
 }
 
 // GET /controle/medicos/
@@ -50,7 +51,7 @@ pub async fn medicos_page(auth: Auth, db: Database) -> cot::Result<Response> {
     if !auth.user().is_authenticated() {          // ≈ @login_required
         return Redirect::new("/").into_response();
     }
-    tela_medicos(&db, None).await
+    tela_medicos(&auth, &db, None).await
 }
 
 // POST /controle/medicos/
@@ -61,14 +62,14 @@ pub async fn medicos_submit(auth: Auth, db: Database, RequestForm(form): Request
     let dados = match form {
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => {
-            return tela_medicos(&db, Some("Preencha nome, telefone, especialidade e CRM.".into())).await;
+            return tela_medicos(&auth, &db, Some("Preencha nome, telefone, especialidade e CRM.".into())).await;
         }
     };
 
     // ≈ clean_crm(): CRM é unique, então avisa antes de o banco recusar.
     // Aqui o crm é String (obrigatório), não Option: dá para comparar direto.
     if query!(Medico, $crm == dados.crm.clone()).get(&db).await?.is_some() {
-        return tela_medicos(&db, Some(format!("Já existe um médico com o CRM {}.", dados.crm))).await;
+        return tela_medicos(&auth, &db, Some(format!("Já existe um médico com o CRM {}.", dados.crm))).await;
     }
 
     let mut medico = Medico {
