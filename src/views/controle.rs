@@ -1,15 +1,86 @@
 use cot::Template;
+use cot::auth::Auth;
+use cot::db::{Auto, Database, Model, query};
+use cot::form::{Form, FormResult};
 use cot::html::Html;
-use cot::request::extractors::StaticFiles;
+use cot::request::extractors::RequestForm;
+use cot::response::{IntoResponse, Redirect, Response};
+use crate::models::Medico;
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
-struct ControleTemplate {
-    static_files: StaticFiles,
-}
+struct ControleTemplate;
 
 // GET /controle/
-pub async fn painel(static_files: StaticFiles) -> cot::Result<Html> {
-    let template = ControleTemplate { static_files };
-    Ok(Html::new(template.render()?))
+pub async fn painel(auth: Auth) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    Html::new(ControleTemplate.render()?).into_response()
+}
+
+// ================= MÉDICOS =================
+// Mesmo padrão de /gestao/pacientes/ (veja src/views/gestao.rs)
+
+// ≈ forms.Form; os nomes batem com os name="..." do HTML
+#[derive(Form)]
+pub struct MedicoForm {
+    nome: String,
+    telefone: String,
+    telefone2: Option<String>, // campo vazio no form vira None
+    especialidade: String,
+    crm: String,
+}
+
+#[derive(Template)]
+#[template(path = "controle/medicos.html")]
+struct MedicosTemplate {
+    medicos: Vec<Medico>, // ≈ {"medicos": Medico.objects.all()}
+    erro: Option<String>,
+}
+
+// monta a tela (usada pelo GET e pelo POST com erro)
+async fn tela_medicos(db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    let medicos = Medico::objects().all(db).await?;
+    Html::new(MedicosTemplate { medicos, erro }.render()?).into_response()
+}
+
+// GET /controle/medicos/
+pub async fn medicos_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    tela_medicos(&db, None).await
+}
+
+// POST /controle/medicos/
+pub async fn medicos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<MedicoForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let dados = match form {
+        FormResult::Ok(dados) => dados,
+        FormResult::ValidationError(_) => {
+            return tela_medicos(&db, Some("Preencha nome, telefone, especialidade e CRM.".into())).await;
+        }
+    };
+
+    // ≈ clean_crm(): CRM é unique, então avisa antes de o banco recusar.
+    // Aqui o crm é String (obrigatório), não Option: dá para comparar direto.
+    if query!(Medico, $crm == dados.crm.clone()).get(&db).await?.is_some() {
+        return tela_medicos(&db, Some(format!("Já existe um médico com o CRM {}.", dados.crm))).await;
+    }
+
+    let mut medico = Medico {
+        id: Auto::auto(),
+        nome: dados.nome,
+        telefone: dados.telefone,
+        telefone2: dados.telefone2,
+        especialidade: dados.especialidade,
+        crm: dados.crm,
+    };
+    medico.save(&db).await?;
+
+    // ≈ return redirect(...): evita cadastrar de novo se apertar F5
+    Redirect::new("/controle/medicos/").into_response()
 }

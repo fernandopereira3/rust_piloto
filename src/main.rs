@@ -11,9 +11,9 @@ use cot::middleware::{
 use cot::project::{MiddlewareContext, RegisterAppsContext, RootHandler, RootHandlerBuilder};
 use cot::router::{Route, Router};
 use cot::router::method::get;
-use cot::static_files::{StaticFile, StaticFilesMiddleware};
+use cot::static_files::StaticFilesMiddleware;
 use cot::session::db::SessionApp;
-use cot::{App, AppBuilder, Project, static_files};
+use cot::{App, AppBuilder, Project};
 
 struct ProjetoPilotoApp;
 
@@ -26,20 +26,17 @@ impl App for ProjetoPilotoApp {
         cot::db::migrations::wrap_migrations(migrations::MIGRATIONS)
     }
 
-
-    fn static_files(&self) -> Vec<StaticFile> {
-        static_files!("css/main.css")
-    }
-
     fn router(&self) -> Router {
     Router::with_urls([
         Route::with_handler_and_name("/", get(views::auth::login_page).post(views::auth::login_submit), "login"),
         Route::with_handler_and_name("/cadastro/", get(views::auth::cadastro_page).post(views::auth::cadastro_submit), "cadastro"),
         Route::with_handler_and_name("/controle/", views::controle::painel, "controle"),
+        Route::with_handler_and_name("/controle/medicos/", get(views::controle::medicos_page).post(views::controle::medicos_submit), "medicos"),
         Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
+        Route::with_handler_and_name("/gestao/pacientes/", get(views::gestao::pacientes_page).post(views::gestao::pacientes_submit), "pacientes"),
         Route::with_handler_and_name("/medico/", views::medico::painel, "medico"),
         Route::with_handler_and_name("/paciente/", views::paciente::painel, "paciente"),
-        Route::with_handler_and_name("/usuarios/", views::usuarios, "usuarios"),
+        Route::with_handler_and_name("/sair/", views::auth::sair, "sair"),
     ])
     }
 

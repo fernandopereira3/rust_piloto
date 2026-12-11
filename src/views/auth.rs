@@ -23,11 +23,10 @@ pub struct LoginForm {
 #[template(path = "auth/login.html")]
 struct LoginTemplate {
     erro: Option<String>,
-    sucesso: Option<String>,
 }
 
 fn tela_login(erro: Option<String>) -> cot::Result<Response> {
-    Html::new(LoginTemplate { erro, sucesso: None }.render()?).into_response()
+    Html::new(LoginTemplate { erro }.render()?).into_response()
 }
 
 // GET /login/ → só mostra a tela
@@ -46,7 +45,7 @@ pub async fn login_submit(auth: Auth, RequestForm(form): RequestForm<LoginForm>)
     match auth.authenticate(&credenciais).await? {
         Some(usuario) => {
             auth.login(usuario).await?;
-            Redirect::new("/controle/").into_response() // ≈ redirect("/controle/")
+            Redirect::new("/gestao/").into_response() // ≈ redirect("/gestao/")
         }
         None => tela_login(Some("Usuário ou senha inválidos.".into())),
     }
@@ -69,12 +68,19 @@ fn tela_cadastro(erro: Option<String>) -> cot::Result<Response> {
     Html::new(CadastroTemplate { erro }.render()?).into_response()
 }
 
-pub async fn cadastro_page() -> cot::Result<Response> {
+// GET /cadastro/: só quem já está logado cria contas novas
+pub async fn cadastro_page(auth: Auth) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
     tela_cadastro(None)
 }
 
 // POST /cadastro/ ≈ User.objects.create_user(username, password)
-pub async fn cadastro_submit(db: Database, RequestForm(form): RequestForm<CadastroForm>) -> cot::Result<Response> {
+pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<CadastroForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
     let dados = match form {
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_cadastro(Some("Preencha todos os campos.".into())),
@@ -94,6 +100,12 @@ pub async fn cadastro_submit(db: Database, RequestForm(form): RequestForm<Cadast
 
     DatabaseUser::create_user(&db, dados.username, dados.password).await?;
 
-    let tela = LoginTemplate { erro: None, sucesso: Some("Conta criada! Agora é só entrar.".into()) };
-    Html::new(tela.render()?).into_response()
+    // quem cria a conta já está logado: volta para as Configurações
+    Redirect::new("/controle/").into_response()
+}
+
+// GET /sair/ ≈ django.contrib.auth.logout(request) + redirect("/")
+pub async fn sair(auth: Auth) -> cot::Result<Response> {
+    auth.logout().await?;
+    Redirect::new("/").into_response()
 }

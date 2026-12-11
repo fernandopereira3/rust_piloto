@@ -1,15 +1,12 @@
 use cot::Template;
 use cot::html::Html;
-use cot::request::extractors::StaticFiles;
 
 #[derive(Debug, Template)]
 #[template(path = "paciente/painel.html")]
-struct PacienteTemplate {
-    static_files: StaticFiles,
-}
+struct PacienteTemplate;
 
 // GET /paciente/
-pub async fn painel(static_files: StaticFiles) -> cot::Result<Html> {
-    let template = PacienteTemplate { static_files };
+pub async fn painel() -> cot::Result<Html> {
+    let template = PacienteTemplate;
     Ok(Html::new(template.render()?))
 }

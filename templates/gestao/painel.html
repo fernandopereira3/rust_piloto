@@ -20,20 +20,14 @@
           </div>
         </div>
 
-        <!-- Seletor Modo Desktop | Modo Mobile -->
-        <div class="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 max-w-full">
-          <button type="button" onclick="switchAdminDeviceMode('desktop')" id="admin-mode-btn-desktop" class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition max-w-full min-w-0">
-            <i data-lucide="monitor" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Modo Desktop</span>
-          </button>
-          <button type="button" onclick="switchAdminDeviceMode('mobile')" id="admin-mode-btn-mobile" class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition max-w-full min-w-0">
-            <i data-lucide="smartphone" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Modo Mobile (Celular)</span>
-          </button>
-        </div>
+        <a href="/gestao/pacientes/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          <span>Novo paciente</span>
+        </a>
+
       </div>
 
-      <!-- ================= MODO DESKTOP (GESTÃO & RECEPÇÃO) ================= -->
+      <!-- ================= GESTÃO & RECEPÇÃO ================= -->
       <div id="admin-mode-desktop" class="w-full space-y-6 min-w-0">
         <!-- KPIs -->
         <div id="adminKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
@@ -104,145 +98,13 @@
         </div>
       </div>
 
-      <!-- ================= MODO MOBILE (SMARTPHONE RECEPÇÃO 9:16) ================= -->
-      <div id="admin-mode-mobile" class="hidden w-full">
-        <div class="phone-frame-9-16 mx-auto rounded-[40px] border-[8px] border-slate-900 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 flex flex-col overflow-hidden relative shadow-2xl">
-
-          <!-- Barra de Status -->
-          <div class="shrink-0 flex items-center justify-between px-6 pt-2.5 pb-1.5 bg-white dark:bg-slate-900 text-[11px] font-semibold text-slate-700 dark:text-slate-300 select-none">
-            <span>12:25</span>
-            <div class="w-20 h-4 bg-slate-900 dark:bg-slate-950 rounded-full"></div>
-            <div class="flex items-center gap-1.5">
-              <i data-lucide="signal" class="w-3 h-3"></i>
-              <i data-lucide="wifi" class="w-3 h-3"></i>
-              <i data-lucide="battery-full" class="w-3.5 h-3.5"></i>
-            </div>
-          </div>
-
-          <!-- Cabeçalho Mobile da Recepção -->
-          <div class="shrink-0 px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-8 h-8 shrink-0 rounded-full bg-emerald-600 text-white font-bold text-xs flex items-center justify-center">RC</div>
-              <div class="min-w-0">
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-none truncate">MedFlow Recepção</p>
-                <h3 class="font-bold text-sm text-slate-900 dark:text-white leading-tight mt-0.5 truncate" id="adminMobileHeaderTitle">Agenda do Dia</h3>
-              </div>
-            </div>
-            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300">Gestão</span>
-          </div>
-
-          <!-- Conteúdo Rolável Mobile da Recepção -->
-          <div id="adminMobileScrollArea" class="flex-1 overflow-y-auto overflow-x-hidden px-4 py-4 space-y-3.5 min-w-0">
-
-            <!-- Aba 1 Mobile: Agenda & Lista de Espera -->
-            <div id="admin-mob-screen-agenda" class="mobile-screen-anim space-y-3 min-w-0">
-              <div class="w-full p-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-sm space-y-2">
-                <div class="flex items-center gap-1.5">
-                  <i data-lucide="message-circle" class="w-4 h-4 shrink-0"></i>
-                  <span class="font-bold text-xs">Lista de Espera WhatsApp</span>
-                </div>
-                <p class="text-[10px] text-emerald-50 leading-snug">Dispare oferta de encaixe imediato para pacientes aguardando vaga.</p>
-                <button type="button" onclick="triggerWhatsAppWaitlist()" class="w-full py-2 px-3 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 text-[11px] font-extrabold flex items-center justify-center gap-1.5 shadow-sm transition">
-                  <i data-lucide="send" class="w-3.5 h-3.5 shrink-0"></i>
-                  <span>Acionar Lista de Espera</span>
-                </button>
-              </div>
-
-              <div id="adminMobileAgendaList" class="space-y-2.5 min-w-0"></div>
-            </div>
-
-            <!-- Aba 2 Mobile: KPIs & Indicadores -->
-            <div id="admin-mob-screen-kpis" class="hidden mobile-screen-anim space-y-3 min-w-0">
-              <div id="adminMobileKpis" class="grid grid-cols-2 gap-2.5"></div>
-              <div class="w-full p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1.5">
-                <p class="text-xs font-bold">Resumo Operacional</p>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Todos os indicadores são atualizados automaticamente conforme check-ins, pagamentos Pix e novos agendamentos 24/7.</p>
-              </div>
-            </div>
-
-            <!-- Aba 3 Mobile: Logs de Auditoria -->
-            <div id="admin-mob-screen-audit" class="hidden mobile-screen-anim space-y-2.5 min-w-0">
-              <div class="flex items-center justify-between px-0.5">
-                <span class="text-xs font-bold flex items-center gap-1.5">
-                  <i data-lucide="lock" class="w-3.5 h-3.5 text-brand-600"></i> Auditoria LGPD &amp; CFM
-                </span>
-                <span class="text-[10px] font-mono text-slate-400">Append-Only</span>
-              </div>
-              <div id="adminMobileAuditList" class="space-y-2 min-w-0"></div>
-            </div>
-
-          </div>
-
-          <!-- Barra Inferior Fixa Mobile da Recepção (3 Abas) -->
-          <nav aria-label="Menu inferior da recepção" class="shrink-0 w-full grid grid-cols-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-1.5 py-2">
-            <button type="button" onclick="switchAdminMobileTab('agenda')" id="admin-btab-agenda" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
-              <i data-lucide="calendar-days" class="w-5 h-5 shrink-0"></i>
-              <span class="text-[10px] font-bold truncate max-w-full">Agenda</span>
-            </button>
-            <button type="button" onclick="switchAdminMobileTab('kpis')" id="admin-btab-kpis" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
-              <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0"></i>
-              <span class="text-[10px] font-bold truncate max-w-full">KPIs</span>
-            </button>
-            <button type="button" onclick="switchAdminMobileTab('audit')" id="admin-btab-audit" class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl min-w-0 transition">
-              <i data-lucide="shield-alert" class="w-5 h-5 shrink-0"></i>
-              <span class="text-[10px] font-bold truncate max-w-full">Auditoria</span>
-            </button>
-          </nav>
-
-        </div>
-      </div>
-
     </section>
 {% endblock %}
 
 {% block scripts %}
     // =========================================================
-    // VISÃO 3: GESTÃO & RECEPÇÃO (DESKTOP & MOBILE)
+    // GESTÃO & RECEPÇÃO
     // =========================================================
-    function switchAdminDeviceMode(mode) {
-      state.adminDeviceMode = mode;
-      document.getElementById('admin-mode-desktop').classList.toggle('hidden', mode !== 'desktop');
-      document.getElementById('admin-mode-mobile').classList.toggle('hidden', mode !== 'mobile');
-
-      ['desktop', 'mobile'].forEach(m => {
-        const btn = document.getElementById(`admin-mode-btn-${m}`);
-        if (!btn) return;
-        if (m === mode) {
-          btn.classList.add('bg-white', 'dark:bg-slate-900', 'text-emerald-600', 'dark:text-emerald-400', 'shadow-sm');
-          btn.classList.remove('text-slate-600', 'dark:text-slate-400');
-        } else {
-          btn.classList.remove('bg-white', 'dark:bg-slate-900', 'text-emerald-600', 'dark:text-emerald-400', 'shadow-sm');
-          btn.classList.add('text-slate-600', 'dark:text-slate-400');
-        }
-      });
-
-      renderAdminView();
-      lucide.createIcons();
-    }
-
-    function switchAdminMobileTab(tab) {
-      state.adminMobileTab = tab;
-      const titles = { agenda: 'Agenda do Dia', kpis: 'Indicadores (KPIs)', audit: 'Auditoria LGPD' };
-      const titleEl = document.getElementById('adminMobileHeaderTitle');
-      if (titleEl) titleEl.textContent = titles[tab];
-
-      ['agenda', 'kpis', 'audit'].forEach(t => {
-        document.getElementById(`admin-mob-screen-${t}`).classList.toggle('hidden', t !== tab);
-        const btab = document.getElementById(`admin-btab-${t}`);
-        if (t === tab) {
-          btab.classList.add('text-emerald-600', 'dark:text-emerald-400');
-          btab.classList.remove('text-slate-400', 'dark:text-slate-500');
-        } else {
-          btab.classList.remove('text-emerald-600', 'dark:text-emerald-400');
-          btab.classList.add('text-slate-400', 'dark:text-slate-500');
-        }
-      });
-
-      const scrollArea = document.getElementById('adminMobileScrollArea');
-      if (scrollArea) scrollArea.scrollTop = 0;
-      renderAdminView();
-    }
-
     function adminCheckin(id) {
       const appt = state.appointments.find(a => a.id === id);
       if (!appt) return;
@@ -328,60 +190,6 @@
         </tr>
       `).join('');
 
-      // Renderização do Modo Mobile da Gestão & Recepção
-      const mobKpisEl = document.getElementById('adminMobileKpis');
-      if (mobKpisEl) {
-        mobKpisEl.innerHTML = kpis.map(k => `
-          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 shadow-sm">
-            <div class="flex items-center justify-between mb-1.5">
-              <div class="p-1.5 rounded-lg ${k.color}"><i data-lucide="${k.icon}" class="w-3.5 h-3.5"></i></div>
-            </div>
-            <p class="font-extrabold text-base leading-tight truncate">${k.value}</p>
-            <p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 truncate">${k.label}</p>
-          </div>
-        `).join('');
-      }
-
-      const mobAgendaEl = document.getElementById('adminMobileAgendaList');
-      if (mobAgendaEl) {
-        mobAgendaEl.innerHTML = state.appointments.map(a => `
-          <div class="w-full p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-mono font-bold text-xs text-brand-600 dark:text-brand-400">${a.time}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(a.status)}">${a.status}</span>
-            </div>
-            <div class="min-w-0">
-              <p class="font-bold text-xs truncate">${a.patientName} <span class="font-normal text-slate-500">(${a.age}a)</span></p>
-              <p class="text-[11px] text-slate-500 truncate">${a.specialty} • ${a.plan}</p>
-              <p class="text-[10px] text-slate-400 truncate">${formatPhoneBR(a.phone)} • ${a.paymentStatus}</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 pt-1">
-              ${a.status === 'Confirmado'
-                ? `<button type="button" onclick="adminCheckin(${a.id})" class="flex-1 py-1.5 px-2.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold transition">Check-in</button>`
-                : ''
-              }
-              ${a.status !== 'Cancelado'
-                ? `<button type="button" onclick="adminCancel(${a.id})" class="flex-1 py-1.5 px-2.5 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-[11px] font-bold transition">Liberar Vaga</button>`
-                : `<span class="text-[10px] text-slate-400">Vaga liberada</span>`
-              }
-            </div>
-          </div>
-        `).join('');
-      }
-
-      const mobAuditEl = document.getElementById('adminMobileAuditList');
-      if (mobAuditEl) {
-        mobAuditEl.innerHTML = state.auditLogs.map(l => `
-          <div class="w-full p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-1 text-[11px]">
-            <div class="flex items-center justify-between gap-2 font-mono text-[10px]">
-              <span class="text-brand-600 dark:text-brand-400 font-bold">${l.dateTime}</span>
-              <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">${l.role}</span>
-            </div>
-            <p class="text-slate-700 dark:text-slate-300 leading-snug break-words">${l.desc}</p>
-            <p class="text-[10px] font-mono text-slate-400">IP: ${l.ip}</p>
-          </div>
-        `).join('');
-      }
     }
 
     function triggerWhatsAppWaitlist() {
@@ -409,8 +217,5 @@
     }
 
     function renderView() { renderAdminView(); }
-    function initView() {
-      switchAdminDeviceMode('desktop');
-      switchAdminMobileTab('agenda');
-    }
+    function initView() {}
 {% endblock %}

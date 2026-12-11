@@ -1,0 +1,94 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Médicos{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-extrabold text-lg sm:text-xl">Médicos</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Cadastro do corpo clínico.</p>
+        </div>
+        <a href="/controle/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
+        </a>
+      </div>
+
+      {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <!-- Formulário: os name="..." precisam ser iguais aos campos do MedicoForm -->
+      <form method="post" action="/controle/medicos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <label class="text-xs font-semibold space-y-1">
+          <span>Nome *</span>
+          <input name="nome" required maxlength="150" placeholder="Dra. Ana Souza" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>CRM *</span>
+          <input name="crm" required maxlength="20" placeholder="CRM-SP 123456" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Especialidade *</span>
+          {# list="..." = sugestões nativas do navegador, mas aceita texto livre #}
+          <input name="especialidade" required maxlength="100" list="especialidades" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <datalist id="especialidades">
+            <option value="Clínica Geral"></option>
+            <option value="Cardiologia"></option>
+            <option value="Dermatologia"></option>
+            <option value="Pediatria"></option>
+            <option value="Ginecologia"></option>
+            <option value="Ortopedia"></option>
+          </datalist>
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Telefone *</span>
+          <input name="telefone" type="tel" required maxlength="20" placeholder="(11) 99999-9999" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Telefone 2</span>
+          <input name="telefone2" type="tel" maxlength="20" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <div class="flex items-end justify-end">
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar médico
+          </button>
+        </div>
+      </form>
+
+      {# Lista de médicos: mesmo for/empty do Django (aqui é for/else) #}
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Nome</th>
+              <th class="py-3 px-4">CRM</th>
+              <th class="py-3 px-4">Especialidade</th>
+              <th class="py-3 px-4">Telefone</th>
+              <th class="py-3 px-4">Telefone 2</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for m in medicos %}
+            <tr>
+              <td class="py-3 px-4 font-semibold">{{ m.nome }}</td>
+              <td class="py-3 px-4 font-mono text-xs">{{ m.crm }}</td>
+              <td class="py-3 px-4">{{ m.especialidade }}</td>
+              <td class="py-3 px-4">{{ m.telefone }}</td>
+              <td class="py-3 px-4">{% if let Some(v) = m.telefone2 %}{{ v }}{% else %}—{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">Nenhum médico cadastrado ainda.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
+    function renderView() {}
+    function initView() {}
+{% endblock %}

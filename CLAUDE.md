@@ -14,7 +14,7 @@ Protótipo de sistema clínico em **Rust** com o framework **Cot 0.8** (inspirad
 | Django | Aqui |
 |---|---|
 | `models.py` | [src/models.rs](src/models.rs) (`#[model]`) |
-| `views.py` | [src/views.rs](src/views.rs) |
+| `views.py` | `src/views/<app>.rs` ([src/views.rs](src/views.rs) só declara os módulos com `pub mod`) |
 | `urls.py` | `fn router()` em [src/main.rs](src/main.rs) |
 | `settings.py` | [config/dev.toml](config/dev.toml) / `config/prod.toml` |
 | `forms.Form` | `#[derive(Form)]` |
@@ -26,13 +26,16 @@ Protótipo de sistema clínico em **Rust** com o framework **Cot 0.8** (inspirad
 ## Estrutura
 
 - "Apps" = módulos em `src/views/<app>.rs` (declarados com `pub mod` em `src/views.rs`), templates em `templates/<app>/`. Ver a nota abaixo sobre por que não são `App` do Cot.
-  - `auth`: `/` (login, GET+POST, usa `DatabaseUser` do Cot) e `/cadastro/`; login redireciona para `/controle/` (exibido como **Configurações** nos templates, com cartões para as 3 áreas; rota/módulo ainda são `controle`).
+  - `auth`: `/` (login, GET+POST, usa `DatabaseUser` do Cot), `/cadastro/` (só para quem está logado, pelo cartão "Criar acesso" nas Configurações) e `/sair/` (logout); login redireciona para `/controle/` (exibido como **Configurações** nos templates; rota/módulo ainda são `controle`).
   - `controle`, `gestao`, `medico`, `paciente`: `/controle/`, `/gestao/`, `/medico/`, `/paciente/` → `templates/<app>/painel.html`.
 - Bases: `templates/base_auth.html` (login/cadastro) e `templates/base_painel.html` (cabeçalho `h-14`, menu lateral `<aside id="sidebar">` com as áreas, e JS compartilhado de médico/gestão; cada página define `renderView()` e `initView()`).
-  - Menu lateral: no desktop é fixo em altura total e **totalmente retrátil** (`0px`) via botão no cabeçalho ou `Ctrl+B` (estado salvo em `localStorage`, chave `medflow_2027_sidebar_collapsed`); no celular abre como gaveta deslizante (drawer) pelo botão hambúrguer. Ordem dos itens: **Clínica** (Gestão & Recepção, Médico (PEP), Configurações), **Externo** (App Paciente) e rodapé com **Sair da conta** (`/`). O link ativo é destacado por `marcarAbaAtiva()`. A marca MedFlow no cabeçalho leva a `/controle/`. Página nova = view + `pub mod` + rota + link no `<aside>` e cartão em `controle/painel.html`.
+  - Menu lateral: no desktop é fixo em altura total e **totalmente retrátil** (`0px`) via botão no cabeçalho ou `Ctrl+B` (estado salvo em `localStorage`, chave `medflow_2027_sidebar_collapsed`); no celular abre como gaveta deslizante (drawer) pelo botão hambúrguer. Ordem dos itens: **Clínica** (Gestão & Recepção, Médico (PEP), Configurações), **Externo** (App Paciente) e rodapé com **Sair da conta** (`/sair/`). O link ativo é destacado por `marcarAbaAtiva()`. A marca MedFlow no cabeçalho leva a `/controle/`. Página nova = view (com a checagem de login) + rota + link no `<aside>` ou cartão em `controle/painel.html`; app novo também precisa de `pub mod` em `src/views.rs`.
   - `paciente/painel.html` **não** estende `base_painel.html` (é página completa): não tem menu lateral nem link de volta.
-- "Modo Mobile" dos painéis médico/gestão é um celular **simulado** (moldura `.phone-frame-9-16` alternada por JS), não layout responsivo.
-- Os painéis são mockups de frontend (Tailwind/Lucide via CDN); os dados vivem no `localStorage` do navegador, não no backend. As páginas ainda não exigem login.
-- `/usuarios/` → `views::usuarios` (POST cadastra o model `Usuario`, que **não** é o usuário de login).
+- Médico e Gestão não têm mais o seletor "Modo Desktop / Modo Mobile" nem o celular simulado (removidos em 2026-12-11). Só o App do Paciente continua como celular simulado (`.phone-frame-9-16`, definido no próprio `paciente/painel.html`).
+- `/gestao/pacientes/` → `templates/gestao/pacientes.html`: cadastro e lista de pacientes renderizados pelo servidor (model `Paciente`), não pelo `localStorage`.
+- `/controle/medicos/` → `views::controle::medicos_page`/`medicos_submit` + `templates/controle/medicos.html`: mesmo padrão, com o model `Medico` (CRM único). Cartão "Médicos" em `controle/painel.html`.
+- Os painéis de médico/gestão ainda são mockups de frontend (Tailwind/Lucide via CDN) com dados no `localStorage`; pacientes e médicos já usam o banco.
+- **Login obrigatório**: toda view da clínica (inclusive o POST) começa com `auth: Auth` + `if !auth.user().is_authenticated() { return Redirect::new("/").into_response(); }` (o Cot 0.8 não tem `@login_required`). View nova da clínica precisa disso. Públicos: `/` (login) e `/paciente/` (App Paciente, área externa).
+- Models em `src/models.rs`: `Paciente` e `Medico`. Login/senha ficam só no `DatabaseUser` do Cot (não criar model próprio com senha).
 - Nota: o Cot gera migrações por crate, então um segundo `App` com models próprios exigiria outro crate; por isso os "apps" são só módulos.
 - `update.py`: script de commit do dono (ruff, `git add .`, mensagem `--tipo: detalhe | data`, push opcional).

@@ -53,12 +53,6 @@
       max-width: 100%;
     }
 
-    /* Moldura padrão 9:16 responsiva para todos os modos mobile */
-    .phone-frame-9-16 {
-      width: min(100%, 380px, calc(84vh * 9 / 16));
-      aspect-ratio: 9 / 16;
-    }
-
     @keyframes fadeSlideUp {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
@@ -233,7 +227,7 @@
             <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">Criptografia AES-256</p>
           </div>
         </div>
-        <a href="/" title="Sair para login" class="sidebar-link flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition">
+        <a href="/sair/" title="Sair da conta" class="sidebar-link flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition">
           <span class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
             <i data-lucide="log-out" class="w-4 h-4"></i>
           </span>
@@ -266,7 +260,7 @@
 
   <!-- ================= JAVASCRIPT PRINCIPAL (COMPARTILHADO) ================= -->
   <script>
-    const STORAGE_KEY = 'medflow_2027_state_v1';
+    const STORAGE_KEY = 'medflow_2027_state_v2';
     const THEME_KEY = 'medflow_2027_theme';
     const SIDEBAR_KEY = 'medflow_2027_sidebar_collapsed';
 
@@ -278,105 +272,25 @@
     ];
 
     function getDefaultSharedState() {
-      const todayIso = new Date().toISOString().split('T')[0];
+      // Começa vazio: os dados serão criados aos poucos.
+      // Formato de cada item em appointments: { id, patientName, birthDate, age, phone, specialty, doctor,
+      //   date, time, plan, paymentStatus, status, triage: {complaint, allergies, meds, examFile} | null,
+      //   soap: { s, o, a, p, cidText, cids: [] } }
+      // prescriptions: { id, patientId, patientName, patientAge, doctor, medication, dosage, date, hash }
+      // auditLogs: { dateTime, role, ip, desc }
       return {
         unreadRxCount: 0,
-        activePatientId: 1,
-        revenueToday: 1400,
-        appointments: [
-          {
-            id: 1,
-            patientName: 'Mariana Costa',
-            birthDate: '14/05/1992',
-            age: 34,
-            phone: '(11) 99842.1102',
-            specialty: 'Cardiologia',
-            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
-            date: todayIso,
-            time: '09:30',
-            plan: 'Particular',
-            paymentStatus: 'Pendente Pix',
-            status: 'Confirmado',
-            triage: {
-              complaint: 'Cefaleia frontal leve há 4 dias e picos de pressão à noite.',
-              allergies: 'Dipirona sódica',
-              meds: 'Losartana 50mg (1x ao dia)',
-              examFile: 'Eletrocardiograma_2026.pdf'
-            },
-            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
-          },
-          {
-            id: 2,
-            patientName: 'Carlos Eduardo Silva',
-            birthDate: '21/08/1972',
-            age: 54,
-            phone: '(11) 98711.3340',
-            specialty: 'Cardiologia',
-            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
-            date: todayIso,
-            time: '10:15',
-            plan: 'Unimed',
-            paymentStatus: 'Convênio TISS',
-            status: 'Aguardando',
-            triage: {
-              complaint: 'Retorno para avaliação de exames de sangue e colesterol.',
-              allergies: 'Nenhuma',
-              meds: 'Rosuvastatina 10mg',
-              examFile: 'Lipidograma_2026.pdf'
-            },
-            soap: {
-              s: 'Assintomático, boa adesão ao tratamento.',
-              o: 'PA 124/78 mmHg, FC 68 bpm.',
-              a: 'Dislipidemia controlada.',
-              p: 'Manter medicação e retorno em 6 meses.',
-              cidText: 'E78.0 — Hipercolesterolemia pura',
-              cids: ['E78.0 — Hipercolesterolemia pura']
-            }
-          },
-          {
-            id: 3,
-            patientName: 'Juliana Pereira Mendes',
-            birthDate: '10/03/1997',
-            age: 29,
-            phone: '(11) 99105.8821',
-            specialty: 'Dermatologia',
-            doctor: 'Dra. Fernanda Vasconcelos (CRM-SP 164112)',
-            date: todayIso,
-            time: '11:00',
-            plan: 'Bradesco Saúde',
-            paymentStatus: 'Convênio TISS',
-            status: 'Em Atendimento',
-            triage: null,
-            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
-          }
-        ],
-        prescriptions: [
-          {
-            id: 'RX-2027-8841',
-            patientId: 1,
-            patientName: 'Mariana Costa',
-            patientAge: 34,
-            doctor: 'Dr. Ricardo Almeida • CRM-SP 142890',
-            medication: 'Losartana Potássica 50mg',
-            dosage: 'Tomar 1 comprimido via oral pela manhã, uso contínuo.',
-            date: 'Hoje, 08:45',
-            hash: 'ICP-BR-9F8A2C1D'
-          }
-        ],
-        auditLogs: [
-          { dateTime: 'Hoje 08:45:12', role: 'Médico', ip: '187.45.112.18', desc: 'Dr. Ricardo assinou receita ICP-Brasil (RX-2027-8841) para Mariana Costa (34 anos).' },
-          { dateTime: 'Hoje 08:20:04', role: 'Sistema', ip: '10.0.14.22', desc: 'Lembrete WhatsApp 24h enviado para 3 pacientes confirmados.' }
-        ]
+        activePatientId: null,
+        revenueToday: 0,
+        appointments: [],
+        prescriptions: [],
+        auditLogs: []
       };
     }
 
     // Estado central sincronizado com o App do Paciente via localStorage
     const state = {
       activeRole: 'doctor',
-      doctorDeviceMode: 'desktop',
-      doctorMobileTab: 'queue',
-      adminDeviceMode: 'desktop',
-      adminMobileTab: 'agenda',
       ...getDefaultSharedState()
     };
 
@@ -550,7 +464,7 @@
     // destaca no menu lateral o link da página atual
     function marcarAbaAtiva() {
       document.querySelectorAll('nav a[data-aba]').forEach(a => {
-        if (a.getAttribute('href') === location.pathname) {
+        if (location.pathname.startsWith(a.getAttribute('href'))) { // /gestao/pacientes/ também marca Gestão
           a.setAttribute('aria-current', 'page');
           a.classList.add('bg-brand-50', 'dark:bg-brand-950/60', 'text-brand-700', 'dark:text-brand-300', 'ring-1', 'ring-brand-200/80', 'dark:ring-brand-800/70', 'shadow-sm');
           a.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100/80', 'dark:hover:bg-slate-800/70');

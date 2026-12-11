@@ -137,13 +137,13 @@
         <!-- Cabeçalho do App do Paciente -->
         <div class="shrink-0 px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 flex items-center justify-between gap-2">
           <div class="flex items-center gap-2.5 min-w-0">
-            <div id="mobAvatar" class="w-9 h-9 shrink-0 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center">MC</div>
+            <div id="mobAvatar" class="w-9 h-9 shrink-0 rounded-full bg-brand-600 text-white font-bold text-xs flex items-center justify-center"></div>
             <div class="min-w-0">
               <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-none truncate" id="mobHeaderSub">MedFlow Paciente</p>
-              <h2 class="font-bold text-sm text-slate-900 dark:text-white leading-tight mt-0.5 truncate" id="mobHeaderTitle">Olá, Mariana</h2>
+              <h2 class="font-bold text-sm text-slate-900 dark:text-white leading-tight mt-0.5 truncate" id="mobHeaderTitle">Olá</h2>
             </div>
           </div>
-          <span id="mobAgePill" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">34 anos</span>
+          <span id="mobAgePill" class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300"></span>
         </div>
 
         <!-- Área Rolável das 4 Telas -->
@@ -456,7 +456,7 @@
 
   <!-- ================= JAVASCRIPT DO APP DO PACIENTE ================= -->
   <script>
-    const STORAGE_KEY = 'medflow_2027_state_v1';
+    const STORAGE_KEY = 'medflow_2027_state_v2';
     const THEME_KEY = 'medflow_2027_theme';
 
     // 12 Principais Convênios do Estado de São Paulo
@@ -484,95 +484,19 @@
     const timeSlots = ['09:00', '10:30', '11:15', '14:00', '15:30', '16:45'];
 
     function getDefaultSharedState() {
-      const todayIso = new Date().toISOString().split('T')[0];
+      // Começa vazio: os dados serão criados aos poucos.
+      // Formato de cada item em appointments: { id, patientName, birthDate, age, phone, specialty, doctor,
+      //   date, time, plan, paymentStatus, status, triage: {complaint, allergies, meds, examFile} | null,
+      //   soap: { s, o, a, p, cidText, cids: [] } }
+      // prescriptions: { id, patientId, patientName, patientAge, doctor, medication, dosage, date, hash }
+      // auditLogs: { dateTime, role, ip, desc }
       return {
         unreadRxCount: 0,
-        activePatientId: 1,
-        revenueToday: 1400,
-        appointments: [
-          {
-            id: 1,
-            patientName: 'Mariana Costa',
-            birthDate: '14/05/1992',
-            age: 34,
-            phone: '(11) 99842.1102',
-            specialty: 'Cardiologia',
-            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
-            date: todayIso,
-            time: '09:30',
-            plan: 'Particular',
-            paymentStatus: 'Pendente Pix',
-            status: 'Confirmado',
-            triage: {
-              complaint: 'Cefaleia frontal leve há 4 dias e picos de pressão à noite.',
-              allergies: 'Dipirona sódica',
-              meds: 'Losartana 50mg (1x ao dia)',
-              examFile: 'Eletrocardiograma_2026.pdf'
-            },
-            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
-          },
-          {
-            id: 2,
-            patientName: 'Carlos Eduardo Silva',
-            birthDate: '21/08/1972',
-            age: 54,
-            phone: '(11) 98711.3340',
-            specialty: 'Cardiologia',
-            doctor: 'Dr. Ricardo Almeida (CRM-SP 142890)',
-            date: todayIso,
-            time: '10:15',
-            plan: 'Unimed',
-            paymentStatus: 'Convênio TISS',
-            status: 'Aguardando',
-            triage: {
-              complaint: 'Retorno para avaliação de exames de sangue e colesterol.',
-              allergies: 'Nenhuma',
-              meds: 'Rosuvastatina 10mg',
-              examFile: 'Lipidograma_2026.pdf'
-            },
-            soap: {
-              s: 'Assintomático, boa adesão ao tratamento.',
-              o: 'PA 124/78 mmHg, FC 68 bpm.',
-              a: 'Dislipidemia controlada.',
-              p: 'Manter medicação e retorno em 6 meses.',
-              cidText: 'E78.0 — Hipercolesterolemia pura',
-              cids: ['E78.0 — Hipercolesterolemia pura']
-            }
-          },
-          {
-            id: 3,
-            patientName: 'Juliana Pereira Mendes',
-            birthDate: '10/03/1997',
-            age: 29,
-            phone: '(11) 99105.8821',
-            specialty: 'Dermatologia',
-            doctor: 'Dra. Fernanda Vasconcelos (CRM-SP 164112)',
-            date: todayIso,
-            time: '11:00',
-            plan: 'Bradesco Saúde',
-            paymentStatus: 'Convênio TISS',
-            status: 'Em Atendimento',
-            triage: null,
-            soap: { s: '', o: '', a: '', p: '', cidText: '', cids: [] }
-          }
-        ],
-        prescriptions: [
-          {
-            id: 'RX-2027-8841',
-            patientId: 1,
-            patientName: 'Mariana Costa',
-            patientAge: 34,
-            doctor: 'Dr. Ricardo Almeida • CRM-SP 142890',
-            medication: 'Losartana Potássica 50mg',
-            dosage: 'Tomar 1 comprimido via oral pela manhã, uso contínuo.',
-            date: 'Hoje, 08:45',
-            hash: 'ICP-BR-9F8A2C1D'
-          }
-        ],
-        auditLogs: [
-          { dateTime: 'Hoje 08:45:12', role: 'Médico', ip: '187.45.112.18', desc: 'Dr. Ricardo assinou receita ICP-Brasil (RX-2027-8841) para Mariana Costa (34 anos).' },
-          { dateTime: 'Hoje 08:20:04', role: 'Sistema', ip: '10.0.14.22', desc: 'Lembrete WhatsApp 24h enviado para 3 pacientes confirmados.' }
-        ]
+        activePatientId: null,
+        revenueToday: 0,
+        appointments: [],
+        prescriptions: [],
+        auditLogs: []
       };
     }
 

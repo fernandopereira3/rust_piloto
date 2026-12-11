@@ -1,4 +1,4 @@
-# Estudo: o que mudou no projeto_piloto (10/12/2026)
+# Estudo: o que mudou no projeto_piloto (10 e 11/12/2026)
 
 Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudança: **o que foi feito**, **onde está** e **o equivalente no Django**.
 
@@ -9,19 +9,23 @@ Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudanç
 ```
 src/
   main.rs            ≈ settings (middlewares, apps) + urls.py (fn router)
-  models.rs          ≈ models.py (Usuario: nome, email, idade)
-  views.rs           ≈ views/__init__.py: declara os "apps" + view /usuarios/
+  models.rs          ≈ models.py (Paciente, Medico)
+  migrations.rs      lista das migrações (gerada pelo cot)
+  migrations/        ≈ migrations/ do Django (m_0001, m_0002...)
+  views.rs           ≈ views/__init__.py: só declara os "apps" (pub mod)
   views/
-    auth.rs          → /  (login)  e  /cadastro/
-    controle.rs      → /controle/  (painel de controle)
-    gestao.rs        → /gestao/
+    auth.rs          → /  (login), /cadastro/, /sair/
+    controle.rs      → /controle/ (Configurações) e /controle/medicos/
+    gestao.rs        → /gestao/ e /gestao/pacientes/
     medico.rs        → /medico/
     paciente.rs      → /paciente/
 templates/
   base_auth.html     ≈ base.html do login/cadastro
   base_painel.html   ≈ base.html dos painéis (cabeçalho, menu lateral, JS compartilhado)
   auth/login.html, auth/cadastro.html
-  controle/painel.html, gestao/painel.html, medico/painel.html, paciente/painel.html
+  controle/painel.html, controle/medicos.html
+  gestao/painel.html, gestao/pacientes.html
+  medico/painel.html, paciente/painel.html
 ```
 
 ### Rotas (`fn router()` em `src/main.rs`)
@@ -29,12 +33,16 @@ templates/
 | URL | View | Faz o quê |
 |---|---|---|
 | `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Login certo leva para `/controle/` |
-| `/cadastro/` | `views::auth::cadastro_page` / `cadastro_submit` | Cria usuário de login |
-| `/controle/` | `views::controle::painel` | Painel de Controle: cartões para as 3 áreas |
-| `/gestao/` | `views::gestao::painel` | Painel Gestão & Recepção |
-| `/medico/` | `views::medico::painel` | Painel do Médico (PEP) |
-| `/paciente/` | `views::paciente::painel` | App do Paciente |
-| `/usuarios/` | `views::usuarios` | POST que salva o model `Usuario` (antigo) |
+| `/sair/` | `views::auth::sair` | Logout e volta para o login |
+| `/cadastro/` 🔒 | `views::auth::cadastro_page` / `cadastro_submit` | Cria usuário de login (só logado, cartão "Criar acesso") |
+| `/controle/` 🔒 | `views::controle::painel` | Configurações: cartões das áreas |
+| `/controle/medicos/` 🔒 | `views::controle::medicos_page` / `medicos_submit` | Cadastro e lista de médicos (banco) |
+| `/gestao/` 🔒 | `views::gestao::painel` | Painel Gestão & Recepção |
+| `/gestao/pacientes/` 🔒 | `views::gestao::pacientes_page` / `pacientes_submit` | Cadastro e lista de pacientes (banco) |
+| `/medico/` 🔒 | `views::medico::painel` | Painel do Médico (PEP) |
+| `/paciente/` | `views::paciente::painel` | App do Paciente (público) |
+
+🔒 = exige login (sem login, redireciona para `/`).
 
 ---
 
@@ -116,6 +124,23 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 - Em `templates/base_painel.html` e `templates/controle/painel.html`, o item e o título passaram para **Configurações** (com ícone `settings` no menu lateral), e a ordem na barra lateral foi trocada para **Gestão & Recepção**, **Médico (PEP)** e **Configurações**.
 - A rota `/controle/` e o módulo `src/views/controle.rs` continuam iguais por enquanto (sem mexer no backend Rust).
 
+### 2.10 Dia 11/12/2026: banco de verdade, pacientes, médicos e login obrigatório
+
+- **Limpeza (2026-12-11)**: as 4 views de painel recebiam `StaticFiles` e passavam para o template, que nunca usava (≈ variável de contexto sobrando no `render()`). Agora a struct não tem campos: `struct MedicoTemplate;` (uma *unit struct*, struct vazia, sem `{}`) e a view é `painel()`, sem parâmetros. No Cot, os parâmetros da view são *extractors* (como o `request` do Django, mas você pede só o que precisa). Se não pede, não recebe.
+
+- **Dados de exemplo removidos (2026-12-11)**: `getDefaultSharedState()` (em `base_painel.html` e `paciente/painel.html`) agora começa com listas vazias. O formato de cada item ficou num comentário ali, e esse formato é o rascunho dos futuros models (`Paciente`, `Consulta`, `Receita`, `LogAuditoria`). A chave do `localStorage` mudou para `medflow_2027_state_v2`, para ignorar os dados antigos salvos no navegador. Continuam fixos: listas de CIDs, convênios, médicos e horários (catálogos dos `<select>`) e o médico "logado" na tela do médico.
+
+- **Models `Paciente` e `Medico` (2026-12-11)**: campos opcionais usam `Option<T>` (≈ `null=True, blank=True`); `#[model(unique)]` ≈ `unique=True`; datas com `chrono::NaiveDate` (≈ `DateField`, exigiu `cargo add chrono`). Nomes de campo em `snake_case` (`cpf`, não `CPF`). Senha **nunca** num `String` de model próprio: o login é do `DatabaseUser`, que guarda com hash.
+- **Limpeza**: saíram o model `Usuario`, a view `usuarios`, a rota `/usuarios/`, o template `projetoBase_index.html` e o `static/css/main.css`. Ao apagar um campo do model, o compilador aponta todo lugar que ainda o usa (no Django isso só estouraria em tempo de execução).
+
+- **Migrações no Cot 0.8 (2026-12-11)**: `cot migration make` cria e remove tabelas e campos, mas **não altera um campo existente** (ex.: pôr `unique` depois). Nesse caso o comando trava num `todo!()`. Como resolver enquanto a tabela está vazia: `cot migration rollback m_0001_initial --app projeto_piloto` (≈ `migrate app 0001`), apagar o arquivo da migração e a linha dela em `src/migrations.rs`, corrigir o model e rodar `cot migration make` de novo. O atributo `#[model(unique)]` vale para o campo **logo abaixo** dele, como um decorator.
+
+- **Primeira tela com banco: `/gestao/pacientes/` (2026-12-11)**: uma URL com GET (lista, `Paciente::objects().all(db)` ≈ `Paciente.objects.all()`) e POST (`#[derive(Form)] PacienteForm` → `save()` → `Redirect`). Redirecionar depois do POST (padrão POST/Redirect/GET) evita cadastro duplicado no F5. Campo vazio num `Option<...>` do form vira `None`. No template, `{% if let Some(v) = p.cpf %}` mostra um campo opcional e `{% for %}...{% else %}` faz o papel do `{% empty %}` do Django. O Askama escapa HTML sozinho.
+
+- **Cadastro de médicos: `/controle/medicos/` (2026-12-11, escrito pelo Claude a pedido)**: é a mesma receita dos pacientes, em `src/views/controle.rs`: `MedicoForm` → `MedicosTemplate` → `tela_medicos()` → `medicos_page` (GET) e `medicos_submit` (POST). Vale comparar com o `gestao.rs`. Uma diferença: como o `crm` é `String` (obrigatório) e não `Option`, o `query!(Medico, $crm == dados.crm.clone())` compara direto, sem o `is_some()` antes. O campo especialidade usa `<datalist>`, que dá sugestões nativas do navegador mas aceita texto livre.
+
+- **Login obrigatório (2026-12-11)**: o Cot 0.8 não tem `@login_required`. Cada view da clínica recebe `auth: Auth` (≈ `request.user`) e começa com `if !auth.user().is_authenticated() { return Redirect::new("/").into_response(); }`. Por isso o retorno virou `cot::Result<Response>`: a view pode devolver uma página **ou** um redirect. O POST também precisa da checagem, senão dá para cadastrar enviando o formulário direto. `/sair/` chama `auth.logout()` (≈ `logout(request)`). O `/cadastro/` passou a exigir login (antes qualquer um criava conta) e fica no cartão "Criar acesso" das Configurações. Erro comum: esquecer o `use cot::auth::Auth;` (≈ esquecer o `import`), e o compilador avisa `cannot find type Auth`.
+
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -169,6 +194,5 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. **Proteger os painéis** (≈ `@login_required`): hoje `/gestao/`, `/medico/` e `/paciente/` abrem sem login.
-2. **Botão Sair** (logout): `auth.logout().await?`.
-3. Instalar o bacon do Rust para ter o reload automático.
+1. **Editar paciente e médico** (`/gestao/pacientes/<id>/`, rota com parâmetro ≈ `path("<int:pk>/", ...)`).
+2. Instalar o bacon do Rust para ter o reload automático.
