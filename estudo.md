@@ -141,6 +141,10 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 
 - **Login obrigatório (2026-12-11)**: o Cot 0.8 não tem `@login_required`. Cada view da clínica recebe `auth: Auth` (≈ `request.user`) e começa com `if !auth.user().is_authenticated() { return Redirect::new("/").into_response(); }`. Por isso o retorno virou `cot::Result<Response>`: a view pode devolver uma página **ou** um redirect. O POST também precisa da checagem, senão dá para cadastrar enviando o formulário direto. `/sair/` chama `auth.logout()` (≈ `logout(request)`). O `/cadastro/` passou a exigir login (antes qualquer um criava conta) e fica no cartão "Criar acesso" das Configurações. Erro comum: esquecer o `use cot::auth::Auth;` (≈ esquecer o `import`), e o compilador avisa `cannot find type Auth`.
 
+- **Barra lateral e Configurações (2026-12-11)**: o item "App Paciente" (seção "Externo") saiu do menu lateral e a tabela de **Logs de Auditoria** saiu da Gestão e foi para o fim de `controle/painel.html` (o cartão "App Paciente" já estava lá). O `renderView()` de cada página é quem desenha a tabela; agora a de Configurações preenche `auditTableBody`. O card "Ambiente Seguro" (só texto) foi trocado por **"Usuário ativo"**.
+
+- **Mostrar o usuário logado em todas as páginas (2026-12-11, escrito por você)**: o Askama **não tem context processor** (≈ `request.user` disponível em todo template no Django): tudo que o template usa precisa ser campo do struct. Solução com menos repetição: uma função em `src/views.rs`, `pub fn usuario(auth: &Auth) -> String` (`&Auth` = empresta sem tomar posse), e cada struct ganha `usuario: String` preenchido com `super::usuario(&auth)` (`super::` ≈ `from .. import`). O `{{ usuario }}` fica uma vez só, no `base_painel.html`. `username()` devolve `Option<Cow<str>>` (anônimo não tem nome): `.unwrap_or_default().to_string()`. Em `tela_medicos` e `tela_pacientes` o `auth` virou 1º parâmetro. **Descartado**: um endpoint `/eu/` com `fetch`, por criar uma rota a mais para proteger. Regra: todo template que estende `base_painel.html` precisa do campo `usuario`, senão o build quebra.
+
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -178,6 +182,9 @@ Rotas por método: `get(view_get).post(view_post)`. No Django seria `if request.
 | `expected identifier, found keyword 'if'` | validações coladas **dentro** do `match` | dentro do `match` só vão os casos `Padrão => valor,`. Use `cargo fmt` para ver os blocos |
 | `unused import` | `use` sobrando depois de mover código | o compilador lista exatamente o que apagar |
 | `field 'static_files' is never read` | o campo existe mas o template não usa | só um aviso, não impede rodar |
+| `let` cannot be used for global variables / `expected item, found keyword let` | linhas de código ficaram **depois** do `}` da função | colocar dentro da função |
+| `expected Result<Response>, found ()` | `;` no fim da última linha: com `;` a função devolve `()` | tirar o `;` (última expressão sem `;` é o retorno) |
+| `cannot find type Auth in this scope` (em `views.rs`) | faltou `use cot::auth::Auth;` nesse arquivo | cada arquivo importa o que usa |
 | `Address already in use` | servidor antigo ainda na porta 8000 | **Ctrl+C** encerra; **Ctrl+Z** só pausa (e segura a porta) |
 
 Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
