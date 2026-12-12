@@ -439,6 +439,14 @@
 
     // fecha a gaveta mobile no Esc e retrai/abre no desktop com Ctrl+B
     window.addEventListener('keydown', (e) => {
+      // Ctrl+K em qualquer tela, ou "/" fora de um campo: vai para a busca de pacientes
+      const digitando = e.target.closest('input, textarea, select, [contenteditable]');
+      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !digitando)) {
+        e.preventDefault();
+        const campo = document.getElementById('busca');
+        if (campo) campo.focus();
+        else location.href = '/gestao/pacientes/#busca';
+      }
       if (e.key === 'Escape') closeMobileSidebar();
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b' && window.innerWidth >= 768) {
         e.preventDefault();

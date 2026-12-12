@@ -144,6 +144,9 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 - **Barra lateral e Configurações (2026-12-11)**: o item "App Paciente" (seção "Externo") saiu do menu lateral e a tabela de **Logs de Auditoria** saiu da Gestão e foi para o fim de `controle/painel.html` (o cartão "App Paciente" já estava lá). O `renderView()` de cada página é quem desenha a tabela; agora a de Configurações preenche `auditTableBody`. O card "Ambiente Seguro" (só texto) foi trocado por **"Usuário ativo"**.
 
 - **Mostrar o usuário logado em todas as páginas (2026-12-11, escrito por você)**: o Askama **não tem context processor** (≈ `request.user` disponível em todo template no Django): tudo que o template usa precisa ser campo do struct. Solução com menos repetição: uma função em `src/views.rs`, `pub fn usuario(auth: &Auth) -> String` (`&Auth` = empresta sem tomar posse), e cada struct ganha `usuario: String` preenchido com `super::usuario(&auth)` (`super::` ≈ `from .. import`). O `{{ usuario }}` fica uma vez só, no `base_painel.html`. `username()` devolve `Option<Cow<str>>` (anônimo não tem nome): `.unwrap_or_default().to_string()`. Em `tela_medicos` e `tela_pacientes` o `auth` virou 1º parâmetro. **Descartado**: um endpoint `/eu/` com `fetch`, por criar uma rota a mais para proteger. Regra: todo template que estende `base_painel.html` precisa do campo `usuario`, senão o build quebra.
+- **Editar paciente, passo 1 (2026-12-12, escrito por você)**: rota `/gestao/pacientes/{id}/` (`{id}` ≈ `<int:pk>`), extrator `Path(id): Path<i64>` (≈ argumento `pk`), `let Some(x) = ... else { return Err(NotFound::new().into()) }` (≈ `get_object_or_404`). Rust não tem argumento opcional: `NotFound::new()` e `NotFound::with_message("...")` são funções diferentes. O nome na rota precisa ser o mesmo da função, e o compilador cobra.
+- **Editar paciente, passos 2 a 4 (2026-12-12; template e passo 3 escritos pelo Claude a seu pedido)**: o struct do template é o contexto (≈ `render(..., {...})`); `let Some(mut paciente)` porque variável é imutável por padrão; `save()` num objeto com `id` atualiza (no Cot é `insert_or_update`); `$cpf == x && $id != id` ≈ `.exclude(pk=id)`; link "Editar" na lista.
+- **Busca, atalhos e ficha (2026-12-12; HTML do Claude, view da ficha para você escrever)**: busca é um filtro em JavaScript na lista já carregada (com muitos pacientes, trocar por `?q=` no servidor); `/` ou `Ctrl+K` levam à busca; a ficha (≈ `DetailView`) usa `templates/gestao/paciente_ficha.html`.
 
 ---
 
@@ -201,5 +204,5 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. **Editar paciente e médico** (`/gestao/pacientes/<id>/`, rota com parâmetro ≈ `path("<int:pk>/", ...)`).
+1. **Editar médico** (mesmo padrão da edição de paciente).
 2. Instalar o bacon do Rust para ter o reload automático.

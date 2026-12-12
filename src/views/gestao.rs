@@ -6,6 +6,8 @@ use cot::form::{Form, FormResult};
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use crate::models::Paciente;
+use cot::error::NotFound;
+use cot::request::extractors::Path;
 
 #[derive(Debug, Template)]
 #[template(path = "gestao/painel.html")]
@@ -78,5 +80,56 @@ pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): Reque
     paciente.save(&db).await?;
 
     // ≈ return redirect(...): evita cadastrar de novo se apertar F5
+    Redirect::new("/gestao/pacientes/").into_response()
+}
+
+#[derive(Template)]
+#[template(path = "gestao/paciente_editar.html")]
+struct EditarPacienteTemplate {
+    paciente: Paciente,
+    erro: Option<String>,
+    usuario: String,
+}
+
+pub async fn editar_paciente(auth: Auth, db: Database, Path(id): Path<i64>) -> cot::Result<Response> {
+    // = @login_required do django
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let Some(paciente) = query!(Paciente, $id == id).get(&db).await? else {
+        return Err(NotFound::with_message("Paciente não encontrado").into());    };
+    tela_editar(&auth, paciente, None)}
+
+// monta a tela de edição (usada pelo GET e pelo POST com erro)
+fn tela_editar(auth: &Auth, paciente: Paciente, erro: Option<String>) -> cot::Result<Response> {
+    Html::new(EditarPacienteTemplate { paciente, erro, usuario: super::usuario(auth) }.render()?).into_response()
+}
+
+// POST /gestao/pacientes/{id}/
+pub async fn editar_submit(auth: Auth, db: Database, Path(id): Path<i64>, RequestForm(form): RequestForm<PacienteForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let Some(mut paciente) = query!(Paciente, $id == id).get(&db).await? else {
+        return Err(NotFound::with_message("Paciente não encontrado").into());
+    };
+    let dados = match form {
+        FormResult::Ok(dados) => dados,
+        FormResult::ValidationError(_) => return tela_editar(&auth, paciente, Some("Preencha nome e telefone.".into())),
+    };
+
+    // ≈ Paciente.objects.filter(cpf=cpf).exclude(pk=id).exists()
+    if dados.cpf.is_some() && query!(Paciente, $cpf == dados.cpf.clone() && $id != id).get(&db).await?.is_some() {
+        return tela_editar(&auth, paciente, Some("Já existe outro paciente com esse CPF.".into()));
+    }
+
+    paciente.nome = dados.nome;
+    paciente.nascimento = dados.nascimento;
+    paciente.telefone = dados.telefone;
+    paciente.convenio = dados.convenio;
+    paciente.email = dados.email;
+    paciente.cpf = dados.cpf;
+    paciente.save(&db).await?; // já tem id: atualiza em vez de criar
+
     Redirect::new("/gestao/pacientes/").into_response()
 }

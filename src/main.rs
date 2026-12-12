@@ -34,6 +34,7 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/controle/medicos/", get(views::controle::medicos_page).post(views::controle::medicos_submit), "medicos"),
         Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
         Route::with_handler_and_name("/gestao/pacientes/", get(views::gestao::pacientes_page).post(views::gestao::pacientes_submit), "pacientes"),
+        Route::with_handler_and_name("/gestao/pacientes/{id}/", get(views::gestao::editar_paciente).post(views::gestao::editar_submit), "editar_paciente"),
         Route::with_handler_and_name("/medico/", views::medico::painel, "medico"),
         Route::with_handler_and_name("/paciente/", views::paciente::painel, "paciente"),
         Route::with_handler_and_name("/sair/", views::auth::sair, "sair"),

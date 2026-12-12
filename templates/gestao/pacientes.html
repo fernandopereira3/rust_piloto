@@ -52,6 +52,11 @@
         </div>
       </form>
 
+      <label class="block">
+        <span class="sr-only">Buscar paciente</span>
+        <input id="busca" type="search" placeholder="Buscar por nome, telefone, CPF...  (atalho: /)" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm">
+      </label>
+
       {# Lista de pacientes: mesmo for/empty do Django (aqui é for/else) #}
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
@@ -63,21 +68,23 @@
               <th class="py-3 px-4">Convênio</th>
               <th class="py-3 px-4">E-mail</th>
               <th class="py-3 px-4">CPF</th>
+              <th class="py-3 px-4"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             {% for p in pacientes %}
             <tr>
-              <td class="py-3 px-4 font-semibold">{{ p.nome }}</td>
+              <td class="py-3 px-4 font-semibold"><a href="/gestao/pacientes/{{ p.id }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
               <td class="py-3 px-4">{{ p.telefone }}</td>
               {# campos Option: mostra o valor se for Some, ou "—" se for None #}
               <td class="py-3 px-4">{% if let Some(d) = p.nascimento %}{{ d.format("%d/%m/%Y") }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.convenio %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.email %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 text-right"><a href="/gestao/pacientes/{{ p.id }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum paciente cadastrado ainda.</td></tr>
+            <tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum paciente cadastrado ainda.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -89,4 +96,13 @@
     // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
     function renderView() {}
     function initView() {}
+
+    // filtro no navegador: a lista inteira já veio do servidor, sem acento nem maiúscula
+    const busca = document.getElementById('busca');
+    const limpa = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+    busca.addEventListener('input', () => {
+      const termo = limpa(busca.value);
+      document.querySelectorAll('tbody tr').forEach(tr => tr.hidden = !limpa(tr.textContent).includes(termo));
+    });
+    if (location.hash === '#busca') busca.focus();
 {% endblock %}
