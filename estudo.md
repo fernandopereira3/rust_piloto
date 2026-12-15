@@ -1,4 +1,4 @@
-# Estudo: o que mudou no projeto_piloto (10 e 11/12/2026)
+# Estudo: o que mudou no projeto_piloto (10 a 15/12/2026)
 
 Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudança: **o que foi feito**, **onde está** e **o equivalente no Django**.
 
@@ -24,7 +24,7 @@ templates/
   base_painel.html   ≈ base.html dos painéis (cabeçalho, menu lateral, JS compartilhado)
   auth/login.html, auth/cadastro.html
   controle/painel.html, controle/medicos.html
-  gestao/painel.html, gestao/pacientes.html
+  gestao/painel.html, gestao/pacientes.html, gestao/agendamentos.html
   medico/painel.html, paciente/painel.html
 ```
 
@@ -37,8 +37,11 @@ templates/
 | `/cadastro/` 🔒 | `views::auth::cadastro_page` / `cadastro_submit` | Cria usuário de login (só logado, cartão "Criar acesso") |
 | `/controle/` 🔒 | `views::controle::painel` | Configurações: cartões das áreas |
 | `/controle/medicos/` 🔒 | `views::controle::medicos_page` / `medicos_submit` | Cadastro e lista de médicos (banco) |
-| `/gestao/` 🔒 | `views::gestao::painel` | Painel Gestão & Recepção |
+| `/gestao/` 🔒 | `views::gestao::painel` | Painel Gestão & Recepção: **Agenda do Dia** (banco) |
 | `/gestao/pacientes/` 🔒 | `views::gestao::pacientes_page` / `pacientes_submit` | Cadastro e lista de pacientes (banco) |
+| `/gestao/agendamentos/` 🔒 | `views::gestao::agendamentos_page` / `agendamentos_submit` | Marcar consulta e ver a agenda (banco) |
+| `/gestao/agendamentos/{id}/status/` 🔒 | `views::gestao::mudar_status` (só POST) | Muda o status (Agendado, Confirmado, Atendido, Faltou, Cancelado) |
+| `/gestao/agendamentos/{id}/` 🔒 | `views::gestao::editar_agendamento` / `editar_agendamento_submit` | Editar paciente, médico, data/hora e observação |
 | `/medico/` 🔒 | `views::medico::painel` | Painel do Médico (PEP) |
 | `/paciente/` | `views::paciente::painel` | App do Paciente (público) |
 
@@ -148,6 +151,53 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 - **Editar paciente, passos 2 a 4 (2026-12-12; template e passo 3 escritos pelo Claude a seu pedido)**: o struct do template é o contexto (≈ `render(..., {...})`); `let Some(mut paciente)` porque variável é imutável por padrão; `save()` num objeto com `id` atualiza (no Cot é `insert_or_update`); `$cpf == x && $id != id` ≈ `.exclude(pk=id)`; link "Editar" na lista.
 - **Busca, atalhos e ficha (2026-12-12; HTML do Claude, view da ficha para você escrever)**: busca é um filtro em JavaScript na lista já carregada (com muitos pacientes, trocar por `?q=` no servidor); `/` ou `Ctrl+K` levam à busca; a ficha (≈ `DetailView`) usa `templates/gestao/paciente_ficha.html`.
 
+### 2.11 Dia 15/12/2026: agendamentos (model seu; views, rota e template pelo Claude, a seu pedido)
+
+Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m_0003_...rs`, views no fim de `src/views/gestao.rs`, rota em `src/main.rs`, tela `templates/gestao/agendamentos.html` e botão "Agendamentos" no topo de `gestao/painel.html`.
+
+- **Model com chave estrangeira**: `pub paciente: ForeignKey<Paciente>` ≈ `models.ForeignKey(Paciente, on_delete=models.PROTECT)`. O `on_delete` padrão do Cot é `Restrict` (≈ `PROTECT`): o banco não deixa apagar paciente ou médico com agendamento. `chrono::NaiveDateTime` ≈ `DateTimeField` sem fuso (≈ `USE_TZ = False`).
+- **`#[derive(Debug)]` em `Paciente` e `Medico`**: a migração gerada põe `Debug` no `Agendamento`, e um struct só é `Debug` se todos os campos forem. `Debug` ≈ `__repr__`; o `derive` pede ao compilador para escrever.
+- **O form** (`AgendamentoForm`) recebe `paciente: i64` e `medico: i64`: o `<select>` manda só o **id** (o `value` da `<option>`). `data_hora` vem de um `<input type="datetime-local">`, que o Cot já sabe ler para `NaiveDateTime`.
+- **Mostrar nomes na lista (≈ `select_related`)**: o `ForeignKey` guarda só o id (`a.paciente.primary_key()`). A tela já carrega todos os pacientes e médicos para os `<select>`, então a view procura o nome nessas listas com duas *closures*:
+  ```rust
+  let nome_paciente = |id: &Auto<i64>| pacientes.iter().find(|p| &p.id == id).map(|p| p.nome.clone()).unwrap_or_default();
+  ```
+  `|id| ...` ≈ `lambda id: ...`; `.iter().find(...)` ≈ `next((p for p in pacientes if p.id == id), None)`. O resultado vira uma lista de `LinhaAgenda` (struct só para exibir), ordenada com `sort_by_key(|a| a.data_hora)` ≈ `.order_by("data_hora")`.
+- **Validações no POST** (≈ `clean()`):
+  1. form inválido (campo vazio) → "Escolha paciente, médico, data e hora.";
+  2. paciente/médico inexistente → `let Some(paciente) = query!(...).get(&db).await? else { ... }` mostra o erro na tela em vez de 404 (o id vem do navegador, então não dá para confiar);
+  3. **mesmo médico no mesmo horário** → busca os agendamentos daquele `data_hora` no banco e confere o médico em Rust com `.any(...)` (≈ `.filter(...).exists()`).
+- **Salvar**: `paciente: paciente.into()`. O `.into()` transforma o `Paciente` buscado em `ForeignKey<Paciente>` (≈ passar o objeto no `Agendamento(paciente=paciente)`).
+- **Paciente por texto (pedido seu)**: em vez de `<select>`, um `<input list="lista_pacientes">` + `<datalist>` (autocompletar nativo do navegador, sem biblioteca), com uma `<option>` por paciente: `value` = "Nome — CPF" e os dados em atributos `data-*`. Quando o texto bate com um paciente, um JS curto põe o id num `<input type="hidden" name="paciente">` e mostra telefone, CPF, nascimento, convênio e e-mail. Sem paciente cadastrado, aparece o aviso com link para cadastrar e o `setCustomValidity` bloqueia o envio. O Rust **não mudou**: o servidor continua recebendo só o id (`paciente: i64`). Limite: carrega todos os pacientes na página; com milhares, trocar por uma busca no servidor.
+- **Cancelar agendamento (pelo Claude, a seu pedido)**: rota `/gestao/agendamentos/{id}/cancelar/` **só com POST** (`post(...)` no router, por isso o `use cot::router::method::{get, post};`). Um GET ali devolve 405. Motivo: apagar nunca deve ser um link GET, porque navegador, pré-carregamento ou robô podem "visitar" o link sem querer (no Django é a mesma regra da `DeleteView`, que confirma por POST). A view é uma linha: `query!(Agendamento, $id == id).delete(&db).await?` ≈ `Agendamento.objects.filter(pk=id).delete()`; se o id não existir, apaga 0 linhas e só volta para a agenda. Na tabela, cada linha tem um mini `<form method="post">` com o botão **Cancelar** e um `confirm()` do navegador. A mensagem do `confirm` fica num `data-msg` e não escrita dentro do JS: um nome como "D'Ávila" fecharia a string do JavaScript e quebraria o script. A `LinhaAgenda` ganhou o campo `id` para montar a URL. *(Substituído no mesmo dia pelo status, abaixo: a rota `/cancelar/` e a view `cancelar_agendamento` saíram.)*
+- **Status do agendamento (pelo Claude, a seu pedido)**: campo `status: String` no model e, em `src/models.rs`, `pub const STATUS: [&str; 5] = ["Agendado", "Confirmado", "Atendido", "Faltou", "Cancelado"]` ≈ `choices=[...]`. Não é um `enum` do Rust porque o Cot 0.8 não sabe guardar enum no banco; então é texto, e a view só aceita o que está em `STATUS` (`STATUS.contains(&dados.status.as_str())`). Agendamento novo nasce `"Agendado"`.
+  - **Na tela**: coluna Status com um `<select>` por linha. O `onchange="this.form.requestSubmit()"` envia o form sozinho ao trocar (POST para `/gestao/agendamentos/{id}/status/`). **Cancelar virou um status**: a linha fica apagada e riscada, mas continua na lista (histórico), e dá para desfazer.
+  - **`horario_ocupado()`**: a checagem de conflito virou função, usada em dois lugares: ao criar e ao **reativar** um cancelado. Ela ignora os cancelados (o horário fica livre para outro paciente) e, ao reativar, ignora o próprio agendamento (parâmetro `ignorar: Option<&Auto<i64>>`). Se outro paciente pegou o horário depois do cancelamento, a reativação é recusada.
+  - **`match` com guarda**: `FormResult::Ok(dados) if STATUS.contains(...) => ...` ≈ um `case` com `if` no Python; `_ => ...` pega todo o resto (form inválido **ou** status fora da lista).
+  - **Migração (lição)**: o SQLite não aceita `ALTER TABLE ADD COLUMN ... NOT NULL` sem valor padrão, e o Cot 0.8 não tem `default=` em campo. Como a tabela estava **vazia**, o caminho foi: `cot migration rollback m_0002_auto_20261211_170444 --app projeto_piloto` (≈ `migrate projeto_piloto 0002`, apagou a tabela), apagar a `m_0003` antiga e sua linha em `src/migrations.rs`, `cot migration make` de novo (nova `m_0003_auto_20261215_183807`, já com `status`) e tirar dela o bloco falso do `usuario`. **Com dados na tabela** isso apagaria tudo; aí o campo novo teria que ser `Option<String>` (coluna que aceita NULL).
+- **Agenda do Dia em `/gestao/` (pelo Claude, a seu pedido)**: a tabela e os 4 cartões do topo agora vêm do banco, renderizados pelo servidor (antes eram desenhados em JS a partir do `localStorage`; saíram `renderAdminView`, `adminCheckin` e `adminCancel`).
+  - **"Hoje" no banco** ≈ `.filter(data_hora__date=hoje)`: `query!(Agendamento, $data_hora >= inicio && $data_hora < fim)`, com `inicio` = hoje 00:00 (`hoje.and_time(NaiveTime::MIN)`) e `fim` = `inicio + Duration::days(1)`. `chrono::Local::now()` usa o fuso do computador.
+  - **Cartões**: Consultas hoje (sem cancelados), Confirmadas, Atendidas e Faltas. A contagem é feita na view com uma closure: `let conta = |status: &str| agenda.iter().filter(|a| a.status == status).count();` ≈ `.filter(status=...).count()`. "Taxa de ocupação" e "Faturamento" saíram porque ainda não há dado para eles.
+  - **`montar_linhas()`**: a `LinhaAgenda` agora guarda o `Paciente` e o `Medico` inteiros (não só o nome), para a agenda mostrar nascimento, telefone, convênio, especialidade e CRM. A mesma função serve as duas telas (Agenda do Dia e lista de agendamentos). Por isso `Paciente` e `Medico` ganharam `#[derive(Clone)]`: cada linha leva uma **cópia** (`.clone()`), porque em Rust um valor tem um dono só. `filter_map` ≈ `map` + `filter` (pula a linha se o `?` não achar o paciente).
+  - **Botões rápidos**: um `<form>` por linha com vários `<button name="status" value="...">`; o navegador manda só o do botão clicado. Agendado → Confirmar; Agendado/Confirmado → Atendido, Faltou, Liberar vaga; Atendido/Faltou/Cancelado → Desfazer (volta para Agendado, passando pela checagem de horário). Todos usam a mesma rota de status.
+  - **Voltar para a página certa**: o `StatusForm` ganhou `voltar: Option<String>`; o form da agenda manda `voltar=/gestao/`. A view **só aceita esse valor exato** e, fora isso, volta para `/gestao/agendamentos/`. Aceitar qualquer endereço vindo do navegador seria um *open redirect* (alguém poderia mandar um link que passa pelo MedFlow e cai num site falso). No Django, `url_has_allowed_host_and_scheme` faz esse papel.
+  - **Template**: `{% macro kpi(...) %}` ≈ um `{% include %}` com parâmetros. No Askama a macro precisa ficar **fora** dos blocos (topo do arquivo) e cada `{% call kpi(...) %}` fecha com `{% endcall %}`. A cor do status usa `{% match a.status.as_str() %}{% when "Confirmado" %}...{% endmatch %}` ≈ um dicionário status → classe CSS.
+  - **Botões da agenda arrumados**: em vez de quatro botões soltos, fica à vista só a **próxima ação** (Agendado → *Confirmar*, Confirmado → *Atendido*) e o resto vai num menu **"⋯"**: Atendido, Faltou, Liberar vaga (ou Desfazer), e Editar. O menu é o atributo `popover` do HTML (nativo, sem biblioteca): `<button popovertarget="acoes-3">` abre `<div id="acoes-3" popover>`, que fecha sozinho ao clicar fora ou apertar Esc. Ele abre numa camada acima da página, então a tabela (que tem rolagem lateral) não o corta; um JS de ~6 linhas só o posiciona abaixo do botão e o fecha ao rolar a página.
+  - **Continua mockup**: o cartão "Lista de Espera WhatsApp" ainda grava no `localStorage` e não aparece na agenda do banco.
+- **Editar agendamento (pelo Claude, a seu pedido)**: `/gestao/agendamentos/{id}/` com GET (formulário preenchido) e POST (salva), no mesmo padrão do "editar paciente". Link "Editar" na lista de agendamentos e no menu "⋯" da Agenda do Dia.
+  - **`{% include %}` para não duplicar o formulário**: os campos (paciente por texto + `<datalist>`, médico, data/hora, observação, cartão com os dados do paciente e o JS da busca) foram para `templates/gestao/_campos_agendamento.html`, usado pela tela de agendar e pela de editar (≈ `{% include %}` do Django). O include enxerga as variáveis da página que o inclui, por isso as duas structs têm `pacientes`, `medicos` e **`editando: Option<LinhaAgenda>`**: `None` na tela de agendar (campos vazios) e `Some(...)` na edição (campos com `value="..."`). O `<input type="datetime-local">` precisa do formato `%Y-%m-%dT%H:%M`.
+  - **Mesmas validações do cadastro** + o conflito de horário ignora o próprio agendamento (`horario_ocupado(..., Some(&agendamento.id))`). Um cancelado não ocupa horário, então pode ser movido livremente. O status **não** muda na edição (continua nos botões da agenda/lista).
+  - **Voltar para onde veio**: a função `destino()` (usada pela troca de status e pela edição) só aceita `"/gestao/"`; qualquer outro valor volta para `/gestao/agendamentos/`. Na edição, o JS olha o `document.referrer` (≈ `request.META["HTTP_REFERER"]`): se veio de `/gestao/`, preenche o campo escondido `voltar` e os links "Voltar"/"Cancelar". Limite: se o salvar der erro e você corrigir, volta para a lista.
+  - `montar_linhas(vec![agendamento], ...).pop()` reaproveita a mesma função da agenda para uma linha só (`.pop()` tira o último item do `Vec` ≈ `list.pop()`, devolvendo `Option`).
+- **Duração da consulta (pelo Claude, a seu pedido)**: campo `duracao: Option<i32>` (minutos) no `Agendamento`, migração `m_0004_...` (≈ `AddField`; o bloco falso do `usuario` foi apagado, como sempre).
+  - **Por que `Option`**: a tabela já tinha agendamento, e o SQLite não deixa criar coluna obrigatória sem valor padrão (o Cot 0.8 não tem `default=`). Então a coluna aceita NULL, e `None` vale `DURACAO_PADRAO` (30 min). Agendamento novo ou editado sempre grava `Some(minutos)`.
+  - **Métodos no model** ≈ `def fim(self)` no Django: `impl Agendamento { pub fn minutos(&self) -> i32 {...} pub fn fim(&self) -> NaiveDateTime {...} }`. Em Rust os dados ficam na `struct` e os métodos num bloco `impl` separado; `&self` ≈ `self`. `fim()` = `data_hora + Duration::minutes(...)`.
+  - **Formulário**: `<select name="duracao">` com 15, 20, 30, 40, 45, 60, 90 e 120 min (novo começa em 30; editando, vem a duração salva), no `_campos_agendamento.html`. A grade passou de 4 para 5 colunas. No Askama dá para iterar uma lista escrita no próprio template: `{% for m in [15, 20, 30] %}` (o `m` vem como referência, por isso `*m`). A view aceita de 5 a 480 min: `(5..=480).contains(&dados.duracao)` ≈ `5 <= duracao <= 480` (`..=` inclui o 480).
+  - **Conflito agora é sobreposição**, não só "mesmo horário": `horario_ocupado()` recebe início e duração e recusa se `a.data_hora < fim && inicio < a.fim()` (cada consulta começa antes da outra terminar). Encostar pode: 09:00–10:00 e 10:00–10:30 convivem. Busca no banco só os agendamentos de 1 dia antes a 1 dia depois e confere médico, status e sobreposição em Rust.
+  - **Na tela**: Agenda do Dia mostra `09:00–10:00` e a duração; a lista mostra `22/12/2026 09:00–10:00 (60 min)`.
+- **Testado** numa cópia do banco (porta 8888): criar, conflito de horário, campo vazio, paciente inexistente, ordem da lista e redirect sem login. O seu `db.sqlite3` só ganhou a tabela vazia.
+- **Ficou de fora** (próximos passos): a lista de espera de verdade.
+
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -170,6 +220,17 @@ O `views.rs` estava crescendo, então o login foi movido para `src/views/auth.rs
 | última linha sem `;` | `return` implícito | `tela_cadastro(None)` |
 | `"texto".into()` | conversão de tipo | `&str` → `String` |
 | `.chars().count()` vs `.len()` | `len()` | `.len()` conta **bytes** ("ç" = 2) |
+| `ForeignKey<T>` | `models.ForeignKey(T)` | `Agendamento.paciente` |
+| `#[derive(Debug)]` | `__repr__` (em Rust precisa pedir) | `Paciente`, `Medico` |
+| `\|x\| expressão` (closure) | `lambda x: expressão` | `nome_paciente` em `gestao.rs` |
+| `.iter().find(...)` / `.any(...)` | `next(... for ...)` / `any(...)` | procurar nome / checar horário ocupado |
+| `.map(...).collect()` | list comprehension | montar as `LinhaAgenda` |
+| `const X: [&str; 5] = [...]` | constante / `choices` | `STATUS` em `models.rs` |
+| `match x { Padrão if condição => ... , _ => ... }` | `match/case` com guarda `if` | `mudar_status` |
+| `impl Tipo { pub fn x(&self) ... }` | métodos da classe (`def x(self)`) | `Agendamento::fim()` |
+| `(5..=480).contains(&x)` | `5 <= x <= 480` | validar a duração |
+| `#[derive(Clone)]` / `.clone()` | `copy.copy()` | cada `LinhaAgenda` leva uma cópia do paciente |
+| `.filter_map(\|x\| ...?...)` | `[f(x) for x in xs if f(x)]` | `montar_linhas` |
 
 Extratores: a view **declara** o que precisa nos parâmetros (`db: Database`, `auth: Auth`, `RequestForm(form)`) e o Cot entrega pronto, sem ler o `request` na mão.
 
@@ -189,6 +250,9 @@ Rotas por método: `get(view_get).post(view_post)`. No Django seria `if request.
 | `expected Result<Response>, found ()` | `;` no fim da última linha: com `;` a função devolve `()` | tirar o `;` (última expressão sem `;` é o retorno) |
 | `cannot find type Auth in this scope` (em `views.rs`) | faltou `use cot::auth::Auth;` nesse arquivo | cada arquivo importa o que usa |
 | `Address already in use` | servidor antigo ainda na porta 8000 | **Ctrl+C** encerra; **Ctrl+Z** só pausa (e segura a porta) |
+| `mismatched types ... expected String, found &str` **dentro do `cot-0.8.0`** (`common_types.rs`) | o `Cargo.lock` foi atualizado e trouxe `email_address 0.2.10`, que quebra o Cot 0.8 | `cargo update -p email_address --precise 0.2.9`. Erro em código de biblioteca = versão de dependência, não o seu código |
+| `X doesn't implement Debug` apontando para `src/migrations/...` | model com `ForeignKey<X>`: a migração usa `#[derive(Debug)]`, que exige que `X` também seja `Debug` | `#[derive(Debug)]` abaixo do `#[model]` de `X` |
+| `no such table: projeto_piloto__usuario` ao subir | limitação do `cot migration make` 0.8: não vê que a m_0002 já apagou o antigo `Usuario` e põe `remove_model(...usuario)` em **toda** migração nova | **Depois de todo `make`**, apagar o bloco `remove_model()` do `usuario` na migração nova. Se ela só tiver isso, apagar o arquivo e as 2 linhas dela em `src/migrations.rs` |
 
 Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
@@ -205,4 +269,5 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 ## 6. Próximos passos sugeridos
 
 1. **Editar médico** (mesmo padrão da edição de paciente).
+1. **Agendamentos**: a lista de espera (hoje é mockup).
 2. Instalar o bacon do Rust para ter o reload automático.

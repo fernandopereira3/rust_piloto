@@ -1,0 +1,73 @@
+{# Campos do agendamento: usados em agendamentos.html (novo) e agendamento_editar.html (editar).
+   O include enxerga as variáveis da página: pacientes, medicos e editando (None = agendamento novo). #}
+        <label class="text-xs font-semibold space-y-1">
+          <span>Paciente *</span>
+          {# digita o nome ou CPF; o <datalist> sugere os pacientes do banco (nativo do navegador) #}
+          <input id="paciente_busca" list="lista_pacientes" required autocomplete="off" placeholder="Nome ou CPF"{% if let Some(e) = editando %} value="{{ e.paciente.nome }}{% if let Some(cpf) = e.paciente.cpf %} — {{ cpf }}{% endif %}"{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          {# o que vai para o servidor é só o id (campo paciente: i64 do AgendamentoForm), preenchido pelo JS #}
+          <input type="hidden" name="paciente" id="paciente_id"{% if let Some(e) = editando %} value="{{ e.paciente.id }}"{% endif %}>
+          <datalist id="lista_pacientes">
+            {% for p in pacientes %}
+            <option value="{{ p.nome }}{% if let Some(c) = p.cpf %} — {{ c }}{% endif %}"
+              data-id="{{ p.id }}" data-telefone="{{ p.telefone }}"
+              data-nascimento="{% if let Some(d) = p.nascimento %}{{ d.format("%d/%m/%Y") }}{% endif %}"
+              data-convenio="{% if let Some(v) = p.convenio %}{{ v }}{% endif %}"
+              data-email="{% if let Some(v) = p.email %}{{ v }}{% endif %}"
+              data-cpf="{% if let Some(v) = p.cpf %}{{ v }}{% endif %}"></option>
+            {% endfor %}
+          </datalist>
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Médico *</span>
+          <select name="medico" required class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+            <option value="">Escolha...</option>
+            {% for m in medicos %}<option value="{{ m.id }}"{% if let Some(e) = editando %}{% if e.medico.id == m.id %} selected{% endif %}{% endif %}>{{ m.nome }} ({{ m.especialidade }})</option>{% endfor %}
+          </select>
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Data e hora *</span>
+          <input name="data_hora" type="datetime-local" required{% if let Some(e) = editando %} value="{{ e.data_hora.format("%Y-%m-%dT%H:%M") }}"{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Duração *</span>
+          {# agendamento novo começa em 30 min; editando, vem a duração dele #}
+          <select name="duracao" required class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+            {% for m in [15, 20, 30, 40, 45, 60, 90, 120] %}
+            <option value="{{ m }}"{% if let Some(e) = editando %}{% if e.duracao == *m %} selected{% endif %}{% else %}{% if *m == 30 %} selected{% endif %}{% endif %}>{{ m }} min</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Observação</span>
+          <input name="observacao" maxlength="250" placeholder="Retorno, primeira consulta..."{% if let Some(e) = editando %}{% if let Some(o) = e.observacao %} value="{{ o }}"{% endif %}{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <!-- Dados do paciente escolhido (preenchido pelo JS a partir do <datalist>) -->
+        <div id="paciente_info" hidden class="sm:col-span-2 lg:col-span-5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3 text-xs grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div><span class="block text-slate-500 dark:text-slate-400">Telefone</span><b data-campo="telefone"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">CPF</span><b data-campo="cpf"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">Nascimento</span><b data-campo="nascimento"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">Convênio</span><b data-campo="convenio"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">E-mail</span><b data-campo="email" class="break-all"></b></div>
+        </div>
+        <div id="paciente_nao_achado" hidden class="sm:col-span-2 lg:col-span-5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 px-4 py-3 text-xs font-semibold">
+          Paciente não encontrado no banco. <a href="/gestao/pacientes/" class="underline">Cadastrar paciente</a>
+        </div>
+
+<script>
+  // paciente por texto: se o que foi digitado bate com um paciente do banco, pega o id e mostra os dados
+  const busca = document.getElementById('paciente_busca');
+  const campoId = document.getElementById('paciente_id');
+  const info = document.getElementById('paciente_info');
+  const naoAchado = document.getElementById('paciente_nao_achado');
+  busca.addEventListener('input', () => {
+    const opcao = [...document.querySelectorAll('#lista_pacientes option')].find(o => o.value === busca.value.trim());
+    campoId.value = opcao ? opcao.dataset.id : '';
+    info.hidden = !opcao;
+    naoAchado.hidden = !!opcao || !busca.value.trim();
+    if (opcao) info.querySelectorAll('[data-campo]').forEach(b => b.textContent = opcao.dataset[b.dataset.campo] || '—');
+    // sem id, o navegador não deixa enviar (≈ campo obrigatório)
+    busca.setCustomValidity(opcao ? '' : 'Escolha um paciente cadastrado na lista.');
+  });
+
+  busca.dispatchEvent(new Event('input')); // editando: já mostra os dados do paciente
+</script>

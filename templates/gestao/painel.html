@@ -1,5 +1,16 @@
 {% extends "base_painel.html" %}
 
+{# macro ≈ {% include %} com parâmetros: um cartão por número #}
+{% macro kpi(rotulo, valor, icone, cor) %}
+<div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+  <div class="flex items-center justify-between mb-2">
+    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ rotulo }}</span>
+    <div class="p-2 rounded-xl {{ cor }}"><i data-lucide="{{ icone }}" class="w-4 h-4"></i></div>
+  </div>
+  <p class="font-extrabold text-2xl">{{ valor }}</p>
+</div>
+{% endmacro %}
+
 {% block titulo %}Gestão &amp; Recepção{% endblock %}
 
 {% block conteudo %}
@@ -20,17 +31,28 @@
           </div>
         </div>
 
-        <a href="/gestao/pacientes/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-          <i data-lucide="users" class="w-3.5 h-3.5"></i>
-          <span>Pacientes</span>
-        </a>
+        <div class="flex flex-wrap gap-2">
+          <a href="/gestao/pacientes/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+            <span>Pacientes</span>
+          </a>
+          <a href="/gestao/agendamentos/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
+            <span>Agendamentos</span>
+          </a>
+        </div>
 
       </div>
 
       <!-- ================= GESTÃO & RECEPÇÃO ================= -->
       <div id="admin-mode-desktop" class="w-full space-y-6 min-w-0">
-        <!-- KPIs -->
-        <div id="adminKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <!-- KPIs: números calculados na view (painel em src/views/gestao.rs) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {% call kpi("Consultas hoje", total, "calendar-check", "text-brand-600 bg-brand-50 dark:bg-brand-900/30") %}{% endcall %}
+          {% call kpi("Confirmadas", confirmados, "check-circle", "text-sky-600 bg-sky-50 dark:bg-sky-900/30") %}{% endcall %}
+          {% call kpi("Atendidas", atendidos, "stethoscope", "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30") %}{% endcall %}
+          {% call kpi("Faltas", faltas, "user-x", "text-amber-600 bg-amber-50 dark:bg-amber-900/30") %}{% endcall %}
+        </div>
 
         <!-- Card Automação Lista de Espera WhatsApp -->
         <div class="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
@@ -51,9 +73,10 @@
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="font-bold text-base">Agenda do Dia em Tempo Real</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Ações rápidas sincronizadas com o App do Paciente e o PEP</p>
+              <h2 class="font-bold text-base">Agenda do Dia</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Consultas de hoje, {{ hoje.format("%d/%m/%Y") }}</p>
             </div>
+            <a href="/gestao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Ver todos / agendar</a>
           </div>
 
           <div class="w-full overflow-x-auto">
@@ -63,12 +86,64 @@
                   <th class="py-2.5 px-3">Horário</th>
                   <th class="py-2.5 px-3">Paciente</th>
                   <th class="py-2.5 px-3">Especialidade / Médico</th>
-                  <th class="py-2.5 px-3">Convênio / Pagamento</th>
+                  <th class="py-2.5 px-3">Convênio</th>
                   <th class="py-2.5 px-3">Status</th>
                   <th class="py-2.5 px-3 text-right">Ações</th>
                 </tr>
               </thead>
-              <tbody id="adminTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs"></tbody>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                {% for a in agenda %}
+                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40{% if a.status == "Cancelado" %} opacity-50{% endif %}">
+                  <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}–{{ a.fim.format("%H:%M") }}</div><div class="text-[11px] text-slate-500">{{ a.duracao }} min</div></td>
+                  <td class="py-3 px-3">
+                    <a href="/gestao/pacientes/{{ a.paciente.id }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
+                    <div class="text-[11px] text-slate-500">{% if let Some(d) = a.paciente.nascimento %}Nasc. {{ d.format("%d/%m/%Y") }} • {% endif %}{{ a.paciente.telefone }}</div>
+                  </td>
+                  <td class="py-3 px-3">
+                    <div class="font-semibold">{{ a.medico.especialidade }}</div>
+                    <div class="text-[11px] text-slate-500">{{ a.medico.nome }} (CRM {{ a.medico.crm }})</div>
+                  </td>
+                  <td class="py-3 px-3 font-medium">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</td>
+                  <td class="py-3 px-3">
+                    {# ≈ um dicionário status → cor, feito com match no template #}
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap {% match a.status.as_str() %}{% when "Confirmado" %}bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300{% when "Atendido" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% when "Faltou" %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% when "Cancelado" %}bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300{% else %}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300{% endmatch %}">{{ a.status }}</span>
+                  </td>
+                  <td class="py-3 px-3 text-right">
+                    {# um form só; cada botão manda o seu status (name="status" value="...").
+                       À vista fica só a próxima ação; o resto vai no menu "⋯" #}
+                    <form method="post" action="/gestao/agendamentos/{{ a.id }}/status/" class="inline-flex items-center justify-end gap-1.5">
+                      <input type="hidden" name="voltar" value="/gestao/">
+                      {% if a.status == "Agendado" %}
+                      <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
+                      {% else if a.status == "Confirmado" %}
+                      <button name="status" value="Atendido" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Atendido</button>
+                      {% endif %}
+
+                      {# menu nativo do navegador (atributo popover): abre por cima de tudo e fecha ao clicar fora #}
+                      <button type="button" popovertarget="acoes-{{ a.id }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <i data-lucide="more-horizontal" class="w-4 h-4"></i>
+                      </button>
+                      <div id="acoes-{{ a.id }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
+                        {% if a.status == "Agendado" %}
+                        <button name="status" value="Atendido" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-emerald-600"></i> Atendido</button>
+                        {% endif %}
+                        {% if a.status == "Agendado" || a.status == "Confirmado" %}
+                        <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600"></i> Faltou</button>
+                        <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition text-red-600 dark:text-red-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
+                        {% else %}
+                        {# atendido, faltou ou cancelado: dá para desfazer (volta para Agendado) #}
+                        <button name="status" value="Agendado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Desfazer</button>
+                        {% endif %}
+                        <hr class="my-1 border-slate-200 dark:border-slate-700">
+                        <a href="/gestao/agendamentos/{{ a.id }}/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+                      </div>
+                    </form>
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="py-6 px-3 text-center text-slate-500">Nenhuma consulta marcada para hoje.</td></tr>
+                {% endfor %}
+              </tbody>
             </table>
           </div>
         </div>
@@ -81,85 +156,6 @@
     // =========================================================
     // GESTÃO & RECEPÇÃO
     // =========================================================
-    function adminCheckin(id) {
-      const appt = state.appointments.find(a => a.id === id);
-      if (!appt) return;
-      appt.status = 'Aguardando';
-      addAuditLog('Recepção', `Check-in confirmado pela recepção para ${appt.patientName} (${appt.age} anos).`);
-      saveSharedState();
-      showToast(`Check-in confirmado para ${appt.patientName}.`, 'success');
-      renderAll();
-    }
-
-    function adminCancel(id) {
-      const appt = state.appointments.find(a => a.id === id);
-      if (!appt) return;
-      appt.status = 'Cancelado';
-      addAuditLog('Recepção', `Consulta de ${appt.patientName} (${appt.age} anos) cancelada. Vaga liberada.`);
-      saveSharedState();
-      showToast(`Vaga das ${appt.time} liberada! Acione a Lista de Espera.`, 'warning');
-      renderAll();
-    }
-
-    function renderAdminView() {
-      const activeAppts = state.appointments.filter(a => a.status !== 'Cancelado');
-      const total = activeAppts.length;
-      const checkins = activeAppts.filter(a => a.status === 'Aguardando' || a.status === 'Em Atendimento').length;
-      const occupancy = Math.min(100, Math.round((total / 5) * 100));
-
-      const kpis = [
-        { label: 'Consultas Hoje', value: total, icon: 'calendar-check', color: 'text-brand-600 bg-brand-50 dark:bg-brand-900/30' },
-        { label: 'Check-ins', value: checkins, icon: 'scan-line', color: 'text-amber-600 bg-amber-50 dark:bg-amber-900/30' },
-        { label: 'Taxa de Ocupação', value: `${occupancy}%`, icon: 'trending-up', color: 'text-violet-600 bg-violet-50 dark:bg-violet-900/30' },
-        { label: 'Faturamento Previsto', value: `R$ ${state.revenueToday.toLocaleString('pt-BR')}`, icon: 'wallet', color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' }
-      ];
-
-      document.getElementById('adminKpis').innerHTML = kpis.map(k => `
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">${k.label}</span>
-            <div class="p-2 rounded-xl ${k.color}"><i data-lucide="${k.icon}" class="w-4 h-4"></i></div>
-          </div>
-          <p class="font-extrabold text-2xl">${k.value}</p>
-        </div>
-      `).join('');
-
-      document.getElementById('adminTableBody').innerHTML = state.appointments.map(a => `
-        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
-          <td class="py-3 px-3 font-mono font-bold whitespace-nowrap">${a.time}</td>
-          <td class="py-3 px-3">
-            <div class="font-bold">${a.patientName}</div>
-            <div class="text-[11px] text-slate-500">${a.age} anos • Nasc. ${a.birthDate} • ${formatPhoneBR(a.phone)}</div>
-          </td>
-          <td class="py-3 px-3">
-            <div class="font-semibold">${a.specialty}</div>
-            <div class="text-[11px] text-slate-500">${a.doctor}</div>
-          </td>
-          <td class="py-3 px-3">
-            <div class="font-medium">${a.plan}</div>
-            <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">${a.paymentStatus}</div>
-          </td>
-          <td class="py-3 px-3">
-            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap ${getStatusBadgeClass(a.status)}">${a.status}</span>
-          </td>
-          <td class="py-3 px-3 text-right">
-            <div class="inline-flex items-center gap-1.5">
-              ${a.status === 'Confirmado'
-                ? `<button type="button" onclick="adminCheckin(${a.id})" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">Check-in</button>`
-                : ''
-              }
-              ${a.status !== 'Cancelado'
-                ? `<button type="button" onclick="adminCancel(${a.id})" class="whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-xs font-bold transition">Liberar Vaga</button>`
-                : `<span class="text-[11px] text-slate-400">Liberada</span>`
-              }
-            </div>
-          </td>
-        </tr>
-      `).join('');
-
-
-    }
-
     function triggerWhatsAppWaitlist() {
       const fit = {
         id: Date.now(),
@@ -184,6 +180,18 @@
       renderAll();
     }
 
-    function renderView() { renderAdminView(); }
+    // a agenda e os números agora vêm do servidor; não há nada para desenhar pelo localStorage
+    function renderView() {}
+
+    // menus "⋯" da agenda: o popover abre na camada de cima da página (não é cortado pela tabela);
+    // aqui ele é posicionado logo abaixo do botão que o abriu, sem sair da tela
+    document.querySelectorAll('.menu-acoes').forEach(menu => menu.addEventListener('toggle', e => {
+      if (e.newState !== 'open') return;
+      const r = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();
+      menu.style.top = `${Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
+      menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
+    }));
+    // ao rolar, o menu ficaria solto no lugar antigo: fecha
+    addEventListener('scroll', () => document.querySelectorAll('.menu-acoes:popover-open').forEach(m => m.hidePopover()), true);
     function initView() {}
 {% endblock %}

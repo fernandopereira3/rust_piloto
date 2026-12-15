@@ -10,7 +10,7 @@ use cot::middleware::{
 };
 use cot::project::{MiddlewareContext, RegisterAppsContext, RootHandler, RootHandlerBuilder};
 use cot::router::{Route, Router};
-use cot::router::method::get;
+use cot::router::method::{get, post};
 use cot::static_files::StaticFilesMiddleware;
 use cot::session::db::SessionApp;
 use cot::{App, AppBuilder, Project};
@@ -35,6 +35,9 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
         Route::with_handler_and_name("/gestao/pacientes/", get(views::gestao::pacientes_page).post(views::gestao::pacientes_submit), "pacientes"),
         Route::with_handler_and_name("/gestao/pacientes/{id}/", get(views::gestao::editar_paciente).post(views::gestao::editar_submit), "editar_paciente"),
+        Route::with_handler_and_name("/gestao/agendamentos/", get(views::gestao::agendamentos_page).post(views::gestao::agendamentos_submit), "agendamentos"),
+        Route::with_handler_and_name("/gestao/agendamentos/{id}/", get(views::gestao::editar_agendamento).post(views::gestao::editar_agendamento_submit), "editar_agendamento"),
+        Route::with_handler_and_name("/gestao/agendamentos/{id}/status/", post(views::gestao::mudar_status), "status_agendamento"),
         Route::with_handler_and_name("/medico/", views::medico::painel, "medico"),
         Route::with_handler_and_name("/paciente/", views::paciente::painel, "paciente"),
         Route::with_handler_and_name("/sair/", views::auth::sair, "sair"),

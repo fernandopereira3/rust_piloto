@@ -5,20 +5,43 @@ use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
-use crate::models::Paciente;
+use crate::models::{Agendamento, Medico, Paciente, STATUS};
 use cot::error::NotFound;
 use cot::request::extractors::Path;
 
-#[derive(Debug, Template)]
+#[derive(Template)]
 #[template(path = "gestao/painel.html")]
-struct GestaoTemplate { usuario: String }
+struct GestaoTemplate {
+    hoje: chrono::NaiveDate,
+    agenda: Vec<LinhaAgenda>, // agendamentos de hoje, em ordem de horário
+    // números dos cartões do topo (≈ .filter(status=...).count())
+    total: usize, // sem os cancelados
+    confirmados: usize,
+    atendidos: usize,
+    faltas: usize,
+    usuario: String,
+}
 
-// GET /gestao/
-pub async fn painel(auth: Auth) -> cot::Result<Response> {
+// GET /gestao/  (Agenda do Dia)
+pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     if !auth.user().is_authenticated() {          // ≈ @login_required
         return Redirect::new("/").into_response();
     }
-    Html::new(GestaoTemplate { usuario: super::usuario(&auth) }.render()?).into_response()
+    // ≈ .filter(data_hora__date=hoje): de hoje 00:00 até amanhã 00:00 (sem incluir)
+    let hoje = chrono::Local::now().date_naive();
+    let inicio = hoje.and_time(chrono::NaiveTime::MIN);
+    let fim = inicio + chrono::Duration::days(1);
+    let do_dia = query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?;
+
+    let pacientes = Paciente::objects().all(&db).await?;
+    let medicos = Medico::objects().all(&db).await?;
+    let agenda = montar_linhas(do_dia, &pacientes, &medicos);
+
+    let conta = |status: &str| agenda.iter().filter(|a| a.status == status).count();
+    let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
+    let total = agenda.len() - conta("Cancelado");
+
+    Html::new(GestaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, usuario: super::usuario(&auth) }.render()?).into_response()
 }
 
 #[derive(Form)]
@@ -132,4 +155,242 @@ pub async fn editar_submit(auth: Auth, db: Database, Path(id): Path<i64>, Reques
     paciente.save(&db).await?; // já tem id: atualiza em vez de criar
 
     Redirect::new("/gestao/pacientes/").into_response()
+}
+
+// ================= AGENDAMENTOS =================
+
+// ≈ forms.Form: os <select> mandam só o id do paciente/médico
+#[derive(Form)]
+pub struct AgendamentoForm {
+    pub paciente: i64,
+    pub medico: i64,
+    pub data_hora: chrono::NaiveDateTime, // <input type="datetime-local">
+    pub duracao: i32,                     // minutos (<select> com 15, 20, 30...)
+    pub observacao: Option<String>,
+    pub voltar: Option<String>, // só na edição: "/gestao/" quando veio da Agenda do Dia
+}
+
+// para onde voltar depois de salvar: só aceita endereços conhecidos,
+// nunca um link qualquer vindo do navegador (evita "open redirect")
+fn destino(voltar: Option<&str>) -> &'static str {
+    if voltar == Some("/gestao/") { "/gestao/" } else { "/gestao/agendamentos/" }
+}
+
+// uma linha da agenda já com paciente e médico completos (≈ select_related no Django)
+struct LinhaAgenda {
+    id: Auto<i64>, // para o form de status montar a URL
+    data_hora: chrono::NaiveDateTime,
+    fim: chrono::NaiveDateTime, // data_hora + duração
+    duracao: i32,               // minutos (já com o padrão aplicado)
+    paciente: Paciente,
+    medico: Medico,
+    observacao: Option<String>,
+    status: String,
+}
+
+// junta cada agendamento com o paciente e o médico dele, em ordem de horário.
+// Usada pela Agenda do Dia (/gestao/) e pela lista de agendamentos.
+// ponytail: recebe todos os pacientes/médicos; com milhares, buscar só os ids usados
+fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], medicos: &[Medico]) -> Vec<LinhaAgenda> {
+    let mut linhas: Vec<LinhaAgenda> = agendamentos
+        .into_iter()
+        // filter_map ≈ map + filter: pula a linha se não achar o paciente ou o médico
+        .filter_map(|a| {
+            let paciente = pacientes.iter().find(|p| &p.id == a.paciente.primary_key())?.clone();
+            let medico = medicos.iter().find(|m| &m.id == a.medico.primary_key())?.clone();
+            Some(LinhaAgenda { id: a.id, data_hora: a.data_hora, fim: a.fim(), duracao: a.minutos(), paciente, medico, observacao: a.observacao, status: a.status })
+        })
+        .collect();
+    linhas.sort_by_key(|l| l.data_hora); // ≈ .order_by("data_hora")
+    linhas
+}
+
+#[derive(Template)]
+#[template(path = "gestao/agendamentos.html")]
+struct AgendamentosTemplate {
+    agendamentos: Vec<LinhaAgenda>,
+    pacientes: Vec<Paciente>, // para o <select> de paciente
+    medicos: Vec<Medico>,     // para o <select> de médico
+    status_opcoes: [&'static str; 5], // as <option> do status (≈ choices)
+    editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
+    erro: Option<String>,
+    usuario: String,
+}
+
+// monta a tela (usada pelo GET e pelo POST com erro)
+async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    let pacientes = Paciente::objects().all(db).await?;
+    let medicos = Medico::objects().all(db).await?;
+    let agendamentos = montar_linhas(Agendamento::objects().all(db).await?, &pacientes, &medicos);
+
+    Html::new(AgendamentosTemplate { agendamentos, pacientes, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth) }.render()?).into_response()
+}
+
+// GET /gestao/agendamentos/
+pub async fn agendamentos_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    tela_agendamentos(&auth, &db, None).await
+}
+
+// POST /gestao/agendamentos/
+pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let dados = match form {
+        FormResult::Ok(dados) => dados,
+        FormResult::ValidationError(_) => return tela_agendamentos(&auth, &db, Some("Preencha paciente, médico, data, hora e duração.".into())).await,
+    };
+
+    // ≈ get_object_or_404, mas mostrando o erro na tela (o id vem do navegador)
+    let Some(paciente) = query!(Paciente, $id == dados.paciente).get(&db).await? else {
+        return tela_agendamentos(&auth, &db, Some("Paciente não encontrado.".into())).await;
+    };
+    let Some(medico) = query!(Medico, $id == dados.medico).get(&db).await? else {
+        return tela_agendamentos(&auth, &db, Some("Médico não encontrado.".into())).await;
+    };
+
+    if !(5..=480).contains(&dados.duracao) {
+        return tela_agendamentos(&auth, &db, Some("Duração inválida (de 5 minutos a 8 horas).".into())).await;
+    }
+    if horario_ocupado(&db, &medico.id, dados.data_hora, dados.duracao, None).await? {
+        return tela_agendamentos(&auth, &db, Some("Esse médico já tem uma consulta nesse horário (os horários se sobrepõem).".into())).await;
+    }
+
+    let mut agendamento = Agendamento {
+        id: Auto::auto(),
+        paciente: paciente.into(), // .into() transforma o Paciente em ForeignKey<Paciente>
+        medico: medico.into(),
+        data_hora: dados.data_hora,
+        observacao: dados.observacao,
+        status: "Agendado".into(),
+        duracao: Some(dados.duracao),
+    };
+    agendamento.save(&db).await?;
+
+    Redirect::new("/gestao/agendamentos/").into_response()
+}
+
+// ≈ clean(): o mesmo médico não pode ter duas consultas (não canceladas) que se sobreponham.
+// A consulta nova vai de `inicio` até `inicio + duracao`. `ignorar` = o próprio agendamento
+// (ao editar ou reativar).
+async fn horario_ocupado(db: &Database, medico: &Auto<i64>, inicio: chrono::NaiveDateTime, duracao: i32, ignorar: Option<&Auto<i64>>) -> cot::Result<bool> {
+    let fim = inicio + chrono::Duration::minutes(duracao.into());
+    // busca só os agendamentos de perto (1 dia antes e depois cobre até consultas que passam da meia-noite)
+    let de = inicio - chrono::Duration::days(1);
+    let ate = fim + chrono::Duration::days(1);
+    let ocupado = query!(Agendamento, $data_hora >= de && $data_hora < ate)
+        .all(db)
+        .await?
+        .iter()
+        .any(|a| {
+            a.medico.primary_key() == medico
+                && a.status != "Cancelado"
+                && Some(&a.id) != ignorar
+                // dois intervalos se cruzam se cada um começa antes do outro terminar
+                && a.data_hora < fim
+                && inicio < a.fim()
+        });
+    Ok(ocupado)
+}
+
+#[derive(Form)]
+pub struct StatusForm {
+    pub status: String,
+    pub voltar: Option<String>, // "/gestao/" quando vem da Agenda do Dia
+}
+
+// POST /gestao/agendamentos/{id}/status/  (cancelar agora é só mudar o status: o histórico fica)
+pub async fn mudar_status(auth: Auth, db: Database, Path(id): Path<i64>, RequestForm(form): RequestForm<StatusForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let Some(mut agendamento) = query!(Agendamento, $id == id).get(&db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    // ≈ validar choices: o valor vem do navegador, então só aceita os de STATUS
+    let dados = match form {
+        FormResult::Ok(dados) if STATUS.contains(&dados.status.as_str()) => dados,
+        _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
+    };
+    let status = dados.status;
+    // reativar um cancelado não pode passar por cima de quem pegou o horário depois
+    if agendamento.status == "Cancelado" && status != "Cancelado"
+        && horario_ocupado(&db, agendamento.medico.primary_key(), agendamento.data_hora, agendamento.minutos(), Some(&agendamento.id)).await?
+    {
+        return tela_agendamentos(&auth, &db, Some("Esse horário já foi ocupado por outro agendamento.".into())).await;
+    }
+    agendamento.status = status;
+    agendamento.save(&db).await?; // já tem id: atualiza
+    Redirect::new(destino(dados.voltar.as_deref())).into_response()
+}
+
+// ================= EDITAR AGENDAMENTO =================
+
+#[derive(Template)]
+#[template(path = "gestao/agendamento_editar.html")]
+struct EditarAgendamentoTemplate {
+    editando: Option<LinhaAgenda>, // sempre Some aqui; é Option para o include servir às duas telas
+    pacientes: Vec<Paciente>,
+    medicos: Vec<Medico>,
+    erro: Option<String>,
+    usuario: String,
+}
+
+// monta a tela de edição (usada pelo GET e pelo POST com erro)
+async fn tela_editar_agendamento(auth: &Auth, db: &Database, agendamento: Agendamento, erro: Option<String>) -> cot::Result<Response> {
+    let pacientes = Paciente::objects().all(db).await?;
+    let medicos = Medico::objects().all(db).await?;
+    let editando = montar_linhas(vec![agendamento], &pacientes, &medicos).pop(); // a única linha
+    Html::new(EditarAgendamentoTemplate { editando, pacientes, medicos, erro, usuario: super::usuario(auth) }.render()?).into_response()
+}
+
+// GET /gestao/agendamentos/{id}/
+pub async fn editar_agendamento(auth: Auth, db: Database, Path(id): Path<i64>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let Some(agendamento) = query!(Agendamento, $id == id).get(&db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    tela_editar_agendamento(&auth, &db, agendamento, None).await
+}
+
+// POST /gestao/agendamentos/{id}/
+pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(id): Path<i64>, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
+    if !auth.user().is_authenticated() {          // ≈ @login_required
+        return Redirect::new("/").into_response();
+    }
+    let Some(mut agendamento) = query!(Agendamento, $id == id).get(&db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    let dados = match form {
+        FormResult::Ok(dados) => dados,
+        FormResult::ValidationError(_) => return tela_editar_agendamento(&auth, &db, agendamento, Some("Preencha paciente, médico, data, hora e duração.".into())).await,
+    };
+    let Some(paciente) = query!(Paciente, $id == dados.paciente).get(&db).await? else {
+        return tela_editar_agendamento(&auth, &db, agendamento, Some("Paciente não encontrado.".into())).await;
+    };
+    let Some(medico) = query!(Medico, $id == dados.medico).get(&db).await? else {
+        return tela_editar_agendamento(&auth, &db, agendamento, Some("Médico não encontrado.".into())).await;
+    };
+    // ≈ clean(): mesmo conflito do cadastro, ignorando o próprio agendamento.
+    // Um cancelado não ocupa horário, então pode ser movido para qualquer lugar.
+    if !(5..=480).contains(&dados.duracao) {
+        return tela_editar_agendamento(&auth, &db, agendamento, Some("Duração inválida (de 5 minutos a 8 horas).".into())).await;
+    }
+    if agendamento.status != "Cancelado" && horario_ocupado(&db, &medico.id, dados.data_hora, dados.duracao, Some(&agendamento.id)).await? {
+        return tela_editar_agendamento(&auth, &db, agendamento, Some("Esse médico já tem uma consulta nesse horário (os horários se sobrepõem).".into())).await;
+    }
+
+    agendamento.paciente = paciente.into();
+    agendamento.medico = medico.into();
+    agendamento.data_hora = dados.data_hora;
+    agendamento.duracao = Some(dados.duracao);
+    agendamento.observacao = dados.observacao;
+    agendamento.save(&db).await?; // já tem id: atualiza (o status não muda aqui)
+
+    Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
