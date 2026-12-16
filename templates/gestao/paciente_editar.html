@@ -17,7 +17,7 @@
       {% endif %}
 
       <!-- Formulário: os name="..." precisam ser iguais aos campos do PacienteForm. value="..." ≈ instance= do ModelForm -->
-      <form method="post" action="/gestao/pacientes/{{ paciente.id }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <form method="post" action="/gestao/pacientes/{{ paciente.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <label class="text-xs font-semibold space-y-1">
           <span>Nome *</span>
           <input name="nome" value="{{ paciente.nome }}" required maxlength="150" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">

@@ -74,6 +74,7 @@ pub async fn medicos_submit(auth: Auth, db: Database, RequestForm(form): Request
 
     let mut medico = Medico {
         id: Auto::auto(),
+        codigo: uuid::Uuid::new_v4().to_string(), // ≈ default=uuid.uuid4
         nome: dados.nome,
         telefone: dados.telefone,
         telefone2: dados.telefone2,

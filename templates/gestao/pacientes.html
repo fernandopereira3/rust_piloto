@@ -10,7 +10,7 @@
           <p class="text-sm text-slate-500 dark:text-slate-400">Cadastro de pacientes da clínica.</p>
         </div>
         <a href="/gestao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Gestão
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
         </a>
       </div>
 
@@ -47,7 +47,7 @@
         </label>
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end">
           <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
-            <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar paciente
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar novo paciente
           </button>
         </div>
       </form>
@@ -68,23 +68,21 @@
               <th class="py-3 px-4">Convênio</th>
               <th class="py-3 px-4">E-mail</th>
               <th class="py-3 px-4">CPF</th>
-              <th class="py-3 px-4"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             {% for p in pacientes %}
             <tr>
-              <td class="py-3 px-4 font-semibold"><a href="/gestao/pacientes/{{ p.id }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
+              <td class="py-3 px-4 font-semibold"><a href="/gestao/pacientes/{{ p.codigo }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
               <td class="py-3 px-4">{{ p.telefone }}</td>
               {# campos Option: mostra o valor se for Some, ou "—" se for None #}
               <td class="py-3 px-4">{% if let Some(d) = p.nascimento %}{{ d.format("%d/%m/%Y") }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.convenio %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.email %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4 text-right"><a href="/gestao/pacientes/{{ p.id }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
             </tr>
             {% else %}
-            <tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum paciente cadastrado ainda.</td></tr>
+            <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum paciente cadastrado ainda.</td></tr>
             {% endfor %}
           </tbody>
         </table>

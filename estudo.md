@@ -198,6 +198,22 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - **Testado** numa cópia do banco (porta 8888): criar, conflito de horário, campo vazio, paciente inexistente, ordem da lista e redirect sem login. O seu `db.sqlite3` só ganhou a tabela vazia.
 - **Ficou de fora** (próximos passos): a lista de espera de verdade.
 
+### 2.12 Dia 16/12/2026: código aleatório no lugar do id na URL (passo 1 escrito por você)
+
+- **Problema**: `/gestao/pacientes/1/`, `/2/`… deixa qualquer um adivinhar os próximos e contar os pacientes. O login continua sendo a fechadura; o código aleatório é uma camada a mais (≈ `UUIDField(default=uuid.uuid4)` no Django). Hashids/sqids **não** servem para isso, porque dá para decodificar.
+- **Passo 1 (Paciente)**: `uuid = { version = "1", features = ["v4"] }` no `Cargo.toml`, `pub codigo: String` no model e `codigo: uuid::Uuid::new_v4().to_string()` no `pacientes_submit`. O `id` inteiro continua existindo, porque é ele que o `ForeignKey` usa.
+- **Migração `m_0005`**: sem `#[model(unique)]`, porque o SQLite recusa `ADD COLUMN ... UNIQUE` até em tabela vazia (um UUID v4 praticamente não se repete). Como o campo é `NOT NULL`, o paciente e o agendamento de teste foram apagados antes (backup em `/tmp/claude-1000/s/868443008048/scratchpad/db.sqlite3.bak`). Um segundo `make` criou a `m_0006`, só com o bloco falso do `usuario`, que foi apagada.
+- **Passos 2 a 4 (pelo Claude, a seu pedido)**: `Medico` e `Agendamento` também ganharam `codigo` (migração `m_0006`). O médico de teste foi guardado, a tabela esvaziada para a migração e ele foi devolvido com o mesmo id e um código novo. Agora **nenhum id inteiro aparece** em URL ou formulário:
+  - Rotas `/gestao/pacientes/{codigo}/`, `/gestao/agendamentos/{codigo}/` e `/{codigo}/status/`: `Path(codigo): Path<String>` + `query!(X, $codigo == codigo)` ≈ `get_object_or_404(X, codigo=codigo)`. O id antigo (`/gestao/pacientes/2/`) agora dá 404.
+  - `AgendamentoForm`: `paciente` e `medico` viraram `String` (o código); o `<select>` e o campo escondido mandam `{{ m.codigo }}` / `{{ p.codigo }}`.
+  - CPF repetido ao editar: antes era `$id != id` na consulta; agora busca quem tem o CPF e compara em Rust: `.is_some_and(|o| o.id != paciente.id)` ≈ `.exclude(pk=paciente.pk).exists()`.
+  - **Erro novo (move parcial)**: em `LinhaAgenda { codigo: a.codigo, fim: a.fim(), ... }`, o `a.codigo` (uma `String`) é **movido** para fora de `a`, e depois `a.fim()` não pode mais usar `a` emprestado. Solução: pôr `codigo: a.codigo` por último. Os campos do `{ }` são avaliados na ordem escrita.
+  - **Testado** numa cópia do projeto (porta 8888): editar, agendar, mudar status, cadastrar médico, CPF repetido, id inteiro dando 404 e redirect sem login.
+
+- **Ficha do paciente (pelo Claude, a seu pedido)**: o template `paciente_ficha.html` já existia, mas sem view e sem rota (o link do nome dava 404). Agora existem a rota `/gestao/pacientes/{codigo}/ficha/` e a view `ficha_paciente` (≈ `DetailView`), e a ficha mostra também o **histórico de consultas**, da mais recente para a mais antiga.
+  - **Filtrar por ForeignKey**: `query!(Agendamento, $paciente == paciente.id)` **não compila**, porque o campo é `ForeignKey<Paciente>` e não `i64`. O erro do compilador lista o que é aceito: `&T`, o próprio objeto. Fica `query!(Agendamento, $paciente == &paciente)`, igualzinho ao Django `Agendamento.objects.filter(paciente=paciente)`.
+  - Reaproveita `montar_linhas()`, passando só esse paciente: `std::slice::from_ref(&paciente)` transforma um item numa lista de 1 sem copiar. `consultas.reverse()` ≈ `.order_by("-data_hora")`.
+- **Duração saiu da tela (pedido seu, vai voltar de outro jeito)**: tirei o `<select>` "Duração" do formulário e o "09:00–09:30 (30 min)" das listas, da Agenda do Dia e da ficha (agora só aparece o início). No Rust, o campo saiu do `AgendamentoForm` e da `LinhaAgenda`. Agendamento novo grava `duracao: None` (= 30 min), e a edição mantém a duração que o agendamento já tinha. A **coluna no banco ficou**, porque apagá-la exigiria migração; o `horario_ocupado()` continua barrando sobreposição usando 30 min.
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -253,6 +269,7 @@ Rotas por método: `get(view_get).post(view_post)`. No Django seria `if request.
 | `mismatched types ... expected String, found &str` **dentro do `cot-0.8.0`** (`common_types.rs`) | o `Cargo.lock` foi atualizado e trouxe `email_address 0.2.10`, que quebra o Cot 0.8 | `cargo update -p email_address --precise 0.2.9`. Erro em código de biblioteca = versão de dependência, não o seu código |
 | `X doesn't implement Debug` apontando para `src/migrations/...` | model com `ForeignKey<X>`: a migração usa `#[derive(Debug)]`, que exige que `X` também seja `Debug` | `#[derive(Debug)]` abaixo do `#[model]` de `X` |
 | `no such table: projeto_piloto__usuario` ao subir | limitação do `cot migration make` 0.8: não vê que a m_0002 já apagou o antigo `Usuario` e põe `remove_model(...usuario)` em **toda** migração nova | **Depois de todo `make`**, apagar o bloco `remove_model()` do `usuario` na migração nova. Se ela só tiver isso, apagar o arquivo e as 2 linhas dela em `src/migrations.rs` |
+| `command not found: cot` | o `cot` é um programa à parte (≈ o `django-admin`), não vem com a dependência do `Cargo.toml` | `cargo install cot-cli --version 0.8.0 --locked` (mesma versão do framework; instala em `~/.cargo/bin`) |
 
 Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 

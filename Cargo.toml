@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 chrono = "0.4.46"
 cot = { version = "0.8.0", features = ["full"] }
+uuid = { version = "1", features = ["v4"] }

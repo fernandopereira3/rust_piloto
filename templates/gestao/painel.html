@@ -94,9 +94,9 @@
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {% for a in agenda %}
                 <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40{% if a.status == "Cancelado" %} opacity-50{% endif %}">
-                  <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}–{{ a.fim.format("%H:%M") }}</div><div class="text-[11px] text-slate-500">{{ a.duracao }} min</div></td>
+                  <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}</div></td>
                   <td class="py-3 px-3">
-                    <a href="/gestao/pacientes/{{ a.paciente.id }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
+                    <a href="/gestao/pacientes/{{ a.paciente.codigo }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
                     <div class="text-[11px] text-slate-500">{% if let Some(d) = a.paciente.nascimento %}Nasc. {{ d.format("%d/%m/%Y") }} • {% endif %}{{ a.paciente.telefone }}</div>
                   </td>
                   <td class="py-3 px-3">
@@ -111,7 +111,7 @@
                   <td class="py-3 px-3 text-right">
                     {# um form só; cada botão manda o seu status (name="status" value="...").
                        À vista fica só a próxima ação; o resto vai no menu "⋯" #}
-                    <form method="post" action="/gestao/agendamentos/{{ a.id }}/status/" class="inline-flex items-center justify-end gap-1.5">
+                    <form method="post" action="/gestao/agendamentos/{{ a.codigo }}/status/" class="inline-flex items-center justify-end gap-1.5">
                       <input type="hidden" name="voltar" value="/gestao/">
                       {% if a.status == "Agendado" %}
                       <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
@@ -120,10 +120,10 @@
                       {% endif %}
 
                       {# menu nativo do navegador (atributo popover): abre por cima de tudo e fecha ao clicar fora #}
-                      <button type="button" popovertarget="acoes-{{ a.id }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                      <button type="button" popovertarget="acoes-{{ a.codigo }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                       </button>
-                      <div id="acoes-{{ a.id }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
+                      <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
                         {% if a.status == "Agendado" %}
                         <button name="status" value="Atendido" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-emerald-600"></i> Atendido</button>
                         {% endif %}
@@ -135,7 +135,7 @@
                         <button name="status" value="Agendado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Desfazer</button>
                         {% endif %}
                         <hr class="my-1 border-slate-200 dark:border-slate-700">
-                        <a href="/gestao/agendamentos/{{ a.id }}/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+                        <a href="/gestao/agendamentos/{{ a.codigo }}/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
                       </div>
                     </form>
                   </td>

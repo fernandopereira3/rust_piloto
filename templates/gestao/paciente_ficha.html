@@ -5,14 +5,22 @@
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h1 class="font-extrabold text-lg sm:text-xl">{{ paciente.nome }}</h1>
-        <div class="flex items-center gap-3">
-          <a href="/gestao/pacientes/#busca" class="text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">Buscar outro</a>
-          <a href="/gestao/pacientes/{{ paciente.id }}/" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Editar</a>
+        <div>
+          <h1 class="font-extrabold text-lg sm:text-xl">{{ paciente.nome }}</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Ficha do paciente.</p>
         </div>
+        <a href="/gestao/pacientes/#busca" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
+        </a>
       </div>
 
-      <dl class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col sm:flex-row gap-5">
+      {# espaço da foto: por enquanto só o ícone; o upload vem depois #}
+      <div class="shrink-0 self-center sm:self-start w-28 h-28 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 flex flex-col items-center justify-center gap-1 text-slate-400" role="img" aria-label="Foto do paciente (ainda não disponível)">
+        <i data-lucide="user-round" class="w-10 h-10"></i>
+        <span class="text-[10px] font-semibold">Foto em breve</span>
+      </div>
+      <dl class="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 content-start">
         <div>
           <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">Telefone</dt>
           <dd class="text-sm font-semibold">{{ paciente.telefone }}</dd>
@@ -34,6 +42,41 @@
           <dd class="text-sm font-semibold">{% if let Some(v) = paciente.cpf %}{{ v }}{% else %}—{% endif %}</dd>
         </div>
       </dl>
+      {# no celular fica embaixo, à direita; no computador, no canto de cima à direita #}
+      <a href="/gestao/pacientes/{{ paciente.codigo }}/" class="shrink-0 self-end sm:self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+      </div>
+
+      {# histórico: a view já manda do mais recente para o mais antigo #}
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="font-extrabold text-base">Consultas</h2>
+        <a href="/gestao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Agendar</a>
+      </div>
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Data e hora</th>
+              <th class="py-3 px-4">Médico</th>
+              <th class="py-3 px-4">Observação</th>
+              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for a in consultas %}
+            <tr{% if a.status == "Cancelado" %} class="opacity-50 line-through"{% endif %}>
+              <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ a.data_hora.format("%d/%m/%Y %H:%M") }}</td>
+              <td class="py-3 px-4">{{ a.medico.nome }} <span class="text-xs text-slate-500">({{ a.medico.especialidade }})</span></td>
+              <td class="py-3 px-4">{% if let Some(v) = a.observacao %}{{ v }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 font-semibold">{{ a.status }}</td>
+              <td class="py-3 px-4 text-right"><a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">Nenhuma consulta ainda.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </section>
 {% endblock %}
 

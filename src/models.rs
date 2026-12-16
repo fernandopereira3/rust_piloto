@@ -6,6 +6,7 @@ use cot::db::{model, Auto, ForeignKey};
 pub struct Paciente {
     #[model(primary_key)] // o campo id é gerado automaticamente pelo banco
     pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4): vai na URL no lugar do id
     pub nome: String,
     pub nascimento: Option<chrono::NaiveDate>,
     pub telefone: String,
@@ -20,6 +21,7 @@ pub struct Paciente {
 pub struct Medico {
     #[model(primary_key)] // o campo id é gerado automaticamente pelo banco
     pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4): vai no form no lugar do id
     pub nome: String,
     pub telefone: String,
     pub telefone2: Option<String>,
@@ -33,6 +35,7 @@ pub struct Medico {
 pub struct Agendamento {
     #[model(primary_key)]
     pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4): vai na URL no lugar do id
     pub paciente: ForeignKey<Paciente>, // ≈ models.ForeignKey(Paciente)
     pub medico: ForeignKey<Medico>,
     pub data_hora: chrono::NaiveDateTime, // data + hora, sem fuso
