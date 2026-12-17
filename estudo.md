@@ -241,6 +241,21 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - Pegadinhas: no `zip` 9, `name()` devolve `Result` (`name()?`); nome de arquivo com acento no `content-disposition` faz o cabeçalho ser descartado sem aviso (ficou só a data no nome).
 - **Vários remédios no mesmo documento (pelo Claude, a seu pedido)**: o documento passou a ser **por consulta** (`/medico/consulta/{codigo}/receita/`) e lista todas as receitas dela, numeradas ("1. Losartana…" + posologia embaixo). Cada "Gravar Receita" adiciona um remédio; o botão "Documento da receita" fica acima da lista. Sem mudar o model: ele já permitia várias receitas por consulta. `for (i, r) in receitas.iter().enumerate()` ≈ `for i, r in enumerate(receitas)`; `vec![...]` + `push`/`extend` ≈ `list.append`/`list.extend`.
 - **Dados de teste**: 1.728 agendamentos (dez/2026 e jan/2027) criados direto no banco pelo Claude; hoje (16/12) tem exemplos de cada status novo.
+### 2.14 Dia 16/12/2026: prescrição em modal (template pelo Claude)
+- O form fixo virou um botão **"Nova receita"** que abre um `<dialog>` nativo (`showModal()`, sem biblioteca), onde o médico adiciona/remove quantas linhas medicamento + posologia quiser (`<template>` clonado pelo JS).
+- Nenhuma mudança no Rust: ao gravar, o JS faz um `fetch` POST por linha, em sequência, na mesma rota `/medico/receita/{codigo}/` (≈ enviar o mesmo form N vezes). Se uma falhar, as já gravadas saem do modal e só o resto é reenviado.
+- Alternativa "mais Django" para depois: um POST só com listas (≈ formset). Precisaria mexer no Rust (ler campos repetidos), por isso por ora ficou no JS.
+- Bug do modal da receita: o `fetch` com `body: new URLSearchParams(...)` manda `Content-Type: application/x-www-form-urlencoded;charset=UTF-8` e o `RequestForm` do Cot 0.8 recusa com **400** por causa do `;charset`. Correção: mandar o cabeçalho explícito sem charset e `body: dados.toString()`. O `<form>` normal do navegador não tem esse problema (não põe charset).
+- PEP: o "Finalizar Consulta" só aparecia em "Em Atendimento"; se a recepção não clicasse em "Encaminhar", o médico ficava sem botão (paciente em "Solicitado à Recepção"). Agora aparece nos dois status.
+
+### 2.15 Dia 16/12/2026: SOAP e receitas na ficha do paciente (passo 7: Rust seu, template pelo Claude)
+- `prontuario_da_consulta`/`receitas_da_consulta` viraram `pub` e a gestão importa com `use super::medico::{...}` (≈ `from .medico import ...`).
+- `ConsultaFicha { linha, prontuario: Option<Prontuario>, receitas }`: uma consulta do histórico com o que o médico registrou (≈ `prefetch_related` feito na mão).
+- `for linha in consultas { ... .await? ... }`: `for` em vez de `.map()` porque dentro do `.map()` não dá para usar `.await`; o `for` **move** cada linha para dentro da struct.
+- Template: `{% let a = &c.linha %}` para não reescrever a tabela; um `<tr>` extra com SOAP e receitas só quando houver (`c.prontuario.is_some() || !c.receitas.is_empty()`).
+- Erro que apareceu: o campo antigo `consultas: Vec<LinhaAgenda>` ficou junto com o novo → E0124 "field already declared" (≈ dois atributos com o mesmo nome numa classe, só que o Rust recusa).
+- Banco de teste populado (2026-12-16, script Python direto no SQLite, fora do projeto): histórico de out–nov/2026 (≈80% Atendido, 10% Faltou, 10% Cancelado) e SOAP + receitas por especialidade em todo "Atendido". Backup do banco anterior no scratchpad do Claude (temporário).
+
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -306,27 +321,15 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 - Rodar: `cargo run` (porta 8000). Testar em outra porta: `cargo run -- -l 8888`.
 - Os templates são **compilados para dentro do executável** (Askama), então qualquer mudança em `.html` ou `.rs` pede recompilar e reiniciar. A vantagem é que um erro de template aparece na compilação, e não para o usuário.
-- Live reload: o projeto já tem `bacon.toml` e `live_reload.enabled = true`, **mas o bacon do Rust não está instalado**. O `/usr/bin/bacon` da máquina é um programa Ruby com o mesmo nome. Para instalar: `cargo install --locked bacon`, depois `bacon serve`.
+- Live reload: `bacon serve` (bacon do Rust em `~/.cargo/bin`, que vem antes do `/usr/bin/bacon` Ruby no PATH). Ele reinicia o servidor a cada arquivo salvo; se o servidor cair por erro de banco e o banco for corrigido por fora, `touch src/main.rs` faz ele subir de novo.
 
 ---
 
 ## 6. Próximos passos sugeridos
 
 1. **Editar médico** (mesmo padrão da edição de paciente).
-1. **Agendamentos**: a lista de espera (hoje é mockup).
-2. Instalar o bacon do Rust para ter o reload automático.
-
-### Prescrição em modal (2026-12-16)
-- O form fixo virou um botão **"Nova receita"** que abre um `<dialog>` nativo (`showModal()`, sem biblioteca), onde o médico adiciona/remove quantas linhas medicamento + posologia quiser (`<template>` clonado pelo JS).
-- Nenhuma mudança no Rust: ao gravar, o JS faz um `fetch` POST por linha, em sequência, na mesma rota `/medico/receita/{codigo}/` (≈ enviar o mesmo form N vezes). Se uma falhar, as já gravadas saem do modal e só o resto é reenviado.
-- Alternativa "mais Django" para depois: um POST só com listas (≈ formset). Precisaria mexer no Rust (ler campos repetidos), por isso por ora ficou no JS.
-
-### Passo 7: SOAP e receitas na ficha do paciente (2026-12-16)
-- `prontuario_da_consulta`/`receitas_da_consulta` viraram `pub` e a gestão importa com `use super::medico::{...}` (≈ `from .medico import ...`).
-- `ConsultaFicha { linha, prontuario: Option<Prontuario>, receitas }`: uma consulta do histórico com o que o médico registrou (≈ `prefetch_related` feito na mão).
-- `for linha in consultas { ... .await? ... }`: `for` em vez de `.map()` porque dentro do `.map()` não dá para usar `.await`; o `for` **move** cada linha para dentro da struct.
-- Template: `{% let a = &c.linha %}` para não reescrever a tabela; um `<tr>` extra com SOAP e receitas só quando houver (`c.prontuario.is_some() || !c.receitas.is_empty()`).
-- Erro que apareceu: o campo antigo `consultas: Vec<LinhaAgenda>` ficou junto com o novo → E0124 "field already declared" (≈ dois atributos com o mesmo nome numa classe, só que o Rust recusa).
-- Bug do modal da receita: o `fetch` com `body: new URLSearchParams(...)` manda `Content-Type: application/x-www-form-urlencoded;charset=UTF-8` e o `RequestForm` do Cot 0.8 recusa com **400** por causa do `;charset`. Correção: mandar o cabeçalho explícito sem charset e `body: dados.toString()`. O `<form>` normal do navegador não tem esse problema (não põe charset).
-- PEP: o "Finalizar Consulta" só aparecia em "Em Atendimento"; se a recepção não clicasse em "Encaminhar", o médico ficava sem botão (paciente em "Solicitado à Recepção"). Agora aparece nos dois status.
-- Banco de teste populado (2026-12-16, script Python direto no SQLite, fora do projeto): histórico de out–nov/2026 (≈80% Atendido, 10% Faltou, 10% Cancelado) e SOAP + receitas por especialidade em todo "Atendido". Backup do banco anterior no scratchpad do Claude (temporário).
+2. **Lista de espera** do WhatsApp na Agenda do Dia (hoje é mockup em `localStorage`).
+3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
+4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
+5. Ligar o login a um `Medico` (hoje o PEP escolhe o médico na mão).
+6. Trocar `documentos/timbrado.docx` pelo timbrado real da clínica.
