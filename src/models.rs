@@ -61,4 +61,43 @@ impl Agendamento {
 }
 
 // ≈ choices=[...] do Django. O Cot 0.8 não guarda enum no banco, então é texto validado na view
-pub const STATUS: [&str; 5] = ["Agendado", "Confirmado", "Atendido", "Faltou", "Cancelado"];
+pub const STATUS: [&str; 9] = [
+    "Agendado",
+    "Confirmado",
+    "Aguardando",
+    "Na recepção",
+    "Solicitado à Recepção",
+    "Em Atendimento",
+    "Atendido",
+    "Faltou",
+    "Cancelado",
+];
+
+// ≈ a evolução SOAP de uma consulta (uma por Agendamento)
+#[model]
+#[derive(Debug)]
+pub struct Prontuario {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4), como nos outros models
+    pub agendamento: ForeignKey<Agendamento>,
+    pub subjetivo: String,
+    pub objetivo: String,
+    pub avaliacao: String,
+    pub plano: String,
+    pub cid: String, // ex.: "I10 — Hipertensão essencial; R51 — Cefaleia"
+    pub atualizado_em: chrono::NaiveDateTime,
+}
+
+// ≈ uma receita emitida numa consulta (pode haver várias por Agendamento)
+#[model]
+#[derive(Debug)]
+pub struct Receita {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4), como nos outros models
+    pub agendamento: ForeignKey<Agendamento>,
+    pub medicamento: String,
+    pub posologia: String,
+    pub emitida_em: chrono::NaiveDateTime,
+}

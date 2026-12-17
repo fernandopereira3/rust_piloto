@@ -1,3 +1,4 @@
+mod documentos;
 mod models; // import * from models
 mod views; // import * from views 
 mod migrations;
@@ -32,6 +33,10 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/cadastro/", get(views::auth::cadastro_page).post(views::auth::cadastro_submit), "cadastro"),
         Route::with_handler_and_name("/controle/", views::controle::painel, "controle"),
         Route::with_handler_and_name("/controle/medicos/", get(views::controle::medicos_page).post(views::controle::medicos_submit), "medicos"),
+        Route::with_handler_and_name("/medico/{codigo}/", views::medico::pep, "pep"),
+        Route::with_handler_and_name("/medico/prontuario/{codigo}/", post(views::medico::salvar_prontuario), "salvar_prontuario"),
+        Route::with_handler_and_name("/medico/receita/{codigo}/", post(views::medico::emitir_receita), "emitir_receita"),
+        Route::with_handler_and_name("/medico/consulta/{codigo}/receita/", views::medico::documento_receita, "documento_receita"),
         Route::with_handler_and_name("/gestao/", views::gestao::painel, "gestao"),
         Route::with_handler_and_name("/gestao/pacientes/", get(views::gestao::pacientes_page).post(views::gestao::pacientes_submit), "pacientes"),
         Route::with_handler_and_name("/gestao/pacientes/{codigo}/", get(views::gestao::editar_paciente).post(views::gestao::editar_submit), "editar_paciente"),
@@ -74,7 +79,6 @@ impl Project for ProjetoPilotoProject {
             .build()
     }
 }
-
 
 #[cot::main]
 fn main() -> impl Project {

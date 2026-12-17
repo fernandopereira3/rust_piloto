@@ -3,12 +3,9 @@
 {% block titulo %}Médico (PEP){% endblock %}
 
 {% block conteudo %}
-    <!-- =============================================================== -->
-    <!-- VISÃO 1: PAINEL DO MÉDICO (PEP — DESKTOP & MOBILE)              -->
-    <!-- =============================================================== -->
     <section id="view-doctor" class="w-full space-y-5 min-w-0">
 
-      <!-- Barra Superior do Painel do Médico (Seletor Desktop / Mobile) -->
+      <!-- Barra superior: qual médico está atendendo (o login ainda não é ligado a um Medico) -->
       <div class="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 flex items-center justify-center">
@@ -16,314 +13,305 @@
           </div>
           <div class="min-w-0">
             <h2 class="font-extrabold text-sm sm:text-base leading-tight truncate">Painel do Médico (PEP)</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Dr. Ricardo Almeida • CRM-SP 142890</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {% if let Some(m) = medico %}{{ m.nome }} • {{ m.especialidade }} • CRM {{ m.crm }}{% else %}Escolha o médico para abrir a fila do dia{% endif %}
+            </p>
           </div>
         </div>
-
+        <label class="flex items-center gap-2 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Atendendo como</span>
+          <select onchange="if (this.value) location = '/medico/' + this.value + '/'" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs font-semibold max-w-[16rem]">
+            {% if medico.is_none() %}<option value="">Escolha…</option>{% endif %}
+            {% for m in medicos %}
+            <option value="{{ m.codigo }}"{% if let Some(atual_m) = medico %}{% if atual_m.codigo == m.codigo %} selected{% endif %}{% endif %}>{{ m.nome }} ({{ m.especialidade }})</option>
+            {% endfor %}
+          </select>
+        </label>
       </div>
 
-      <!-- ================= PAINEL DO MÉDICO (2 COLUNAS) ================= -->
-      <div id="doctor-mode-desktop" class="w-full min-w-0">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full min-w-0">
+      {% if let Some(m) = medico %}
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 w-full min-w-0">
 
-          <!-- Coluna Esquerda: Fila de Pacientes -->
-          <aside class="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col max-h-[840px] min-w-0 overflow-hidden">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200 dark:border-slate-800">
+        <!-- Coluna esquerda: fila de hoje desse médico (vem do banco) -->
+        <aside class="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col max-h-[840px] min-w-0 overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-200 dark:border-slate-800">
+            <div class="min-w-0">
+              <h3 class="font-bold text-sm sm:text-base truncate">Fila do Dia</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Consultas de hoje</p>
+            </div>
+            <span class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">{{ fila.len() }}</span>
+          </div>
+          <ul class="space-y-2.5 overflow-y-auto pr-1 flex-1 min-w-0">
+            {% for a in fila %}
+            <li class="p-3 rounded-xl border {% if let Some(at) = atual %}{% if at.codigo == a.codigo %}border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% if a.status == "Cancelado" %} opacity-50{% endif %}">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{{ a.data_hora.format("%H:%M") }}</span>
+                {% include "gestao/_status.html" %}
+              </div>
+              <a href="/gestao/pacientes/{{ a.paciente.codigo }}/ficha/" class="block font-bold text-xs truncate hover:underline">{{ a.paciente.nome }}</a>
+              <p class="text-[11px] text-slate-500 truncate">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}{% if let Some(o) = a.observacao %} • {{ o }}{% endif %}</p>
+            </li>
+            {% else %}
+            <li class="text-xs text-slate-500 text-center py-6">Nenhuma consulta hoje.</li>
+            {% endfor %}
+          </ul>
+        </aside>
+
+        <!-- Coluna direita: paciente atual + SOAP + receita -->
+        <div class="lg:col-span-8 space-y-5 min-w-0">
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-3 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 basis-52">
+                {% if let Some(a) = atual %}
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-extrabold text-base sm:text-lg">{{ a.paciente.nome }}</h3>
+                  {% include "gestao/_status.html" %}
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {{ a.data_hora.format("%H:%M") }}{% if let Some(d) = a.paciente.nascimento %} • Nasc. {{ d.format("%d/%m/%Y") }}{% endif %} • {{ a.paciente.telefone }} • {% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}
+                </p>
+                {% if a.status == "Solicitado à Recepção" %}
+                <p class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1"><i data-lucide="bell-ring" class="w-3.5 h-3.5 shrink-0"></i> Aguardando a recepção encaminhar o paciente…</p>
+                {% endif %}
+                {% else %}
+                <h3 class="font-extrabold text-base sm:text-lg">Nenhum paciente no consultório</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {% if proximo.is_some() %}Há paciente na recepção: solicite o próximo.{% else %}Ninguém fez check-in ainda.{% endif %}
+                </p>
+                {% endif %}
+              </div>
+
+              <!-- Ações: postam no mesmo mudar_status da recepção e voltam para este PEP -->
+              <div class="flex flex-wrap items-center gap-2">
+                {% if let Some(a) = atual %}
+                {# também em "Solicitado à Recepção": se o paciente entrou sem a recepção encaminhar, o médico não fica preso #}
+                {% if a.status == "Em Atendimento" || a.status == "Solicitado à Recepção" %}
+                <form method="post" action="/gestao/agendamentos/{{ a.codigo }}/status/">
+                  <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
+                  <button name="status" value="Atendido" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Finalizar Consulta
+                  </button>
+                </form>
+                {% endif %}
+                {% else if let Some(p) = proximo %}
+                <form method="post" action="/gestao/agendamentos/{{ p }}/status/">
+                  <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
+                  <button name="status" value="Solicitado à Recepção" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                    <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Solicitar Próximo
+                  </button>
+                </form>
+                {% else %}
+                <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 text-xs font-bold cursor-not-allowed">
+                  <i data-lucide="bell-off" class="w-3.5 h-3.5"></i> Solicitar Próximo
+                </button>
+                {% endif %}
+                <a href="/medico/{{ m.codigo }}/" title="Atualizar a fila" aria-label="Atualizar a fila" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {% if let Some(a) = atual %}
+          <!-- SOAP: grava no banco (model Prontuario, um por consulta) -->
+          <form method="post" action="/medico/prontuario/{{ a.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+            <div class="flex items-center gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div class="p-2 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
+                <i data-lucide="file-text" class="w-5 h-5"></i>
+              </div>
               <div class="min-w-0">
-                <h3 class="font-bold text-sm sm:text-base truncate">Fila do Dia</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Selecione para abrir o PEP</p>
+                <h3 class="font-bold text-base">Prontuário Eletrônico (PEP) — SOAP</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">{{ a.paciente.nome }} • {% if let Some(p) = prontuario %}salvo às {{ p.atualizado_em.format("%H:%M") }}{% else %}ainda não salvo{% endif %}</p>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5 max-w-full">
-                <span id="docQueueCount" class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">0</span>
-                <button type="button" onclick="callNextPatient()" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-[11px] font-bold transition max-w-full whitespace-normal">
-                  <i data-lucide="bell-ring" class="w-3 h-3 shrink-0"></i>
-                  <span>Chamar Próximo</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
+              <label class="block min-w-0"><span class="block text-xs font-bold mb-1">S — Subjetivo</span>
+                <textarea name="subjetivo" rows="3" placeholder="Queixa principal, história da doença atual..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">{% if let Some(p) = prontuario %}{{ p.subjetivo }}{% endif %}</textarea></label>
+              <label class="block min-w-0"><span class="block text-xs font-bold mb-1">O — Objetivo</span>
+                <textarea name="objetivo" rows="3" placeholder="Exame físico, PA, FC, achados..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">{% if let Some(p) = prontuario %}{{ p.objetivo }}{% endif %}</textarea></label>
+              <label class="block min-w-0"><span class="block text-xs font-bold mb-1">A — Avaliação</span>
+                <textarea name="avaliacao" rows="2" placeholder="Hipótese diagnóstica..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">{% if let Some(p) = prontuario %}{{ p.avaliacao }}{% endif %}</textarea></label>
+              <label class="block min-w-0"><span class="block text-xs font-bold mb-1">P — Plano</span>
+                <textarea name="plano" rows="2" placeholder="Conduta, exames, retorno..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">{% if let Some(p) = prontuario %}{{ p.plano }}{% endif %}</textarea></label>
+            </div>
+
+            <div class="space-y-2 min-w-0">
+              <label for="soapCidInput" class="block text-xs font-bold">CID-10</label>
+              <input type="text" id="soapCidInput" name="cid" oninput="renderView()" value="{% if let Some(p) = prontuario %}{{ p.cid }}{% endif %}" placeholder="Ex: I10 — Hipertensão essencial" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
+              <div id="docCidList" class="flex flex-wrap items-center gap-2"></div>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-bold hover:opacity-90 transition">
+                <i data-lucide="save" class="w-4 h-4"></i> Salvar Prontuário
+              </button>
+            </div>
+          </form>
+
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+            <div class="flex items-center gap-2.5">
+              <div class="p-2 shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
+                <i data-lucide="file-signature" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <h3 class="font-bold text-base">Prescrição</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Todos os remédios da consulta entram no mesmo documento, um por linha</p>
+              </div>
+              <button type="button" onclick="abrirReceita()" class="ml-auto shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="plus" class="w-4 h-4"></i> Nova receita
+              </button>
+            </div>
+
+            <!-- modal: várias linhas medicamento + posologia; cada linha vira uma Receita (mesma rota de antes) -->
+            <dialog id="modalReceita" class="w-[min(42rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xl backdrop:bg-slate-900/50">
+              <form id="formReceita" data-acao="/medico/receita/{{ a.codigo }}/" onsubmit="gravarReceita(event)" class="p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="font-bold text-base">Nova receita</h3>
+                  <button type="button" onclick="document.getElementById('modalReceita').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+                <div id="linhasReceita" class="space-y-3 max-h-[60vh] overflow-y-auto pr-1"></div>
+                <button type="button" onclick="adicionarRemedio()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-dashed border-emerald-400 text-emerald-700 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Adicionar remédio
                 </button>
-              </div>
-            </div>
-            <div id="docPatientList" class="space-y-2.5 overflow-y-auto pr-1 flex-1 min-w-0"></div>
-          </aside>
-
-          <!-- Coluna Direita: Prontuário SOAP + Prescrição -->
-          <div class="lg:col-span-8 space-y-5 min-w-0">
-            <!-- Cabeçalho Clínico + Ações + Pré-Triagem -->
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0 overflow-hidden">
-              <div class="flex flex-wrap items-start justify-between gap-3">
-                <div id="docActiveHeader" class="min-w-0 flex-1 basis-52"></div>
-                <div class="w-full sm:w-auto flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                  <button type="button" onclick="callNextPatient()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-900/30 text-brand-700 dark:text-brand-300 hover:bg-brand-100 text-xs font-bold transition max-w-full whitespace-normal">
-                    <i data-lucide="bell-ring" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span>Chamar Próximo</span>
-                  </button>
-                  <button type="button" onclick="finishConsultation()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition max-w-full whitespace-normal">
-                    <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
-                    <span>Finalizar Consulta</span>
-                  </button>
-                </div>
-              </div>
-              <div id="docTriageBox" class="hidden"></div>
-            </div>
-
-            <!-- Prontuário SOAP Manual -->
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0 overflow-hidden">
-              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="p-2 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
-                    <i data-lucide="file-text" class="w-5 h-5"></i>
-                  </div>
-                  <div class="min-w-0">
-                    <h3 class="font-bold text-base">Prontuário Eletrônico (PEP) — SOAP</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Evolução clínica manual estruturada + CID-10</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
-                <div class="min-w-0">
-                  <label class="block text-xs font-bold mb-1">S — Subjetivo</label>
-                  <textarea id="soapS" oninput="syncSoapFromDesktop()" rows="3" placeholder="Queixa principal, história da doença atual..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
-                </div>
-                <div class="min-w-0">
-                  <label class="block text-xs font-bold mb-1">O — Objetivo</label>
-                  <textarea id="soapO" oninput="syncSoapFromDesktop()" rows="3" placeholder="Exame físico, PA, FC, achados..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
-                </div>
-                <div class="min-w-0">
-                  <label class="block text-xs font-bold mb-1">A — Avaliação</label>
-                  <textarea id="soapA" oninput="syncSoapFromDesktop()" rows="2" placeholder="Hipótese diagnóstica..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
-                </div>
-                <div class="min-w-0">
-                  <label class="block text-xs font-bold mb-1">P — Plano</label>
-                  <textarea id="soapP" oninput="syncSoapFromDesktop()" rows="2" placeholder="Conduta, exames, retorno..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea>
-                </div>
-              </div>
-
-              <!-- Campo CID-10 + Chips -->
-              <div class="space-y-2 min-w-0">
-                <label class="block text-xs font-bold">CID-10</label>
-                <input type="text" id="soapCidInput" oninput="syncSoapFromDesktop()" placeholder="Ex: I10 — Hipertensão essencial" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
-                <div id="docCidList" class="flex flex-wrap items-center gap-2"></div>
-              </div>
-
-              <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-                <button type="button" onclick="saveSoapRecord()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-xs font-bold hover:opacity-90 transition max-w-full">
-                  <i data-lucide="save" class="w-4 h-4 shrink-0"></i>
-                  <span>Salvar Prontuário</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Emissor de Receita Digital ICP-Brasil -->
-            <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0 overflow-hidden">
-              <div class="flex items-center gap-2.5">
-                <div class="p-2 shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
-                  <i data-lucide="file-signature" class="w-5 h-5"></i>
-                </div>
-                <div class="min-w-0">
-                  <h3 class="font-bold text-base">Prescrição Digital ICP-Brasil</h3>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Disponibilizada na hora na aba "Saúde" do App do Paciente</p>
-                </div>
-              </div>
-
-              <form onsubmit="issuePrescription(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end min-w-0">
-                <div class="sm:col-span-5 min-w-0">
-                  <label class="block text-xs font-semibold mb-1">Medicamento</label>
-                  <select id="rxMedSelect" class="w-full max-w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                    <option value="Losartana Potássica 50mg">Losartana Potássica 50mg</option>
-                    <option value="Anlodipino 5mg">Anlodipino 5mg</option>
-                    <option value="Paracetamol 750mg">Paracetamol 750mg</option>
-                    <option value="Rosuvastatina Cálcica 10mg">Rosuvastatina Cálcica 10mg</option>
-                  </select>
-                </div>
-                <div class="sm:col-span-7 min-w-0">
-                  <label class="block text-xs font-semibold mb-1">Posologia</label>
-                  <input type="text" id="rxDosage" value="Tomar 1 comprimido via oral a cada 12 horas por 30 dias" required class="w-full max-w-full min-w-0 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" />
-                </div>
-                <div class="sm:col-span-12 flex flex-wrap items-center gap-2">
-                  <button type="submit" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition max-w-full whitespace-normal">
-                    <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
-                    <span>Assinar Receita ICP-Brasil</span>
+                <p id="erroReceita" class="hidden text-xs font-semibold text-rose-600"></p>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button type="button" onclick="document.getElementById('modalReceita').close()" class="px-4 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
+                  <button id="btnGravarReceita" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold shadow-sm transition">
+                    <i data-lucide="save" class="w-4 h-4"></i> Gravar Receita
                   </button>
                 </div>
               </form>
+            </dialog>
+            <template id="linhaRemedio">
+              <div class="linha-remedio grid grid-cols-1 sm:grid-cols-12 gap-3 items-start p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                <label class="sm:col-span-5 min-w-0"><span class="block text-xs font-semibold mb-1">Medicamento</span>
+                  <input type="text" name="medicamento" required placeholder="Ex: Losartana Potássica 50mg" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none" /></label>
+                <label class="sm:col-span-6 min-w-0"><span class="block text-xs font-semibold mb-1">Posologia</span>
+                  <textarea name="posologia" rows="2" required placeholder="Ex: Tomar 1 comprimido via oral a cada 12 horas por 30 dias" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:ring-2 focus:ring-brand-500 focus:outline-none"></textarea></label>
+                <button type="button" onclick="removerRemedio(this)" aria-label="Remover remédio" class="sm:col-span-1 sm:mt-6 justify-self-end p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+              </div>
+            </template>
+
+            {% if !receitas.is_empty() %}
+            <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400">Nesta consulta ({{ receitas.len() }})</h4>
+                {# um .docx no timbrado com todos os remédios abaixo, um por linha: o médico abre, imprime ou salva como PDF #}
+                <a href="/medico/consulta/{{ a.codigo }}/receita/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Documento da receita</a>
+              </div>
+              <ul class="space-y-2">
+                {% for r in receitas %}
+                <li class="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 text-xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold">{{ r.medicamento }}</span>
+                    <span class="font-mono text-[11px] text-slate-500">{{ r.emitida_em.format("%H:%M") }}</span>
+                  </div>
+                  <p class="mt-0.5 text-slate-600 dark:text-slate-300 whitespace-pre-line">{{ r.posologia }}</p>
+                </li>
+                {% endfor %}
+              </ul>
             </div>
+            {% endif %}
           </div>
+          {% endif %}
         </div>
       </div>
+      {% else %}
+      <!-- /medico/: ainda sem médico escolhido -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+        {% for m in medicos %}
+        <a href="/medico/{{ m.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm hover:border-brand-400 transition">
+          <p class="font-bold text-sm">{{ m.nome }}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400">{{ m.especialidade }} • CRM {{ m.crm }}</p>
+        </a>
+        {% else %}
+        <p class="text-sm text-slate-500">Nenhum médico cadastrado. Cadastre em Configurações → Médicos.</p>
+        {% endfor %}
+      </div>
+      {% endif %}
 
     </section>
 {% endblock %}
 
 {% block scripts %}
     // =========================================================
-    // PAINEL DO MÉDICO
+    // MODAL DA RECEITA: N linhas; cada uma vira um POST na rota
+    // /medico/receita/{codigo}/ (a mesma do form antigo).
     // =========================================================
-    function selectDoctorPatient(id) {
-      state.activePatientId = id;
-      saveSharedState();
-      renderAll();
+    function adicionarRemedio() {
+      const linhas = document.getElementById('linhasReceita');
+      linhas.appendChild(document.getElementById('linhaRemedio').content.cloneNode(true));
+      if (window.lucide) lucide.createIcons();
+      linhas.lastElementChild.querySelector('input').focus();
     }
 
-    function callNextPatient() {
-      const next = state.appointments.find(a => a.status === 'Aguardando') || state.appointments.find(a => a.status === 'Confirmado');
-      if (!next) {
-        showToast('Não há pacientes aguardando na fila.', 'info');
-        return;
+    function removerRemedio(botao) {
+      const linhas = document.getElementById('linhasReceita');
+      if (linhas.children.length > 1) botao.closest('.linha-remedio').remove();
+    }
+
+    function abrirReceita() {
+      document.getElementById('linhasReceita').innerHTML = '';
+      document.getElementById('erroReceita').classList.add('hidden');
+      document.getElementById('modalReceita').showModal();
+      adicionarRemedio();
+    }
+
+    async function gravarReceita(ev) {
+      ev.preventDefault();
+      const form = ev.target;
+      const botao = document.getElementById('btnGravarReceita');
+      const erro = document.getElementById('erroReceita');
+      botao.disabled = true;
+      // em sequência, para gravar na ordem em que o médico escreveu
+      for (const linha of [...form.querySelectorAll('.linha-remedio')]) {
+        const dados = new URLSearchParams({
+          medicamento: linha.querySelector('[name=medicamento]').value,
+          posologia: linha.querySelector('[name=posologia]').value,
+        });
+        // cabeçalho sem ";charset=UTF-8": o Cot 0.8 responde 400 se o fetch puser o charset
+        const resp = await fetch(form.dataset.acao, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: dados.toString(),
+        }).catch(() => null);
+        if (!resp || !resp.ok) {
+          erro.textContent = 'Falha ao gravar "' + dados.get('medicamento') + '". Os anteriores já foram gravados; corrija e grave de novo.';
+          erro.classList.remove('hidden');
+          botao.disabled = false;
+          return;
+        }
+        linha.remove(); // já gravado: não reenvia se o médico tentar de novo
       }
-      next.status = 'Em Atendimento';
-      state.activePatientId = next.id;
-      addAuditLog('Médico', `Dr. Ricardo chamou ${next.patientName} (${next.age} anos) para o consultório.`);
-      saveSharedState();
-      showToast(`Chamando ${next.patientName} para atendimento!`, 'success');
-      renderAll();
+      location.reload();
     }
 
-    function finishConsultation() {
-      const appt = getActiveAppointment();
-      if (!appt) return;
-      appt.status = 'Finalizado';
-      addAuditLog('Médico', `Consulta de ${appt.patientName} (${appt.age} anos) finalizada no PEP.`);
-      saveSharedState();
-      showToast(`Atendimento de ${appt.patientName} finalizado.`, 'success');
-      renderAll();
-    }
-
-    function syncSoapFromDesktop() {
-      const appt = getActiveAppointment();
-      if (!appt) return;
-      appt.soap.s = document.getElementById('soapS').value;
-      appt.soap.o = document.getElementById('soapO').value;
-      appt.soap.a = document.getElementById('soapA').value;
-      appt.soap.p = document.getElementById('soapP').value;
-      appt.soap.cidText = document.getElementById('soapCidInput').value;
-      saveSharedState();
-    }
-
+    // =========================================================
+    // PAINEL DO MÉDICO: fila e status vêm do servidor.
+    // SOAP e receita gravam pelos forms; aqui só os chips de CID.
+    // =========================================================
     function toggleCid(cid) {
-      const appt = getActiveAppointment();
-      if (!appt) return;
-      const idx = appt.soap.cids.indexOf(cid);
-      if (idx >= 0) appt.soap.cids.splice(idx, 1);
-      else appt.soap.cids.push(cid);
-      appt.soap.cidText = appt.soap.cids.join('; ');
-      saveSharedState();
-      renderDoctorView();
-    }
-
-    function saveSoapRecord() {
-      const appt = getActiveAppointment();
-      if (!appt) return;
-      addAuditLog('Médico', `Evolução SOAP salva no prontuário de ${appt.patientName} (${appt.age} anos).`);
-      saveSharedState();
-      showToast('Prontuário SOAP salvo com criptografia AES-256.', 'success');
-    }
-
-    function issuePrescription(event) {
-      event.preventDefault();
-      const appt = getActiveAppointment();
-      if (!appt) return;
-
-      const med = document.getElementById('rxMedSelect').value;
-      const dosage = document.getElementById('rxDosage').value.trim();
-      const newRx = {
-        id: `RX-2027-${Math.floor(1000 + Math.random() * 9000)}`,
-        patientId: appt.id,
-        patientName: appt.patientName,
-        patientAge: appt.age,
-        doctor: 'Dr. Ricardo Almeida • CRM-SP 142890',
-        medication: med,
-        dosage,
-        date: 'Agora',
-        hash: `ICP-BR-${Math.random().toString(16).slice(2, 10).toUpperCase()}`
-      };
-
-      state.prescriptions.unshift(newRx);
-      state.unreadRxCount++;
-      addAuditLog('Médico', `Receita ICP-Brasil (${newRx.id}) assinada para ${appt.patientName} (${appt.age} anos).`);
-      saveSharedState();
-      showToast('Receita assinada ICP-Brasil e enviada ao App do Paciente!', 'success');
+      const input = document.getElementById('soapCidInput');
+      const cids = input.value.split(';').map(c => c.trim()).filter(Boolean);
+      const i = cids.indexOf(cid);
+      if (i >= 0) cids.splice(i, 1); else cids.push(cid);
+      input.value = cids.join('; ');
       renderAll();
     }
 
-    function renderDoctorView() {
-      const appt = getActiveAppointment();
-      const activeList = state.appointments.filter(a => a.status !== 'Cancelado');
-      const countEl = document.getElementById('docQueueCount');
-      if (countEl) countEl.textContent = activeList.length;
-
-      // Lista Desktop
-      const listHtml = activeList.map(a => {
-        const selected = a.id === appt?.id;
-        return `
-          <button type="button" onclick="selectDoctorPatient(${a.id})" class="w-full text-left p-3 rounded-xl border transition ${
-            selected
-              ? 'border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm'
-              : 'border-slate-200 dark:border-slate-800 hover:border-brand-300 bg-slate-50/60 dark:bg-slate-800/40'
-          }">
-            <div class="flex items-center justify-between gap-2 mb-1">
-              <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">${a.time}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${getStatusBadgeClass(a.status)}">${a.status}</span>
-            </div>
-            <p class="font-bold text-xs truncate">${a.patientName} <span class="font-normal text-slate-500">(${a.age} anos)</span></p>
-            <p class="text-[11px] text-slate-500 truncate">${a.specialty} • ${a.plan}</p>
-          </button>
-        `;
-      }).join('');
-      const docListEl = document.getElementById('docPatientList');
-      if (docListEl) docListEl.innerHTML = listHtml;
-
-      if (!appt) return;
-
-      // Cabeçalho Desktop
-      const headerEl = document.getElementById('docActiveHeader');
-      if (headerEl) {
-        headerEl.innerHTML = `
-          <div class="flex items-center gap-2 flex-wrap">
-            <h3 class="font-extrabold text-base sm:text-lg">${appt.patientName}</h3>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${getStatusBadgeClass(appt.status)}">${appt.status}</span>
-          </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            ${appt.age} anos • Nasc. ${appt.birthDate} • ${formatPhoneBR(appt.phone)} • ${appt.plan}
-          </p>
-        `;
-      }
-
-      // Pré-Triagem
-      const triageHtml = appt.triage
-        ? `<div class="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/60 text-xs space-y-1">
-             <p class="font-bold text-violet-700 dark:text-violet-300">Pré-Triagem do Paciente</p>
-             <p><strong>Queixa:</strong> ${appt.triage.complaint}</p>
-             <p><strong>Alergias:</strong> ${appt.triage.allergies} • <strong>Medicações:</strong> ${appt.triage.meds}</p>
-             ${appt.triage.examFile ? `<p class="text-brand-600 dark:text-brand-400 font-semibold">Anexo: ${appt.triage.examFile}</p>` : ''}
-           </div>`
-        : '';
-      ['docTriageBox'].forEach(boxId => {
-        const el = document.getElementById(boxId);
-        if (!el) return;
-        el.innerHTML = triageHtml;
-        el.classList.toggle('hidden', !appt.triage);
-      });
-
-      // Preenche campos SOAP
-      document.getElementById('soapS').value = appt.soap.s || '';
-      document.getElementById('soapO').value = appt.soap.o || '';
-      document.getElementById('soapA').value = appt.soap.a || '';
-      document.getElementById('soapP').value = appt.soap.p || '';
-      document.getElementById('soapCidInput').value = appt.soap.cidText || '';
-
-
-      // Chips CID-10
-      const cidChipsHtml = cidOptions.map(c => {
-        const active = appt.soap.cids.includes(c);
-        return `<button type="button" onclick="toggleCid('${c}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition max-w-full whitespace-normal text-left ${
-          active
+    function renderView() {
+      const lista = document.getElementById('docCidList');
+      if (!lista) return; // sem paciente no consultório
+      const marcados = document.getElementById('soapCidInput').value;
+      lista.innerHTML = cidOptions.map(c => {
+        const ativo = marcados.includes(c);
+        return `<button type="button" onclick="toggleCid('${c}')" aria-pressed="${ativo}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${
+          ativo
             ? 'bg-brand-600 text-white border-brand-600'
             : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-brand-400'
         }">${c}</button>`;
       }).join('');
-      const cidDesktop = document.getElementById('docCidList');
-      if (cidDesktop) cidDesktop.innerHTML = cidChipsHtml;
     }
-
-    function renderView() { renderDoctorView(); }
     function initView() {}
 {% endblock %}

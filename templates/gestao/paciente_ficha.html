@@ -63,7 +63,8 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-            {% for a in consultas %}
+            {% for c in consultas %}
+            {% let a = &c.linha %}
             <tr{% if a.status == "Cancelado" %} class="opacity-50 line-through"{% endif %}>
               <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ a.data_hora.format("%d/%m/%Y %H:%M") }}</td>
               <td class="py-3 px-4">{{ a.medico.nome }} <span class="text-xs text-slate-500">({{ a.medico.especialidade }})</span></td>
@@ -71,6 +72,38 @@
               <td class="py-3 px-4 font-semibold">{{ a.status }}</td>
               <td class="py-3 px-4 text-right"><a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
             </tr>
+            {% if c.prontuario.is_some() || !c.receitas.is_empty() %}
+            <!-- o que o médico registrou nesta consulta (models Prontuario e Receita) -->
+            <tr class="bg-slate-50/60 dark:bg-slate-800/30">
+              <td colspan="5" class="px-4 pb-4 pt-1">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                  {% if let Some(p) = c.prontuario %}
+                  <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <p class="font-bold text-slate-500 dark:text-slate-400">SOAP <span class="font-normal">• salvo em {{ p.atualizado_em.format("%d/%m/%Y %H:%M") }}</span></p>
+                    {% if !p.subjetivo.is_empty() %}<p class="whitespace-pre-line"><span class="font-bold">S:</span> {{ p.subjetivo }}</p>{% endif %}
+                    {% if !p.objetivo.is_empty() %}<p class="whitespace-pre-line"><span class="font-bold">O:</span> {{ p.objetivo }}</p>{% endif %}
+                    {% if !p.avaliacao.is_empty() %}<p class="whitespace-pre-line"><span class="font-bold">A:</span> {{ p.avaliacao }}</p>{% endif %}
+                    {% if !p.plano.is_empty() %}<p class="whitespace-pre-line"><span class="font-bold">P:</span> {{ p.plano }}</p>{% endif %}
+                    {% if !p.cid.is_empty() %}<p><span class="font-bold">CID:</span> {{ p.cid }}</p>{% endif %}
+                  </div>
+                  {% endif %}
+                  {% if !c.receitas.is_empty() %}
+                  <div class="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <p class="font-bold text-slate-500 dark:text-slate-400">Receita ({{ c.receitas.len() }})</p>
+                      <a href="/medico/consulta/{{ a.codigo }}/receita/" class="font-bold text-emerald-600 hover:underline">Documento</a>
+                    </div>
+                    <ol class="list-decimal pl-4 space-y-1">
+                      {% for r in c.receitas %}
+                      <li><span class="font-bold">{{ r.medicamento }}</span><br><span class="whitespace-pre-line text-slate-600 dark:text-slate-300">{{ r.posologia }}</span></li>
+                      {% endfor %}
+                    </ol>
+                  </div>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endif %}
             {% else %}
             <tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">Nenhuma consulta ainda.</td></tr>
             {% endfor %}

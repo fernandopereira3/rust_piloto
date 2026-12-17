@@ -46,6 +46,32 @@
 
       <!-- ================= GESTÃO & RECEPÇÃO ================= -->
       <div id="admin-mode-desktop" class="w-full space-y-6 min-w-0">
+        <!-- Chamados do médico: um alerta por consulta "Solicitado à Recepção" -->
+        {% for a in agenda %}{% if a.status == "Solicitado à Recepção" %}
+        <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-500/70 p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-10 h-10 shrink-0 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center animate-bounce motion-reduce:animate-none">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-slate-950">Chamado do consultório</span>
+              <p class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white mt-1">
+                {{ a.medico.nome }} solicitou: <span class="text-amber-700 dark:text-amber-300">{{ a.paciente.nome }}</span>
+              </p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Horário {{ a.data_hora.format("%H:%M") }} • Convênio: <strong>{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</strong> — chame na sala de espera e encaminhe.
+              </p>
+            </div>
+          </div>
+          <form method="post" action="/gestao/agendamentos/{{ a.codigo }}/status/">
+            <input type="hidden" name="voltar" value="/gestao/">
+            <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+              <i data-lucide="user-check" class="w-4 h-4"></i> Confirmar encaminhamento
+            </button>
+          </form>
+        </div>
+        {% endif %}{% endfor %}
+
         <!-- KPIs: números calculados na view (painel em src/views/gestao.rs) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {% call kpi("Consultas hoje", total, "calendar-check", "text-brand-600 bg-brand-50 dark:bg-brand-900/30") %}{% endcall %}
@@ -105,8 +131,7 @@
                   </td>
                   <td class="py-3 px-3 font-medium">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</td>
                   <td class="py-3 px-3">
-                    {# ≈ um dicionário status → cor, feito com match no template #}
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap {% match a.status.as_str() %}{% when "Confirmado" %}bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300{% when "Atendido" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% when "Faltou" %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% when "Cancelado" %}bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300{% else %}bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300{% endmatch %}">{{ a.status }}</span>
+                    {% include "gestao/_status.html" %}
                   </td>
                   <td class="py-3 px-3 text-right">
                     {# um form só; cada botão manda o seu status (name="status" value="...").
@@ -115,21 +140,28 @@
                       <input type="hidden" name="voltar" value="/gestao/">
                       {% if a.status == "Agendado" %}
                       <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
-                      {% else if a.status == "Confirmado" %}
+                      {% else if a.status == "Confirmado" || a.status == "Aguardando" %}
+                      <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="log-in" class="w-3.5 h-3.5"></i> Check-in</button>
+                      {% else if a.status == "Solicitado à Recepção" %}
+                      <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold transition"><i data-lucide="user-check" class="w-3.5 h-3.5"></i> Encaminhar</button>
+                      {% else if a.status == "Em Atendimento" %}
                       <button name="status" value="Atendido" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Atendido</button>
                       {% endif %}
+                      {# "Na recepção": nada à vista, quem age agora é o médico (Solicitar Próximo) #}
 
                       {# menu nativo do navegador (atributo popover): abre por cima de tudo e fecha ao clicar fora #}
                       <button type="button" popovertarget="acoes-{{ a.codigo }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                         <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                       </button>
                       <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
-                        {% if a.status == "Agendado" %}
+                        {# antes do médico chamar: dá para marcar falta ou liberar a vaga #}
+                        {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Aguardando" || a.status == "Na recepção" %}
                         <button name="status" value="Atendido" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-emerald-600"></i> Atendido</button>
-                        {% endif %}
-                        {% if a.status == "Agendado" || a.status == "Confirmado" %}
                         <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600"></i> Faltou</button>
                         <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition text-red-600 dark:text-red-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
+                        {% else if a.status == "Solicitado à Recepção" || a.status == "Em Atendimento" %}
+                        {# chamado por engano: o paciente volta para a sala de espera #}
+                        <button name="status" value="Na recepção" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Voltar p/ recepção</button>
                         {% else %}
                         {# atendido, faltou ou cancelado: dá para desfazer (volta para Agendado) #}
                         <button name="status" value="Agendado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Desfazer</button>

@@ -214,6 +214,33 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - **Filtrar por ForeignKey**: `query!(Agendamento, $paciente == paciente.id)` **não compila**, porque o campo é `ForeignKey<Paciente>` e não `i64`. O erro do compilador lista o que é aceito: `&T`, o próprio objeto. Fica `query!(Agendamento, $paciente == &paciente)`, igualzinho ao Django `Agendamento.objects.filter(paciente=paciente)`.
   - Reaproveita `montar_linhas()`, passando só esse paciente: `std::slice::from_ref(&paciente)` transforma um item numa lista de 1 sem copiar. `consultas.reverse()` ≈ `.order_by("-data_hora")`.
 - **Duração saiu da tela (pedido seu, vai voltar de outro jeito)**: tirei o `<select>` "Duração" do formulário e o "09:00–09:30 (30 min)" das listas, da Agenda do Dia e da ficha (agora só aparece o início). No Rust, o campo saiu do `AgendamentoForm` e da `LinhaAgenda`. Agendamento novo grava `duracao: None` (= 30 min), e a edição mantém a duração que o agendamento já tinha. A **coluna no banco ficou**, porque apagá-la exigiria migração; o `horario_ocupado()` continua barrando sobreposição usando 30 min.
+
+### 2.13 Dia 16/12/2026: fluxo de chamada pela recepção (vindo do HTML novo do front)
+
+- **De onde veio**: o front mandou `medflow_2027_app_mobile_ecossistema_cl_nico.html`. A novidade no desktop: o médico **solicita** o próximo paciente, a recepção recebe um alerta e **encaminha**.
+- **Passo 1 (escrito por você)**: `STATUS` passou de 5 para 9 valores, na ordem do fluxo: Agendado → Confirmado → Aguardando → *(Check-in)* Na recepção → *(médico solicita)* Solicitado à Recepção → *(Encaminhar)* Em Atendimento → Atendido, mais Faltou e Cancelado.
+  - **Array tem tamanho no tipo**: `[&str; 5]` e `[&str; 9]` são tipos diferentes, então o `status_opcoes: [&'static str; 9]` do template também precisou mudar. Em Python, `choices` é uma lista que cresce à vontade.
+  - **Sem migração**: o status é `String` e o `STATUS` é só uma constante; o banco não muda (no Django, mexer em `choices` gera migração mesmo assim).
+- **Passo 2 (template pelo Claude)**: em `gestao/painel.html`, cores para os status novos; o botão à vista segue o fluxo (Confirmar → Check-in → Encaminhar → Atendido); no menu "⋯" entrou "Voltar p/ recepção" para chamado por engano. No topo, um alerta amarelo para cada "Solicitado à Recepção", feito com `{% for %}` + `{% if %}` em cima da mesma `agenda` (sem mudar a view).
+- **Passo 3 (PEP usando o banco)**:
+  - **3a (você)**: `/medico/` = escolher o médico; `/medico/{codigo}/` = view `pep` com a fila de hoje desse médico (`montar_linhas` reaproveitada da gestão). `pub` na `LinhaAgenda`, nos campos e na `montar_linhas`: em Rust **cada item** é privado ao seu módulo até ganhar `pub` (erro `E0603`). `#[derive(Clone)]` para o `.cloned()` do paciente atual. `fila.iter().find(...)` ≈ `next((a for a in fila if ...), None)`.
+  - **Pegadinha do `query!`**: `$medico == &medico && ...` dá `expected an expression`; guardar antes `let do_medico = &medico;` resolve.
+  - **3b (você)**: `destino()` aceita `voltar` que comece com `/medico/` (≈ `url_has_allowed_host_and_scheme`, contra *open redirect*). `match` com guarda (`Some(v) if ... => v`). Saiu o `'static` do retorno, porque agora ele pode devolver um empréstimo da entrada.
+  - **3c (Claude, template)**: fila, paciente atual, "Solicitar Próximo" e "Finalizar Consulta" vêm do servidor e postam no `mudar_status` com `voltar=/medico/{codigo}/`. O selo de status virou include (`gestao/_status.html`), usado pela Agenda do Dia e pelo PEP. SOAP e receita continuam mockup, mas sem `localStorage`. Testado numa cópia (porta 8888): solicitar → alerta na recepção → encaminhar → finalizar, e `voltar=https://evil.com/` é recusado.
+- **Passo 4 (SOAP no banco)**:
+  - **4a (você)**: model `Prontuario` (`ForeignKey<Agendamento>`, S/O/A/P e CID como `String`, `atualizado_em`), migração `m_0007` (com o bloco falso do `usuario` apagado). Um prontuário por **consulta**; o histórico do paciente vem pelas consultas dele.
+  - **4b (você)**: `POST /medico/prontuario/{codigo}/` (`salvar_prontuario`) ≈ `update_or_create` feito com `match Some(p) => p, None => Prontuario {...}`; o `save()` decide sozinho entre INSERT e UPDATE. `*agendamento.medico.primary_key()` antes do `agendamento.into()`, porque o `.into()` **consome** a variável. `Ok(query!(...).await?)`: o `?` converte o erro do banco em `cot::Error`.
+  - **4c (Claude, template)**: o cartão SOAP virou `<form method="post">` com `name=` nos campos e os valores salvos preenchidos ("salvo às HH:MM"). O Askama escapa o HTML digitado (`<b>` vira texto). Testado numa cópia: salvar, recarregar e ver os dados.
+- **Passo 5 (receita no banco)**:
+  - **5a (você)**: model `Receita` (`ForeignKey<Agendamento>`, `medicamento`, `posologia`, `emitida_em`), migração `m_0008`. **Várias por consulta** e sem edição: se errou, emite outra.
+  - **5b (Claude, a seu pedido)**: `POST /medico/receita/{codigo}/` (`emitir_receita`) sempre cria. `ReceitaForm` com `String` = obrigatório (≈ `blank=False`). `receitas_da_consulta` usa `.all()` (≈ `list(qs)`) em vez de `.get()` (≈ `.first()`) e ordena com `std::cmp::Reverse` (≈ `order_by("-emitida_em")`).
+  - **5c (Claude)**: medicamento e posologia viraram **texto livre** escrito pelo médico (antes era um `<select>` fixo), com `required`. Abaixo do form, a lista "Emitidas nesta consulta". Depois, a pedido seu, o botão virou "Gravar Receita" e saiu a menção a ICP-Brasil: a ideia é gerar um PDF com a posologia.
+- **Passo 6 (documento da receita, pelo Claude a seu pedido)**: no padrão do SisUni, **sem PDF**. `documentos/timbrado.docx` tem só cabeçalho e rodapé; `src/documentos.rs` (≈ `Funcoes/documentos.py`) copia o timbrado trocando o corpo e devolve o .docx com `content-disposition: inline` (≈ `send_file(..., as_attachment=False)`).
+  - Um `.docx` é um **zip** de XMLs: crate `zip` (≈ `pip install`, via `cargo add zip --no-default-features --features deflate`). Só o `word/document.xml` é reescrito; cabeçalho, rodapé e logos são copiados com `raw_copy_file`.
+  - `#[cfg(test)] mod testes` + `cargo test` ≈ `tests.py` + `manage.py test`. `Box<dyn Error>` ≈ `except Exception`; `.map_err(cot::Error::internal)` vira erro 500.
+  - Pegadinhas: no `zip` 9, `name()` devolve `Result` (`name()?`); nome de arquivo com acento no `content-disposition` faz o cabeçalho ser descartado sem aviso (ficou só a data no nome).
+- **Vários remédios no mesmo documento (pelo Claude, a seu pedido)**: o documento passou a ser **por consulta** (`/medico/consulta/{codigo}/receita/`) e lista todas as receitas dela, numeradas ("1. Losartana…" + posologia embaixo). Cada "Gravar Receita" adiciona um remédio; o botão "Documento da receita" fica acima da lista. Sem mudar o model: ele já permitia várias receitas por consulta. `for (i, r) in receitas.iter().enumerate()` ≈ `for i, r in enumerate(receitas)`; `vec![...]` + `push`/`extend` ≈ `list.append`/`list.extend`.
+- **Dados de teste**: 1.728 agendamentos (dez/2026 e jan/2027) criados direto no banco pelo Claude; hoje (16/12) tem exemplos de cada status novo.
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -288,3 +315,18 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 1. **Editar médico** (mesmo padrão da edição de paciente).
 1. **Agendamentos**: a lista de espera (hoje é mockup).
 2. Instalar o bacon do Rust para ter o reload automático.
+
+### Prescrição em modal (2026-12-16)
+- O form fixo virou um botão **"Nova receita"** que abre um `<dialog>` nativo (`showModal()`, sem biblioteca), onde o médico adiciona/remove quantas linhas medicamento + posologia quiser (`<template>` clonado pelo JS).
+- Nenhuma mudança no Rust: ao gravar, o JS faz um `fetch` POST por linha, em sequência, na mesma rota `/medico/receita/{codigo}/` (≈ enviar o mesmo form N vezes). Se uma falhar, as já gravadas saem do modal e só o resto é reenviado.
+- Alternativa "mais Django" para depois: um POST só com listas (≈ formset). Precisaria mexer no Rust (ler campos repetidos), por isso por ora ficou no JS.
+
+### Passo 7: SOAP e receitas na ficha do paciente (2026-12-16)
+- `prontuario_da_consulta`/`receitas_da_consulta` viraram `pub` e a gestão importa com `use super::medico::{...}` (≈ `from .medico import ...`).
+- `ConsultaFicha { linha, prontuario: Option<Prontuario>, receitas }`: uma consulta do histórico com o que o médico registrou (≈ `prefetch_related` feito na mão).
+- `for linha in consultas { ... .await? ... }`: `for` em vez de `.map()` porque dentro do `.map()` não dá para usar `.await`; o `for` **move** cada linha para dentro da struct.
+- Template: `{% let a = &c.linha %}` para não reescrever a tabela; um `<tr>` extra com SOAP e receitas só quando houver (`c.prontuario.is_some() || !c.receitas.is_empty()`).
+- Erro que apareceu: o campo antigo `consultas: Vec<LinhaAgenda>` ficou junto com o novo → E0124 "field already declared" (≈ dois atributos com o mesmo nome numa classe, só que o Rust recusa).
+- Bug do modal da receita: o `fetch` com `body: new URLSearchParams(...)` manda `Content-Type: application/x-www-form-urlencoded;charset=UTF-8` e o `RequestForm` do Cot 0.8 recusa com **400** por causa do `;charset`. Correção: mandar o cabeçalho explícito sem charset e `body: dados.toString()`. O `<form>` normal do navegador não tem esse problema (não põe charset).
+- PEP: o "Finalizar Consulta" só aparecia em "Em Atendimento"; se a recepção não clicasse em "Encaminhar", o médico ficava sem botão (paciente em "Solicitado à Recepção"). Agora aparece nos dois status.
+- Banco de teste populado (2026-12-16, script Python direto no SQLite, fora do projeto): histórico de out–nov/2026 (≈80% Atendido, 10% Faltou, 10% Cancelado) e SOAP + receitas por especialidade em todo "Atendido". Backup do banco anterior no scratchpad do Claude (temporário).

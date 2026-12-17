@@ -5,9 +5,10 @@ use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
-use crate::models::{Agendamento, Medico, Paciente, DURACAO_PADRAO, STATUS};
 use cot::error::NotFound;
 use cot::request::extractors::Path;
+use crate::models::{Agendamento, Medico, Paciente, Prontuario, Receita, DURACAO_PADRAO, STATUS};
+use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
 #[template(path = "gestao/painel.html")]
@@ -160,11 +161,17 @@ pub async fn editar_submit(auth: Auth, db: Database, Path(codigo): Path<String>,
     Redirect::new("/gestao/pacientes/").into_response()
 }
 
+pub struct ConsultaFicha {
+    pub linha: LinhaAgenda,
+    pub prontuario: Option<Prontuario>, // None = médico não escreveu SOAP
+    pub receitas: Vec<Receita>,
+}
+
 #[derive(Template)]
 #[template(path = "gestao/paciente_ficha.html")]
 struct FichaPacienteTemplate {
+    consultas: Vec<ConsultaFicha>, // histórico, mais recente primeiro
     paciente: Paciente,
-    consultas: Vec<LinhaAgenda>, // histórico, mais recente primeiro
     usuario: String,
 }
 
@@ -181,7 +188,14 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
     let medicos = Medico::objects().all(&db).await?;
     let mut consultas = montar_linhas(dele, std::slice::from_ref(&paciente), &medicos);
     consultas.reverse(); // ≈ .order_by("-data_hora")
-    Html::new(FichaPacienteTemplate { paciente, consultas, usuario: super::usuario(&auth) }.render()?).into_response()
+    let mut historico = Vec::new();
+    for linha in consultas {
+        let prontuario = prontuario_da_consulta(&db, &linha.codigo).await?;
+        let mut receitas = receitas_da_consulta(&db, &linha.codigo).await?;
+        receitas.reverse(); // na ordem em que o médico escreveu
+        historico.push(ConsultaFicha { linha, prontuario, receitas });
+    }
+    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: super::usuario(&auth) }.render()?).into_response()
 }
 
 // ================= AGENDAMENTOS =================
@@ -196,26 +210,21 @@ pub struct AgendamentoForm {
     pub voltar: Option<String>, // só na edição: "/gestao/" quando veio da Agenda do Dia
 }
 
-// para onde voltar depois de salvar: só aceita endereços conhecidos,
-// nunca um link qualquer vindo do navegador (evita "open redirect")
-fn destino(voltar: Option<&str>) -> &'static str {
-    if voltar == Some("/gestao/") { "/gestao/" } else { "/gestao/agendamentos/" }
-}
-
 // uma linha da agenda já com paciente e médico completos (≈ select_related no Django)
-struct LinhaAgenda {
-    codigo: String, // para os links e o form de status montarem a URL
-    data_hora: chrono::NaiveDateTime,
-    paciente: Paciente,
-    medico: Medico,
-    observacao: Option<String>,
-    status: String,
+#[derive(Clone)]
+pub struct LinhaAgenda {
+    pub codigo: String, // para os links e o form de status montarem a URL
+    pub data_hora: chrono::NaiveDateTime,
+    pub paciente: Paciente,
+    pub medico: Medico,
+    pub observacao: Option<String>,
+    pub status: String,
 }
 
 // junta cada agendamento com o paciente e o médico dele, em ordem de horário.
 // Usada pela Agenda do Dia (/gestao/) e pela lista de agendamentos.
 // ponytail: recebe todos os pacientes/médicos; com milhares, buscar só os ids usados
-fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], medicos: &[Medico]) -> Vec<LinhaAgenda> {
+pub fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], medicos: &[Medico]) -> Vec<LinhaAgenda> {
     let mut linhas: Vec<LinhaAgenda> = agendamentos
         .into_iter()
         // filter_map ≈ map + filter: pula a linha se não achar o paciente ou o médico
@@ -235,7 +244,7 @@ struct AgendamentosTemplate {
     agendamentos: Vec<LinhaAgenda>,
     pacientes: Vec<Paciente>, // para o <select> de paciente
     medicos: Vec<Medico>,     // para o <select> de médico
-    status_opcoes: [&'static str; 5], // as <option> do status (≈ choices)
+    status_opcoes: [&'static str; 9], // as <option> do status (≈ choices)
     editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
     erro: Option<String>,
     usuario: String,
@@ -413,4 +422,11 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
     agendamento.save(&db).await?; // já tem id: atualiza (o status não muda aqui)
 
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
+}
+
+fn destino(voltar: Option<&str>) -> &str {
+    match voltar {
+        Some(v) if v == "/gestao/" || v.starts_with("/medico/") => v,
+        _ => "/gestao/agendamentos/",
+    }
 }

@@ -19,3 +19,4 @@ target/
 
 # Config de produção (tem secret_key e senha do banco)
 config/prod.toml
+*.docx
