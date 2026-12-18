@@ -14,7 +14,7 @@
           <div class="min-w-0">
             <h2 class="font-extrabold text-sm sm:text-base leading-tight truncate">Painel do Médico (PEP)</h2>
             <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-              {% if let Some(m) = medico %}{{ m.nome }} • {{ m.especialidade }} • CRM {{ m.crm }}{% else %}Escolha o médico para abrir a fila do dia{% endif %}
+              {% if let Some(m) = medico %}{{ m.nome }} • {{ m.especialidade }} • CRM {{ m.crm }}{% else if usuario.admin() %}Escolha o médico para ver o PEP dele.{% else %}Seu login ainda não está ligado a um médico. Peça ao administrador (Configurações → Acessos).{% endif %}
             </p>
           </div>
         </div>
@@ -68,7 +68,7 @@
                   {% include "gestao/_status.html" %}
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {{ a.data_hora.format("%H:%M") }}{% if let Some(d) = a.paciente.nascimento %} • Nasc. {{ d.format("%d/%m/%Y") }}{% endif %} • {{ a.paciente.telefone }} • {% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}
+                  {{ a.data_hora.format("%H:%M") }}{% if let Some(i) = a.paciente.idade() %} • {{ i }}{% endif %} • {{ a.paciente.telefone }} • {% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}
                 </p>
                 {% if a.status == "Solicitado à Recepção" %}
                 <p class="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1"><i data-lucide="bell-ring" class="w-3.5 h-3.5 shrink-0"></i> Aguardando a recepção encaminhar o paciente…</p>

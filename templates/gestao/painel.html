@@ -19,7 +19,7 @@
     <!-- =============================================================== -->
     <section id="view-admin" class="w-full space-y-5 min-w-0">
 
-      <!-- Barra Superior da Gestão & Recepção (Seletor Desktop / Mobile) -->
+      <!-- Barra Superior da Gestão & Recepção -->
       <div class="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
@@ -27,21 +27,9 @@
           </div>
           <div class="min-w-0">
             <h2 class="font-extrabold text-sm sm:text-base leading-tight truncate">Gestão &amp; Recepção</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Agenda em Tempo Real • WhatsApp</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Agenda em Tempo Real</p>
           </div>
         </div>
-
-        <div class="flex flex-wrap gap-2">
-          <a href="/gestao/pacientes/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-            <i data-lucide="users" class="w-3.5 h-3.5"></i>
-            <span>Pacientes</span>
-          </a>
-          <a href="/gestao/agendamentos/" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-            <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-            <span>Agendamentos</span>
-          </a>
-        </div>
-
       </div>
 
       <!-- ================= GESTÃO & RECEPÇÃO ================= -->
@@ -80,7 +68,7 @@
           {% call kpi("Faltas", faltas, "user-x", "text-amber-600 bg-amber-50 dark:bg-amber-900/30") %}{% endcall %}
         </div>
 
-        <!-- Card Automação Lista de Espera WhatsApp -->
+        {# DESATIVADO (2026-12-18): Automação de Lista de Espera (WhatsApp Oficial), fica para depois. Para reativar, apague esta linha e a linha de fechamento abaixo do cartão.
         <div class="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2">
@@ -94,6 +82,7 @@
             <span>Acionar Lista de Espera via WhatsApp</span>
           </button>
         </div>
+        #}
 
         <!-- Tabela de Agendamentos do Dia -->
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
@@ -123,7 +112,7 @@
                   <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}</div></td>
                   <td class="py-3 px-3">
                     <a href="/gestao/pacientes/{{ a.paciente.codigo }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
-                    <div class="text-[11px] text-slate-500">{% if let Some(d) = a.paciente.nascimento %}Nasc. {{ d.format("%d/%m/%Y") }} • {% endif %}{{ a.paciente.telefone }}</div>
+                    <div class="text-[11px] text-slate-500">{% if let Some(i) = a.paciente.idade() %}{{ i }} • {% endif %}{{ a.paciente.telefone }}</div>
                   </td>
                   <td class="py-3 px-3">
                     <div class="font-semibold">{{ a.medico.especialidade }}</div>
@@ -140,7 +129,7 @@
                       <input type="hidden" name="voltar" value="/gestao/">
                       {% if a.status == "Agendado" %}
                       <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
-                      {% else if a.status == "Confirmado" || a.status == "Aguardando" %}
+                      {% else if a.status == "Confirmado" || a.status == "Aguardando na recepção" %}
                       <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="log-in" class="w-3.5 h-3.5"></i> Check-in</button>
                       {% else if a.status == "Solicitado à Recepção" %}
                       <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold transition"><i data-lucide="user-check" class="w-3.5 h-3.5"></i> Encaminhar</button>
@@ -155,7 +144,7 @@
                       </button>
                       <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
                         {# antes do médico chamar: dá para marcar falta ou liberar a vaga #}
-                        {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Aguardando" || a.status == "Na recepção" %}
+                        {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Aguardando na recepção" || a.status == "Na recepção" %}
                         <button name="status" value="Atendido" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-emerald-600"></i> Atendido</button>
                         <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600"></i> Faltou</button>
                         <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition text-red-600 dark:text-red-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
@@ -188,6 +177,7 @@
     // =========================================================
     // GESTÃO & RECEPÇÃO
     // =========================================================
+    {# DESATIVADO junto com o cartão da Lista de Espera (WhatsApp)
     function triggerWhatsAppWaitlist() {
       const fit = {
         id: Date.now(),
@@ -211,6 +201,7 @@
       showToast('Lista de Espera acionada via WhatsApp! Beatriz Oliveira confirmou.', 'success');
       renderAll();
     }
+    #}
 
     // a agenda e os números agora vêm do servidor; não há nada para desenhar pelo localStorage
     function renderView() {}

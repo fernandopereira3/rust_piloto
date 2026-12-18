@@ -1,4 +1,4 @@
-# Estudo: o que mudou no projeto_piloto (10 a 15/12/2026)
+# Estudo: o que mudou no projeto_piloto (10 a 18/12/2026)
 
 Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudança: **o que foi feito**, **onde está** e **o equivalente no Django**.
 
@@ -9,21 +9,22 @@ Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudanç
 ```
 src/
   main.rs            ≈ settings (middlewares, apps) + urls.py (fn router)
-  models.rs          ≈ models.py (Paciente, Medico)
+  models.rs          ≈ models.py (Paciente, Medico, Agendamento, Prontuario, Receita, Funcao, Perfil)
   migrations.rs      lista das migrações (gerada pelo cot)
   migrations/        ≈ migrations/ do Django (m_0001, m_0002...)
-  views.rs           ≈ views/__init__.py: só declara os "apps" (pub mod)
+  views.rs           ≈ views/__init__.py: declara os "apps" (pub mod) + permissões (Usuario, pode, áreas)
   views/
     auth.rs          → /  (login), /cadastro/, /sair/
-    controle.rs      → /controle/ (Configurações) e /controle/medicos/
+    controle.rs      → /controle/ (Configurações), /controle/medicos/ e /controle/acessos/
     gestao.rs        → /gestao/ e /gestao/pacientes/
-    medico.rs        → /medico/
+    medico.rs        → /medico/ (PEP, SOAP, receitas, documento .docx)
     paciente.rs      → /paciente/
 templates/
   base_auth.html     ≈ base.html do login/cadastro
   base_painel.html   ≈ base.html dos painéis (cabeçalho, menu lateral, JS compartilhado)
   auth/login.html, auth/cadastro.html
-  controle/painel.html, controle/medicos.html
+  controle/painel.html, controle/medicos.html, controle/acessos.html
+  controle/_funcoes.html, controle/_medico.html (includes do Criar acesso e do modal de Acessos)
   gestao/painel.html, gestao/pacientes.html, gestao/agendamentos.html
   medico/painel.html, paciente/painel.html
 ```
@@ -32,20 +33,22 @@ templates/
 
 | URL | View | Faz o quê |
 |---|---|---|
-| `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Login certo leva para `/controle/` |
+| `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Leva para a 1ª área da pessoa (`Usuario::inicio()`); login sem função não entra |
 | `/sair/` | `views::auth::sair` | Logout e volta para o login |
-| `/cadastro/` 🔒 | `views::auth::cadastro_page` / `cadastro_submit` | Cria usuário de login (só logado, cartão "Criar acesso") |
+| `/cadastro/` 🔒 | `views::auth::cadastro_page` / `cadastro_submit` | Criar acesso (só Admin): login, nome, senha, funções e, se Médico, CRM e especialidade |
 | `/controle/` 🔒 | `views::controle::painel` | Configurações: cartões das áreas |
-| `/controle/medicos/` 🔒 | `views::controle::medicos_page` / `medicos_submit` | Cadastro e lista de médicos (banco) |
+| `/controle/medicos/` 🔒 | `views::controle::medicos_page` | Lista do corpo clínico (o médico é criado em Criar acesso) |
+| `/controle/acessos/` 🔒 | `views::controle::acessos_page` / `acessos_submit` | Logins: nome, funções e dados de médico (modal Editar) |
 | `/gestao/` 🔒 | `views::gestao::painel` | Painel Gestão & Recepção: **Agenda do Dia** (banco) |
 | `/gestao/pacientes/` 🔒 | `views::gestao::pacientes_page` / `pacientes_submit` | Cadastro e lista de pacientes (banco) |
 | `/gestao/agendamentos/` 🔒 | `views::gestao::agendamentos_page` / `agendamentos_submit` | Marcar consulta e ver a agenda (banco) |
 | `/gestao/agendamentos/{id}/status/` 🔒 | `views::gestao::mudar_status` (só POST) | Muda o status (Agendado, Confirmado, Atendido, Faltou, Cancelado) |
 | `/gestao/agendamentos/{id}/` 🔒 | `views::gestao::editar_agendamento` / `editar_agendamento_submit` | Editar paciente, médico, data/hora e observação |
-| `/medico/` 🔒 | `views::medico::painel` | Painel do Médico (PEP) |
+| `/medico/` 🔒 | `views::medico::painel` | Vai para o PEP do médico ligado ao login (Admin escolhe) |
+| `/medico/{codigo}/` 🔒 | `views::medico::pep` | PEP: fila de hoje, SOAP e receitas |
 | `/paciente/` | `views::paciente::painel` | App do Paciente (público) |
 
-🔒 = exige login (sem login, redireciona para `/`).
+🔒 = exige login **e** uma função que abra a área (ver 2.16); sem ela, redireciona para a 1ª área da pessoa. Nas URLs vai o `codigo` (UUID), nunca o id.
 
 ---
 
@@ -256,6 +259,50 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - Erro que apareceu: o campo antigo `consultas: Vec<LinhaAgenda>` ficou junto com o novo → E0124 "field already declared" (≈ dois atributos com o mesmo nome numa classe, só que o Rust recusa).
 - Banco de teste populado (2026-12-16, script Python direto no SQLite, fora do projeto): histórico de out–nov/2026 (≈80% Atendido, 10% Faltou, 10% Cancelado) e SOAP + receitas por especialidade em todo "Atendido". Backup do banco anterior no scratchpad do Claude (temporário).
 
+
+### 2.16 Dia 18/12/2026: permissões por função (feito pelo Claude, a pedido)
+- Regra combinada: **Recepcionista** (≈ enfermeira) vê todos os pacientes, SOAP e documentos, cadastra e edita o cadastro; **Médico** só o próprio PEP, vê tudo dos pacientes "seus" (agendamento não cancelado com ele, ≈ `ManyToMany(through=Agendamento)`), reimprime de qualquer médico nesses pacientes e só escreve nas consultas dele; **Gerente** só agenda; **Admin** só Configurações (depois mudou: Admin vê tudo, ver 2.18). Uma pessoa pode ter várias funções.
+- `Funcao { usuario, nome }`: uma linha por função (≈ tabela intermediária do `user.groups`; o Cot 0.8 não tem `ManyToManyField` nem grupos no `DatabaseUser`).
+- `Medico.usuario: Option<String>` (≈ `OneToOneField(User)`): `Option` porque a tabela já tinha linhas.
+- Áreas como constantes em `src/views.rs` (`AGENDA`, `PACIENTES`, `RECEPCAO`, `PEP`, `CONFIGURACOES`) e `u.pode(AREA)` ≈ `@user_passes_test`. Permissão por registro (`ve_paciente`, `e_medico_da_consulta`) ≈ `has_object_permission` do DRF.
+- `struct Usuario` com `impl Display`: o template continua com `{{ usuario }}` e ainda chama `usuario.ve_agenda()` (≈ `{% if perms.x %}`).
+- Tela nova `/controle/acessos/` para dar funções a logins que já existiam; `/cadastro/` também escolhe as funções. Login sem função não entra.
+- Migração m_0009: apagado o `remove_model(..."projeto_piloto__usuario")` falso, como sempre.
+- Banco: `fernando` ganhou Admin + Gerente + Recepcionista direto no SQLite; `gustavo` ficou sem função (não entra até receber uma em Acessos).
+- Banco de teste (18/12, script Python direto no SQLite): login `recepcao` (Recepcionista) e um login por médico, `nome.sobrenome` sem acento e sem Dr/Dra (ex.: `carla.gomes`), já ligado ao `Medico`. Senha de todos: `medflow123` (só desenvolvimento).
+
+- Médico e login viraram **um cadastro só** (decisão: todo médico que atende tem login, pensando no financeiro). Em Criar acesso, o checkbox "Médico" abre os dados do médico; a view valida (≈ `ProfileForm.is_valid()` + `clean_crm`) **antes** de criar o login e grava os dois ligados. `/controle/medicos/` ficou só como lista; saíram `MedicoForm` e `medicos_submit`. Em Acessos a função Médico existe enquanto houver um `Medico` ligado ao login (depois o modal de Acessos passou a marcar/desmarcar, ver 2.17).
+
+- **Banco zerado (18/12)**: `db.sqlite3` apagado e recriado pelas migrações (o servidor aplica ao subir). Só ficou o login `fernando` (mesma senha de antes, o hash foi copiado) com Admin + Gerente + Recepcionista. Os logins de teste (`recepcao`, médicos) e todos os pacientes/agendamentos sumiram. Para criar a equipe: Configurações → Criar acesso.
+
+### 2.17 Nome da pessoa ≠ login (model `Perfil`)
+
+- O `DatabaseUser` do Cot só tem `username` e senha (no Django o `User` tem `first_name`). Para guardar o nome criamos `Perfil { usuario, nome }`, o equivalente ao `Profile` com `OneToOneField(User)`.
+- Criar acesso pede para todos: **usuário (login)**, **nome** e senha. Se "Médico" estiver marcado, pede também CRM e especialidade (os telefones saíram).
+- Em Acessos, a coluna "Médico ligado" virou **Nome** (vem do `Perfil`). Logins criados antes disso aparecem com "—".
+- O modal de Acessos edita também o **nome**. No Django isso seria `Profile.objects.update_or_create(...)`; aqui é `query!(Perfil, $usuario == login).get()` com `.unwrap_or(Perfil { ... })` e depois `.save()`. O `save` faz UPDATE quando o `id` já existe e INSERT quando é `Auto::auto()`. Se o login for de um médico, o `Medico.nome` muda junto.
+- O rodapé do menu lateral mostra o nome do `Perfil` em vez do login. O `Usuario` ganhou o campo `pessoa: Option<String>`, e o `Display` usa `pessoa.as_deref().unwrap_or(&nome)` (≈ `get_full_name() or username`). O `nome` continua sendo o login, porque é ele que as checagens comparam.
+- Em Acessos, a função **Médico** agora aparece no modal, com CRM e especialidade (include `controle/_medico.html`, o mesmo do Criar acesso). Na view, um `match (atual, do_crm)` decide o que fazer, como um `if/elif` sobre duas variáveis ao mesmo tempo: atualizar o médico, criar um novo, religar um médico antigo pelo CRM ou recusar um CRM repetido. Desmarcar não apaga o `Medico` (as consultas apontam para ele, como um `on_delete=PROTECT`); só limpa o `usuario`.
+
+### 2.18 Admin vê tudo (≈ `is_superuser`)
+
+- `Usuario::pode()` agora começa com `self.admin() || ...`: quem tem a função Admin passa por todas as áreas, como o `is_superuser` do Django, que passa por todo `has_perm`.
+- No PEP, o Admin sem médico ligado escolhe o médico em `/medico/`. Em `/medico/{codigo}/`, um `match` com guarda (`None if u.admin() => ...`) busca qualquer médico pelo código.
+- SOAP, receita e status continuam só com o médico da consulta: o Admin vê, mas não escreve no prontuário de outro médico.
+
+### 2.19 Idade no lugar da data de nascimento
+
+- O `impl Paciente { fn idade(&self) -> Option<String> }` em `models.rs` funciona como um método no model do Django (`def idade(self)`). O template chama `{% if let Some(i) = p.idade() %}{{ i }}{% endif %}`.
+- O `self.nascimento?` dentro de uma função que devolve `Option` sai cedo com `None` quando não há data, como um `if not self.nascimento: return None`.
+- A conta fica em `idade_em(nascimento, hoje)`, separada para poder testar com datas fixas (`cargo test calcula_idade`). Caso difícil: de 31/jan a 1º/mar dá "1 mês e 1 dia", porque fevereiro é mais curto.
+- A data continua no banco e nos formulários de cadastro e edição. Só a exibição mudou: lista de pacientes, ficha, agenda do dia e fila do PEP.
+
+### 2.20 Dia 18/12/2026: marca da clínica e banco zerado de novo
+
+- A marca virou só o logo + "Clínica Doutor João Mansano - MedFlow" (o "MedFlow" na cor da marca), no painel e no login/cadastro. Saíram o "2027", o selo "RBAC Ativo" e "Tempo Real • LGPD & CFM".
+- O banco foi zerado de novo: ficou só o login `fernando` (Admin, Gerente, Recepcionista e o nome no `Perfil`). Para criar a equipe: Configurações → Criar acesso.
+- Os `.md` (este e o `CLAUDE.md`) foram para a pasta `claudio/`. O `CLAUDE.md` da raiz tem só `@claudio/CLAUDE.md`, um import que o Claude Code entende (≈ um `{% include %}`), para ele continuar lendo as instruções ao abrir o projeto.
+
 ---
 
 ## 3. Conceitos de Rust que apareceram
@@ -289,6 +336,9 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 | `(5..=480).contains(&x)` | `5 <= x <= 480` | validar a duração |
 | `#[derive(Clone)]` / `.clone()` | `copy.copy()` | cada `LinhaAgenda` leva uma cópia do paciente |
 | `.filter_map(\|x\| ...?...)` | `[f(x) for x in xs if f(x)]` | `montar_linhas` |
+| `valor?` numa função que devolve `Option` | `if valor is None: return None` | `self.nascimento?` em `Paciente::idade()` |
+| `match (a, b) { (Some(x), None) => ... }` | `if/elif` olhando duas variáveis juntas | `acessos_submit` (médico atual × médico do CRM) |
+| `#[cfg(test)] mod testes` + `assert_eq!` | `tests.py` + `assertEqual` | `calcula_idade` em `models.rs` (`cargo test`) |
 
 Extratores: a view **declara** o que precisa nos parâmetros (`db: Database`, `auth: Auth`, `RequestForm(form)`) e o Cot entrega pronto, sem ler o `request` na mão.
 
@@ -327,9 +377,9 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. **Editar médico** (mesmo padrão da edição de paciente).
-2. **Lista de espera** do WhatsApp na Agenda do Dia (hoje é mockup em `localStorage`).
-3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
-4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
-5. Ligar o login a um `Medico` (hoje o PEP escolhe o médico na mão).
-6. Trocar `documentos/timbrado.docx` pelo timbrado real da clínica.
+1. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
+2. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
+3. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
+4. Trocar `documentos/timbrado.docx` pelo timbrado real da clínica.
+5. **Telefone do médico**: saiu das telas, mas `Medico.telefone` continua obrigatório no model (grava vazio). Tornar `Option<String>` ou apagar o campo quando for mexer no model.
+6. **Financeiro**: área nova = constante nova em `src/views.rs` + a checagem `pode()` nas views.

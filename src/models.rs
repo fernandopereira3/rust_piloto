@@ -16,6 +16,60 @@ pub struct Paciente {
     pub cpf: Option<String>,
 }
 
+impl Paciente {
+    // "34 anos, 2 meses e 5 dias" (partes zeradas somem); None sem data de nascimento.
+    // Usado nos templates no lugar da data: {% if let Some(i) = p.idade() %}
+    pub fn idade(&self) -> Option<String> {
+        let (anos, meses, dias) = idade_em(self.nascimento?, chrono::Local::now().date_naive());
+        let partes: Vec<String> = [(anos, "ano", "anos"), (meses, "mês", "meses"), (dias, "dia", "dias")]
+            .into_iter()
+            .filter(|(n, _, _)| *n > 0)
+            .map(|(n, um, varios)| format!("{n} {}", if n == 1 { um } else { varios }))
+            .collect();
+        Some(match partes.as_slice() {
+            [] => "0 dias".into(),
+            [a] => a.clone(),
+            [a, b] => format!("{a} e {b}"),
+            [a, b, c] => format!("{a}, {b} e {c}"),
+            _ => unreachable!(),
+        })
+    }
+}
+
+// idade em (anos, meses, dias) completos, como se conta na mão:
+// se o dia ainda não chegou, "pega emprestado" os dias do mês anterior; se o mês não chegou, 12 meses
+pub fn idade_em(nascimento: chrono::NaiveDate, hoje: chrono::NaiveDate) -> (i32, i32, i32) {
+    use chrono::Datelike;
+    let mut anos = hoje.year() - nascimento.year();
+    let mut meses = hoje.month() as i32 - nascimento.month() as i32;
+    let mut dias = hoje.day() as i32 - nascimento.day() as i32;
+    if dias < 0 {
+        meses -= 1;
+        let ultimo_do_mes_anterior = hoje.with_day(1).unwrap() - chrono::Duration::days(1);
+        // o que falta para fechar o mês anterior (0 se ele é mais curto que o dia do nascimento) + os dias deste mês
+        dias = (ultimo_do_mes_anterior.day() as i32 - nascimento.day() as i32).max(0) + hoje.day() as i32;
+    }
+    if meses < 0 {
+        anos -= 1;
+        meses += 12;
+    }
+    (anos, meses, dias)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::idade_em;
+    fn d(a: i32, m: u32, dia: u32) -> chrono::NaiveDate { chrono::NaiveDate::from_ymd_opt(a, m, dia).unwrap() }
+
+    #[test]
+    fn calcula_idade() {
+        assert_eq!(idade_em(d(1990, 5, 10), d(2026, 12, 18)), (36, 7, 8));
+        assert_eq!(idade_em(d(1990, 12, 20), d(2026, 12, 18)), (35, 11, 28)); // aniversário ainda não chegou
+        assert_eq!(idade_em(d(2026, 12, 18), d(2026, 12, 18)), (0, 0, 0));
+        assert_eq!(idade_em(d(2024, 1, 31), d(2024, 3, 1)), (0, 1, 1)); // mês anterior (fev/2024) tem 29 dias
+    }
+}
+
 #[model]
 #[derive(Debug, Clone)] // Clone: a agenda guarda uma cópia do medico em cada linha
 pub struct Medico {
@@ -28,6 +82,7 @@ pub struct Medico {
     pub especialidade: String, // campo especialidade é obrigatorio
     #[model(unique)]
     pub crm: String,
+    pub usuario: Option<String>, // username do login desse médico (≈ OneToOneField(User))
 }
 
 #[model]
@@ -64,7 +119,7 @@ impl Agendamento {
 pub const STATUS: [&str; 9] = [
     "Agendado",
     "Confirmado",
-    "Aguardando",
+    "Aguardando na recepção",
     "Na recepção",
     "Solicitado à Recepção",
     "Em Atendimento",
@@ -100,4 +155,27 @@ pub struct Receita {
     pub medicamento: String,
     pub posologia: String,
     pub emitida_em: chrono::NaiveDateTime,
+}
+// ≈ user.groups do Django: uma linha por (usuário, função). Quem tem 3 funções tem 3 linhas.
+// O Cot 0.8 não tem ManyToManyField, então esta é a tabela intermediária.
+#[model]
+#[derive(Debug)]
+pub struct Funcao {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String,  // aleatório (UUID v4), como nos outros models
+    pub usuario: String, // username do DatabaseUser
+    pub nome: String,    // "Admin", "Gerente", "Recepcionista" ou "Médico" (ver src/views.rs)
+}
+
+// ≈ Profile do Django (OneToOne com User): o nome da pessoa, que o DatabaseUser do Cot não tem.
+// Login (`usuario`) é o que se digita para entrar; `nome` é como a pessoa se chama.
+#[model]
+#[derive(Debug)]
+pub struct Perfil {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String,  // aleatório (UUID v4), como nos outros models
+    pub usuario: String, // username do DatabaseUser
+    pub nome: String,
 }

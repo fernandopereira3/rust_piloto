@@ -1,0 +1,20 @@
+{# checkbox "Médico" + dados do médico, usados por Criar acesso e pelo modal de Acessos #}
+      <label class="flex items-center gap-2 text-xs font-normal"><input type="checkbox" id="e-medico" name="medico" value="1"> Médico <span class="text-slate-400">(PEP e pacientes dele)</span></label>
+    {# dados do médico: só aparecem com "Médico" marcado; desabilitados, o navegador não envia #}
+    <fieldset id="dados-medico" hidden disabled class="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+      <legend class="px-1 text-xs font-bold">Dados do médico</legend>
+      <label class="block space-y-1 text-xs font-semibold"><span>CRM *</span>
+        <input name="crm" required maxlength="20" placeholder="CRM-SP 123456" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+      <label class="block space-y-1 text-xs font-semibold"><span>Especialidade *</span>
+        <input name="especialidade" required maxlength="100" list="especialidades" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+      <datalist id="especialidades">
+        <option value="Clínica Geral"></option><option value="Cardiologia"></option><option value="Dermatologia"></option>
+        <option value="Pediatria"></option><option value="Ginecologia"></option><option value="Ortopedia"></option>
+      </datalist>
+    </fieldset>
+    <script>
+      document.getElementById('e-medico').addEventListener('change', e => {
+        const bloco = document.getElementById('dados-medico');
+        bloco.hidden = bloco.disabled = !e.target.checked;
+      });
+    </script>

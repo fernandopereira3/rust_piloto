@@ -20,27 +20,40 @@ struct MedicoTemplate {
     fila: Vec<LinhaAgenda>,     // consultas de hoje desse médico
     proximo: Option<String>,    // código do 1º "Na recepção" (botão Solicitar Próximo)
     atual: Option<LinhaAgenda>, // quem está no consultório ou sendo chamado
-    usuario: String,
+    usuario: super::Usuario,
     prontuario: Option<Prontuario>, // se o paciente atual tiver prontuário, mostra o link
     receitas: Vec<Receita>,         // receitas já emitidas na consulta atual
 }
 
-// GET /medico/  → só escolher o médico (o login ainda não é ligado a um Medico)
+// GET /medico/  → abre o PEP do médico ligado a este login
 pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PEP) {
+        return super::negado(&u);
     }
-    let medicos = Medico::objects().all(&db).await?;
-    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, atual: None, usuario: super::usuario(&auth), prontuario: None, receitas: vec![] }.render()?).into_response()
+    if let Some(m) = super::medico_logado(&u, &db).await? {
+        return Redirect::new(format!("/medico/{}/", m.codigo)).into_response();
+    }
+    // Admin sem médico ligado escolhe qual PEP abrir; quem é só Médico e não está ligado vê o aviso
+    let medicos = if u.admin() { Medico::objects().all(&db).await? } else { vec![] };
+    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, atual: None, usuario: u, prontuario: None, receitas: vec![] }.render()?).into_response()
 }
 
 // GET /medico/{codigo}/  → PEP desse médico, com a fila de hoje
 pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PEP) {
+        return super::negado(&u);
     }
-    let Some(medico) = query!(Medico, $codigo == codigo).get(&db).await? else {
-        return Err(NotFound::with_message("Médico não encontrado").into());
+    // só o próprio PEP (o código da URL tem que ser o do médico ligado a este login); o Admin abre qualquer um
+    let proprio = super::medico_logado(&u, &db).await?.filter(|m| m.codigo == codigo);
+    let medico = match proprio {
+        Some(m) => m,
+        None if u.admin() => match query!(Medico, $codigo == codigo).get(&db).await? {
+            Some(m) => m,
+            None => return Err(NotFound::with_message("Médico não encontrado").into()),
+        },
+        None => return super::negado(&u),
     };
     let hoje = chrono::Local::now().date_naive();
     let inicio = hoje.and_time(chrono::NaiveTime::MIN);
@@ -56,12 +69,13 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
         Some(a) => prontuario_da_consulta(&db, &a.codigo).await?,
         None => None,
     };
-    let medicos = Medico::objects().all(&db).await?;
+    // o <select> "Atendendo como" só mostra ele mesmo; para o Admin, todos
+    let medicos = if u.admin() { Medico::objects().all(&db).await? } else { vec![medico.clone()] };
     let receitas = match &atual {
         Some(a) => receitas_da_consulta(&db, &a.codigo).await?,
         None => vec![],
     };
-    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, atual, usuario: super::usuario(&auth), prontuario, receitas }.render()?).into_response()
+    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, atual, usuario: u, prontuario, receitas }.render()?).into_response()
 }
 
 // ≈ Prontuario.objects.filter(agendamento__codigo=codigo).first()
@@ -85,12 +99,17 @@ pub struct ProntuarioForm {
 
 // POST /medico/prontuario/{codigo}/  (codigo = do agendamento)
 pub async fn salvar_prontuario(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<ProntuarioForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PEP) {
+        return super::negado(&u);
     }
     let Some(agendamento) = query!(Agendamento, $codigo == codigo.clone()).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
     };
+    // só o médico da consulta escreve nela (≈ has_object_permission)
+    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
+        return super::negado(&u);
+    }
     let FormResult::Ok(dados) = form else {
         return Err(NotFound::with_message("Formulário inválido").into());
     };
@@ -145,12 +164,17 @@ pub struct ReceitaForm {
 
 // POST /medico/receita/{codigo}/  (codigo = do agendamento). Cada envio cria uma receita nova.
 pub async fn emitir_receita(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<ReceitaForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PEP) {
+        return super::negado(&u);
     }
     let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
     };
+    // só o médico da consulta escreve nela (≈ has_object_permission)
+    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
+        return super::negado(&u);
+    }
     let FormResult::Ok(dados) = form else {
         return Err(NotFound::with_message("Preencha medicamento e posologia").into());
     };
@@ -176,8 +200,9 @@ pub async fn emitir_receita(auth: Auth, db: Database, Path(codigo): Path<String>
 // Um documento por consulta com todas as receitas dela, um remédio por linha.
 // ≈ gerar_documento_boletim() do SisUni: devolve o .docx no timbrado, sem converter para PDF
 pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PACIENTES) {
+        return super::negado(&u);
     }
     let Some(agendamento) = query!(Agendamento, $codigo == codigo.clone()).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
@@ -196,6 +221,10 @@ pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<Stri
     ) else {
         return Err(NotFound::with_message("Paciente ou médico não encontrado").into());
     };
+    // reimprimir: a recepção, de qualquer paciente; o médico, só dos pacientes dele (de qualquer médico)
+    if !super::ve_paciente(&u, &db, &paciente).await? {
+        return super::negado(&u);
+    }
 
     let nascimento = match paciente.nascimento {
         Some(d) => d.format("%d/%m/%Y").to_string(),

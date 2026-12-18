@@ -20,13 +20,14 @@ struct GestaoTemplate {
     confirmados: usize,
     atendidos: usize,
     faltas: usize,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 // GET /gestao/  (Agenda do Dia)
 pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
     }
     // ≈ .filter(data_hora__date=hoje): de hoje 00:00 até amanhã 00:00 (sem incluir)
     let hoje = chrono::Local::now().date_naive();
@@ -42,7 +43,7 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
     let total = agenda.len() - conta("Cancelado");
 
-    Html::new(GestaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, usuario: super::usuario(&auth) }.render()?).into_response()
+    Html::new(GestaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, usuario: u }.render()?).into_response()
 }
 
 #[derive(Form)]
@@ -60,27 +61,44 @@ pub struct PacienteForm {
 struct PacientesTemplate {
     pacientes: Vec<Paciente>,
     erro: Option<String>,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 // monta a tela (usada pelo GET e pelo POST com erro)
 async fn tela_pacientes(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
-    let pacientes = Paciente::objects().all(db).await?;
-    Html::new(PacientesTemplate { pacientes, erro, usuario: super::usuario(auth) }.render()?).into_response()
+    let usuario = super::usuario(auth, db).await?;
+    let mut pacientes = Paciente::objects().all(db).await?;
+    if !usuario.pode(super::RECEPCAO) {
+        // médico: só os pacientes que têm agendamento (não cancelado) com ele
+        let ids: Vec<Auto<i64>> = match super::medico_logado(&usuario, db).await? {
+            Some(m) => {
+                let dele = &m; // o query! não aceita &m direto
+                query!(Agendamento, $medico == dele).all(db).await?.iter()
+                    .filter(|a| a.status != "Cancelado")
+                    .map(|a| *a.paciente.primary_key())
+                    .collect()
+            }
+            None => vec![],
+        };
+        pacientes.retain(|p| ids.contains(&p.id)); // ≈ .filter(id__in=ids)
+    }
+    Html::new(PacientesTemplate { pacientes, erro, usuario }.render()?).into_response()
 }
 
 // GET /gestao/pacientes/
 pub async fn pacientes_page(auth: Auth, db: Database) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PACIENTES) {
+        return super::negado(&u);
     }
     tela_pacientes(&auth, &db, None).await
 }
 
 // POST /gestao/pacientes/
 pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<PacienteForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::RECEPCAO) {
+        return super::negado(&u);
     }
     let dados = match form {
         FormResult::Ok(dados) => dados,
@@ -113,41 +131,42 @@ pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): Reque
 struct EditarPacienteTemplate {
     paciente: Paciente,
     erro: Option<String>,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 pub async fn editar_paciente(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
-    // = @login_required do django
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::RECEPCAO) {
+        return super::negado(&u);
     }
     let Some(paciente) = query!(Paciente, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Paciente não encontrado").into());
     };
-    tela_editar(&auth, paciente, None)
+    tela_editar(u, paciente, None)
 }
 
 // monta a tela de edição (usada pelo GET e pelo POST com erro)
-fn tela_editar(auth: &Auth, paciente: Paciente, erro: Option<String>) -> cot::Result<Response> {
-    Html::new(EditarPacienteTemplate { paciente, erro, usuario: super::usuario(auth) }.render()?).into_response()
+fn tela_editar(usuario: super::Usuario, paciente: Paciente, erro: Option<String>) -> cot::Result<Response> {
+    Html::new(EditarPacienteTemplate { paciente, erro, usuario }.render()?).into_response()
 }
 
 // POST /gestao/pacientes/{codigo}/
 pub async fn editar_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<PacienteForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::RECEPCAO) {
+        return super::negado(&u);
     }
     let Some(mut paciente) = query!(Paciente, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Paciente não encontrado").into());
     };
     let dados = match form {
         FormResult::Ok(dados) => dados,
-        FormResult::ValidationError(_) => return tela_editar(&auth, paciente, Some("Preencha nome e telefone.".into())),
+        FormResult::ValidationError(_) => return tela_editar(u, paciente, Some("Preencha nome e telefone.".into())),
     };
 
     // ≈ Paciente.objects.filter(cpf=cpf).exclude(pk=paciente.pk).exists()
     if dados.cpf.is_some() && query!(Paciente, $cpf == dados.cpf.clone()).get(&db).await?.is_some_and(|o| o.id != paciente.id) {
-        return tela_editar(&auth, paciente, Some("Já existe outro paciente com esse CPF.".into()));
+        return tela_editar(u, paciente, Some("Já existe outro paciente com esse CPF.".into()));
     }
 
     paciente.nome = dados.nome;
@@ -172,17 +191,22 @@ pub struct ConsultaFicha {
 struct FichaPacienteTemplate {
     consultas: Vec<ConsultaFicha>, // histórico, mais recente primeiro
     paciente: Paciente,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 // GET /gestao/pacientes/{codigo}/ficha/  (≈ DetailView)
 pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::PACIENTES) {
+        return super::negado(&u);
     }
     let Some(paciente) = query!(Paciente, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Paciente não encontrado").into());
     };
+    // ≈ has_object_permission: o médico só abre a ficha dos pacientes dele
+    if !super::ve_paciente(&u, &db, &paciente).await? {
+        return super::negado(&u);
+    }
     // ≈ Agendamento.objects.filter(paciente=paciente)
     let dele = query!(Agendamento, $paciente == &paciente).all(&db).await?;
     let medicos = Medico::objects().all(&db).await?;
@@ -195,7 +219,7 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
         receitas.reverse(); // na ordem em que o médico escreveu
         historico.push(ConsultaFicha { linha, prontuario, receitas });
     }
-    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: super::usuario(&auth) }.render()?).into_response()
+    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: u }.render()?).into_response()
 }
 
 // ================= AGENDAMENTOS =================
@@ -247,7 +271,7 @@ struct AgendamentosTemplate {
     status_opcoes: [&'static str; 9], // as <option> do status (≈ choices)
     editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
     erro: Option<String>,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 // monta a tela (usada pelo GET e pelo POST com erro)
@@ -256,21 +280,23 @@ async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> 
     let medicos = Medico::objects().all(db).await?;
     let agendamentos = montar_linhas(Agendamento::objects().all(db).await?, &pacientes, &medicos);
 
-    Html::new(AgendamentosTemplate { agendamentos, pacientes, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth) }.render()?).into_response()
+    Html::new(AgendamentosTemplate { agendamentos, pacientes, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
 }
 
 // GET /gestao/agendamentos/
 pub async fn agendamentos_page(auth: Auth, db: Database) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
     }
     tela_agendamentos(&auth, &db, None).await
 }
 
 // POST /gestao/agendamentos/
 pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
     }
     let dados = match form {
         FormResult::Ok(dados) => dados,
@@ -336,15 +362,19 @@ pub struct StatusForm {
 
 // POST /gestao/agendamentos/{codigo}/status/  (cancelar agora é só mudar o status: o histórico fica)
 pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<StatusForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
-    }
+    let u = super::usuario(&auth, &db).await?;
     let Some(mut agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());
     };
+    // quem cuida da agenda muda qualquer status; o médico, só os das consultas dele (pelo PEP)
+    let recepcao = u.pode(super::AGENDA);
+    if !recepcao && !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
+        return super::negado(&u);
+    }
     // ≈ validar choices: o valor vem do navegador, então só aceita os de STATUS
     let dados = match form {
         FormResult::Ok(dados) if STATUS.contains(&dados.status.as_str()) => dados,
+        _ if !recepcao => return super::negado(&u), // o médico não pode ver a tela de agendamentos
         _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
     };
     let status = dados.status;
@@ -352,6 +382,9 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
     if agendamento.status == "Cancelado" && status != "Cancelado"
         && horario_ocupado(&db, agendamento.medico.primary_key(), agendamento.data_hora, agendamento.minutos(), Some(&agendamento.id)).await?
     {
+        if !recepcao {
+            return super::negado(&u);
+        }
         return tela_agendamentos(&auth, &db, Some("Esse horário já foi ocupado por outro agendamento.".into())).await;
     }
     agendamento.status = status;
@@ -368,7 +401,7 @@ struct EditarAgendamentoTemplate {
     pacientes: Vec<Paciente>,
     medicos: Vec<Medico>,
     erro: Option<String>,
-    usuario: String,
+    usuario: super::Usuario,
 }
 
 // monta a tela de edição (usada pelo GET e pelo POST com erro)
@@ -376,13 +409,14 @@ async fn tela_editar_agendamento(auth: &Auth, db: &Database, agendamento: Agenda
     let pacientes = Paciente::objects().all(db).await?;
     let medicos = Medico::objects().all(db).await?;
     let editando = montar_linhas(vec![agendamento], &pacientes, &medicos).pop(); // a única linha
-    Html::new(EditarAgendamentoTemplate { editando, pacientes, medicos, erro, usuario: super::usuario(auth) }.render()?).into_response()
+    Html::new(EditarAgendamentoTemplate { editando, pacientes, medicos, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
 }
 
 // GET /gestao/agendamentos/{codigo}/
 pub async fn editar_agendamento(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
     }
     let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());
@@ -392,8 +426,9 @@ pub async fn editar_agendamento(auth: Auth, db: Database, Path(codigo): Path<Str
 
 // POST /gestao/agendamentos/{codigo}/
 pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
     }
     let Some(mut agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());

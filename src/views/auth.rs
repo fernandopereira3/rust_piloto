@@ -6,7 +6,8 @@ use cot::form::{Form, FormResult};
 use cot::html::Html;
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
-use cot::db::Database;
+use cot::db::{Auto, Database, Model, query};
+use crate::models::{Medico, Perfil};
 
 // ================= LOGIN =================
 
@@ -35,7 +36,7 @@ pub async fn login_page() -> cot::Result<Response> {
 }
 
 // POST /login/ ≈ authenticate() + login() do django.contrib.auth
-pub async fn login_submit(auth: Auth, RequestForm(form): RequestForm<LoginForm>) -> cot::Result<Response> {
+pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<LoginForm>) -> cot::Result<Response> {
     let dados = match form {
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_login(Some("Preencha usuário e senha.".into())),
@@ -44,8 +45,14 @@ pub async fn login_submit(auth: Auth, RequestForm(form): RequestForm<LoginForm>)
     let credenciais = DatabaseUserCredentials::new(dados.username, dados.password);
     match auth.authenticate(&credenciais).await? {
         Some(usuario) => {
+            let nome = usuario.username().unwrap_or_default().to_string();
+            let funcoes = super::funcoes_de(&db, &nome).await?;
+            if funcoes.is_empty() {
+                return tela_login(Some("Este usuário ainda não tem função. Fale com o administrador.".into()));
+            }
             auth.login(usuario).await?;
-            Redirect::new("/gestao/").into_response() // ≈ redirect("/gestao/")
+            // cada um cai na primeira área que pode abrir (≈ LOGIN_REDIRECT_URL por grupo)
+            Redirect::new(super::Usuario { nome, funcoes, pessoa: None }.inicio()).into_response()
         }
         None => tela_login(Some("Usuário ou senha inválidos.".into())),
     }
@@ -54,8 +61,17 @@ pub async fn login_submit(auth: Auth, RequestForm(form): RequestForm<LoginForm>)
 #[derive(Form)]
 pub struct CadastroForm {
     username: String,
+    nome: String, // nome da pessoa (vai para o Perfil; o login é o username)
     password: Password,
     confirm_password: Password,
+    // funções (checkbox desmarcado não é enviado → None)
+    admin: Option<String>,
+    gerente: Option<String>,
+    recepcionista: Option<String>,
+    // checkbox "Médico": marcado = cadastra o médico junto com o login (≈ UserForm + ProfileForm)
+    medico: Option<String>,
+    crm: Option<String>,
+    especialidade: Option<String>,
 }
 
 #[derive(Debug, Template)]
@@ -64,40 +80,74 @@ struct CadastroTemplate {
     erro: Option<String>,
 }
 
-fn tela_cadastro(erro: Option<String>) -> cot::Result<Response> {
+// async só para as chamadas continuarem iguais (.await) às das outras telas
+async fn tela_cadastro(_db: &Database, erro: Option<String>) -> cot::Result<Response> {
     Html::new(CadastroTemplate { erro }.render()?).into_response()
 }
 
-// GET /cadastro/: só quem já está logado cria contas novas
-pub async fn cadastro_page(auth: Auth) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+// GET /cadastro/: só o Admin cria contas novas
+pub async fn cadastro_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
     }
-    tela_cadastro(None)
+    tela_cadastro(&db, None).await
 }
 
 // POST /cadastro/ ≈ User.objects.create_user(username, password)
 pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<CadastroForm>) -> cot::Result<Response> {
-    if !auth.user().is_authenticated() {          // ≈ @login_required
-        return Redirect::new("/").into_response();
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
     }
     let dados = match form {
         FormResult::Ok(dados) => dados,
-        FormResult::ValidationError(_) => return tela_cadastro(Some("Preencha todos os campos.".into())),
+        FormResult::ValidationError(_) => return tela_cadastro(&db, Some("Preencha todos os campos.".into())).await,
        
     };
 
     // ≈ clean() do Django: validações antes de salvar
     if dados.password.as_str().chars().count() < 8 {
-        return tela_cadastro(Some("A senha precisa ter pelo menos 8 caracteres.".into()));
+        return tela_cadastro(&db, Some("A senha precisa ter pelo menos 8 caracteres.".into())).await;
     }
     if dados.password.as_str() != dados.confirm_password.as_str() {
-        return tela_cadastro(Some("As senhas não conferem.".into()));
+        return tela_cadastro(&db, Some("As senhas não conferem.".into())).await;
     }
     if DatabaseUser::get_by_username(&db, &dados.username).await?.is_some() {
-        return tela_cadastro(Some("Esse usuário já existe.".into()));
+        return tela_cadastro(&db, Some("Esse usuário já existe.".into())).await;
     }
 
+    // ≈ ProfileForm.is_valid(): com "Médico" marcado, os dados do médico são obrigatórios
+    let novo_medico = if dados.medico.is_some() {
+        let (Some(crm), Some(especialidade)) = (dados.crm, dados.especialidade) else {
+            return tela_cadastro(&db, Some("Médico: preencha CRM e especialidade.".into())).await;
+        };
+        // ≈ clean_crm(): CRM é unique, então avisa antes de o banco recusar
+        if query!(Medico, $crm == crm.clone()).get(&db).await?.is_some() {
+            return tela_cadastro(&db, Some(format!("Já existe um médico com o CRM {crm}."))).await;
+        }
+        Some(Medico {
+            id: Auto::auto(),
+            codigo: uuid::Uuid::new_v4().to_string(), // ≈ default=uuid.uuid4
+            nome: dados.nome.clone(),
+            telefone: String::new(), // shortcut: telefone saiu do cadastro; o campo continua obrigatório no model
+            telefone2: None,
+            especialidade,
+            crm,
+            usuario: None, // gravar_funcoes liga ao login
+        })
+    } else {
+        None
+    };
+
+    // funções antes do usuário: se a escolha for inválida, nada é criado
+    let escolhidas = super::controle::marcadas(&dados.admin, &dados.gerente, &dados.recepcionista);
+    if let Err(erro) = super::controle::gravar_funcoes(&db, &dados.username, escolhidas, novo_medico).await? {
+        return tela_cadastro(&db, Some(erro)).await;
+    }
+    Perfil { id: Auto::auto(), codigo: uuid::Uuid::new_v4().to_string(), usuario: dados.username.clone(), nome: dados.nome }
+        .save(&db)
+        .await?;
     DatabaseUser::create_user(&db, dados.username, dados.password).await?;
 
     // quem cria a conta já está logado: volta para as Configurações

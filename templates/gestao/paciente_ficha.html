@@ -26,8 +26,8 @@
           <dd class="text-sm font-semibold">{{ paciente.telefone }}</dd>
         </div>
         <div>
-          <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">Data de nascimento</dt>
-          <dd class="text-sm font-semibold">{% if let Some(d) = paciente.nascimento %}{{ d.format("%d/%m/%Y") }}{% else %}—{% endif %}</dd>
+          <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">Idade</dt>
+          <dd class="text-sm font-semibold">{% if let Some(i) = paciente.idade() %}{{ i }}{% else %}—{% endif %}</dd>
         </div>
         <div>
           <dt class="text-xs font-semibold text-slate-500 dark:text-slate-400">Convênio</dt>
@@ -43,13 +43,15 @@
         </div>
       </dl>
       {# no celular fica embaixo, à direita; no computador, no canto de cima à direita #}
+      {% if usuario.recepcao() %}
       <a href="/gestao/pacientes/{{ paciente.codigo }}/" class="shrink-0 self-end sm:self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+      {% endif %}
       </div>
 
       {# histórico: a view já manda do mais recente para o mais antigo #}
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-extrabold text-base">Consultas</h2>
-        <a href="/gestao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Agendar</a>
+        {% if usuario.ve_agenda() %}<a href="/gestao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Agendar</a>{% endif %}
       </div>
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
@@ -70,7 +72,7 @@
               <td class="py-3 px-4">{{ a.medico.nome }} <span class="text-xs text-slate-500">({{ a.medico.especialidade }})</span></td>
               <td class="py-3 px-4">{% if let Some(v) = a.observacao %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4 font-semibold">{{ a.status }}</td>
-              <td class="py-3 px-4 text-right"><a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
+              <td class="py-3 px-4 text-right">{% if usuario.ve_agenda() %}<a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
             </tr>
             {% if c.prontuario.is_some() || !c.receitas.is_empty() %}
             <!-- o que o médico registrou nesta consulta (models Prontuario e Receita) -->

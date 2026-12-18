@@ -9,9 +9,11 @@
           <h1 class="font-extrabold text-lg sm:text-xl">Pacientes</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Cadastro de pacientes da clínica.</p>
         </div>
+        {% if usuario.ve_agenda() %}
         <a href="/gestao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
         </a>
+        {% endif %}
       </div>
 
       {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
@@ -19,6 +21,7 @@
         <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
       {% endif %}
 
+      {% if usuario.recepcao() %}
       <!-- Formulário: os name="..." precisam ser iguais aos campos do PacienteForm -->
       <form method="post" action="/gestao/pacientes/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         <label class="text-xs font-semibold space-y-1">
@@ -51,6 +54,7 @@
           </button>
         </div>
       </form>
+      {% endif %}
 
       <label class="block">
         <span class="sr-only">Buscar paciente</span>
@@ -64,7 +68,7 @@
             <tr>
               <th class="py-3 px-4">Nome</th>
               <th class="py-3 px-4">Telefone</th>
-              <th class="py-3 px-4">Nascimento</th>
+              <th class="py-3 px-4">Idade</th>
               <th class="py-3 px-4">Convênio</th>
               <th class="py-3 px-4">E-mail</th>
               <th class="py-3 px-4">CPF</th>
@@ -76,7 +80,7 @@
               <td class="py-3 px-4 font-semibold"><a href="/gestao/pacientes/{{ p.codigo }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
               <td class="py-3 px-4">{{ p.telefone }}</td>
               {# campos Option: mostra o valor se for Some, ou "—" se for None #}
-              <td class="py-3 px-4">{% if let Some(d) = p.nascimento %}{{ d.format("%d/%m/%Y") }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4">{% if let Some(i) = p.idade() %}{{ i }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.convenio %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.email %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
