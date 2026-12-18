@@ -36,6 +36,44 @@ impl Paciente {
     }
 }
 
+// ≈ clientes/utils.py do sistemasg_white: guarda o telefone sempre no mesmo formato.
+// Só os dígitos; tira o 55 do Brasil; 11 → (11) 98765-4321, 10 → (11) 3456-7890, 9 → 98765-4321, 8 → 3456-7890.
+// Fora disso, grava como veio (sem espaços nas pontas).
+pub fn normalizar_telefone(telefone: &str) -> String {
+    let mut d: String = telefone.chars().filter(|c| c.is_ascii_digit()).collect();
+    if (d.len() == 12 || d.len() == 13) && d.starts_with("55") {
+        d.drain(..2); // ≈ d = d[2:]
+    }
+    match d.len() {
+        11 => format!("({}) {}-{}", &d[..2], &d[2..7], &d[7..]),
+        10 => format!("({}) {}-{}", &d[..2], &d[2..6], &d[6..]),
+        9 => format!("{}-{}", &d[..5], &d[5..]),
+        8 => format!("{}-{}", &d[..4], &d[4..]),
+        _ => telefone.trim().to_string(),
+    }
+}
+
+// CPF sempre como 000.000.000-00, ou Err com a mensagem para mostrar na tela (≈ clean_cpf com ValidationError).
+// Confere os 2 dígitos verificadores: cada um é (soma dos dígitos anteriores × pesos 10..2 ou 11..2) × 10 % 11, e 10 vira 0.
+pub fn normalizar_cpf(cpf: &str) -> Result<String, &'static str> {
+    let d: Vec<u32> = cpf.chars().filter_map(|c| c.to_digit(10)).collect();
+    if d.len() != 11 {
+        return Err("CPF deve ter 11 dígitos.");
+    }
+    if d.iter().all(|&x| x == d[0]) {
+        return Err("CPF inválido."); // 111.111.111-11 passa na conta, mas não existe
+    }
+    let verificador = |n: usize| {
+        let soma: u32 = d[..n].iter().zip((2..=n as u32 + 1).rev()).map(|(x, peso)| x * peso).sum();
+        soma * 10 % 11 % 10 // resto 10 vira 0
+    };
+    if verificador(9) != d[9] || verificador(10) != d[10] {
+        return Err("CPF inválido: os dígitos verificadores não conferem.");
+    }
+    let t: String = d.iter().map(|x| char::from_digit(*x, 10).unwrap()).collect();
+    Ok(format!("{}.{}.{}-{}", &t[..3], &t[3..6], &t[6..9], &t[9..]))
+}
+
 // idade em (anos, meses, dias) completos, como se conta na mão:
 // se o dia ainda não chegou, "pega emprestado" os dias do mês anterior; se o mês não chegou, 12 meses
 pub fn idade_em(nascimento: chrono::NaiveDate, hoje: chrono::NaiveDate) -> (i32, i32, i32) {
@@ -58,7 +96,29 @@ pub fn idade_em(nascimento: chrono::NaiveDate, hoje: chrono::NaiveDate) -> (i32,
 
 #[cfg(test)]
 mod testes {
-    use super::idade_em;
+    use super::{idade_em, normalizar_cpf, normalizar_telefone};
+
+    #[test]
+    fn padroniza_telefone() {
+        assert_eq!(normalizar_telefone("11987654321"), "(11) 98765-4321");
+        assert_eq!(normalizar_telefone("+55 (11) 98765-4321"), "(11) 98765-4321");
+        assert_eq!(normalizar_telefone("1134567890"), "(11) 3456-7890");
+        assert_eq!(normalizar_telefone("98765 4321"), "98765-4321");
+        assert_eq!(normalizar_telefone("34567890"), "3456-7890");
+        assert_eq!(normalizar_telefone(" 11 1898339928 "), "11 1898339928"); // 12 dígitos sem 55: fica como veio
+    }
+
+    #[test]
+    fn confere_cpf() {
+        assert_eq!(normalizar_cpf("52998224725"), Ok("529.982.247-25".into()));
+        assert_eq!(normalizar_cpf("529.982.247-25"), Ok("529.982.247-25".into()));
+        assert_eq!(normalizar_cpf("111.444.777-35"), Ok("111.444.777-35".into()));
+        assert!(normalizar_cpf("529.982.247-24").is_err()); // último dígito errado
+        assert!(normalizar_cpf("123.456.789-00").is_err());
+        assert!(normalizar_cpf("111.111.111-11").is_err());
+        assert!(normalizar_cpf("1234567").is_err());
+    }
+
     fn d(a: i32, m: u32, dia: u32) -> chrono::NaiveDate { chrono::NaiveDate::from_ymd_opt(a, m, dia).unwrap() }
 
     #[test]
@@ -116,17 +176,42 @@ impl Agendamento {
 }
 
 // ≈ choices=[...] do Django. O Cot 0.8 não guarda enum no banco, então é texto validado na view
-pub const STATUS: [&str; 9] = [
+pub const STATUS: [&str; 10] = [
     "Agendado",
     "Confirmado",
     "Aguardando na recepção",
     "Na recepção",
+    "Em triagem",
     "Solicitado à Recepção",
     "Em Atendimento",
     "Atendido",
     "Faltou",
     "Cancelado",
 ];
+
+// ≈ triagem de uma consulta (uma por Agendamento; todos os campos são opcionais)
+#[model]
+#[derive(Debug)]
+pub struct Triagem {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String, // aleatório (UUID v4), como nos outros models
+    pub agendamento: ForeignKey<Agendamento>,
+    pub queixa: Option<String>,
+    pub pressao: Option<String>,     // ex.: "120/80"
+    pub frequencia: Option<String>,  // FC em bpm
+    pub temperatura: Option<String>, // °C
+    pub saturacao: Option<String>,   // SpO2 %
+    pub peso: Option<String>,        // kg
+    pub altura: Option<String>,      // cm ou m
+    pub alergias: Option<String>,
+    pub medicacoes: Option<String>,
+    pub risco: Option<String>,       // um dos valores de RISCO abaixo
+    pub atualizado_em: chrono::NaiveDateTime,
+}
+
+// ≈ choices=[...] do Django para classificação de risco
+pub const RISCO: [&str; 3] = ["Normal", "Prioridade", "Urgente"];
 
 // ≈ a evolução SOAP de uma consulta (uma por Agendamento)
 #[model]

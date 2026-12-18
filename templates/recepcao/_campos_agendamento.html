@@ -1,0 +1,122 @@
+{# Campos do agendamento: usados em agendamentos.html (novo) e agendamento_editar.html (editar).
+   O include enxerga as variáveis da página: pacientes, medicos e editando (None = agendamento novo). #}
+        <div class="relative text-xs font-semibold space-y-1">
+          <label for="paciente_busca">Paciente *</label>
+          {# digita nome, telefone ou CPF; o JS busca no servidor (/recepcao/buscar-pacientes/?q=) e mostra até 10 #}
+          <input id="paciente_busca" required autocomplete="off" placeholder="Nome, telefone ou CPF" role="combobox" aria-expanded="false" aria-controls="paciente_lista"{% if let Some(e) = editando %} value="{{ e.paciente.nome }}"{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          {# o que vai para o servidor é só o código do paciente (AgendamentoForm.paciente), preenchido ao escolher na lista #}
+          <input type="hidden" name="paciente" id="paciente_id"{% if let Some(e) = editando %} value="{{ e.paciente.codigo }}"
+            data-nome="{{ e.paciente.nome }}" data-telefone="{{ e.paciente.telefone }}"
+            data-nascimento="{% if let Some(d) = e.paciente.nascimento %}{{ d.format("%d/%m/%Y") }}{% endif %}"
+            data-convenio="{% if let Some(v) = e.paciente.convenio %}{{ v }}{% endif %}"
+            data-email="{% if let Some(v) = e.paciente.email %}{{ v }}{% endif %}"
+            data-cpf="{% if let Some(v) = e.paciente.cpf %}{{ v }}{% endif %}"{% endif %}>
+          <ul id="paciente_lista" role="listbox" hidden class="absolute z-50 left-0 right-0 top-full mt-1 max-h-64 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg divide-y divide-slate-100 dark:divide-slate-800"></ul>
+        </div>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Médico *</span>
+          <select name="medico" required class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm">
+            <option value="">Escolha...</option>
+            {% for m in medicos %}<option value="{{ m.codigo }}"{% if let Some(e) = editando %}{% if e.medico.codigo == m.codigo %} selected{% endif %}{% endif %}>{{ m.nome }} ({{ m.especialidade }})</option>{% endfor %}
+          </select>
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Data e hora *</span>
+          <input name="data_hora" type="datetime-local" required{% if let Some(e) = editando %} value="{{ e.data_hora.format("%Y-%m-%dT%H:%M") }}"{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <label class="text-xs font-semibold space-y-1">
+          <span>Observação</span>
+          <input name="observacao" maxlength="250" placeholder="Retorno, primeira consulta..."{% if let Some(e) = editando %}{% if let Some(o) = e.observacao %} value="{{ o }}"{% endif %}{% endif %} class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+        </label>
+        <!-- Dados do paciente escolhido (preenchido pelo JS a partir do <datalist>) -->
+        <div id="paciente_info" hidden class="sm:col-span-2 lg:col-span-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 px-4 py-3 text-xs grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div><span class="block text-slate-500 dark:text-slate-400">Telefone</span><b data-campo="telefone"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">CPF</span><b data-campo="cpf"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">Nascimento</span><b data-campo="nascimento"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">Convênio</span><b data-campo="convenio"></b></div>
+          <div><span class="block text-slate-500 dark:text-slate-400">E-mail</span><b data-campo="email" class="break-all"></b></div>
+        </div>
+        <div id="paciente_nao_achado" hidden class="sm:col-span-2 lg:col-span-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300 px-4 py-3 text-xs font-semibold">
+          Paciente não encontrado no banco. <a href="/recepcao/pacientes/" class="underline">Cadastrar paciente</a>
+        </div>
+
+<script>
+  // autocomplete de paciente (mesmo jeito do sistemasg_white, mas montando a lista com textContent: nome com <tag> não vira HTML)
+  (() => {
+    const busca = document.getElementById('paciente_busca');
+    const campoId = document.getElementById('paciente_id');
+    const lista = document.getElementById('paciente_lista');
+    const info = document.getElementById('paciente_info');
+    const naoAchado = document.getElementById('paciente_nao_achado');
+    let espera = null, achados = [], marcado = -1;
+
+    function mostrarDados(p) {
+      info.hidden = !p;
+      if (p) info.querySelectorAll('[data-campo]').forEach(b => b.textContent = p[b.dataset.campo] || '—');
+      // sem código, o navegador não deixa enviar (≈ campo obrigatório)
+      busca.setCustomValidity(p ? '' : 'Escolha um paciente da lista.');
+    }
+    function fechar() { lista.hidden = true; lista.replaceChildren(); busca.setAttribute('aria-expanded', 'false'); marcado = -1; }
+    function escolher(p) {
+      campoId.value = p.codigo;
+      busca.value = p.nome;
+      naoAchado.hidden = true;
+      mostrarDados(p);
+      fechar();
+    }
+    function destacar() {
+      [...lista.children].forEach((li, i) => li.classList.toggle('bg-brand-50', i === marcado));
+      lista.children[marcado]?.scrollIntoView({ block: 'nearest' });
+    }
+    function montar(pacientes) {
+      achados = pacientes; marcado = -1;
+      lista.replaceChildren();
+      naoAchado.hidden = pacientes.length > 0;
+      if (!pacientes.length) { fechar(); return; }
+      for (const p of pacientes) {
+        const li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.className = 'px-3 py-2 cursor-pointer hover:bg-brand-50 dark:hover:bg-slate-800';
+        const nome = document.createElement('div');
+        nome.className = 'text-sm font-semibold';
+        nome.textContent = p.nome;
+        const extra = document.createElement('div');
+        extra.className = 'text-[11px] font-normal text-slate-500';
+        extra.textContent = [p.telefone, p.cpf && 'CPF ' + p.cpf, p.nascimento && 'Nasc. ' + p.nascimento].filter(Boolean).join(' • ');
+        li.append(nome, extra);
+        // mousedown (não click): escolhe antes de o input perder o foco
+        li.addEventListener('mousedown', e => { e.preventDefault(); escolher(p); });
+        lista.append(li);
+      }
+      lista.hidden = false;
+      busca.setAttribute('aria-expanded', 'true');
+    }
+
+    busca.addEventListener('input', () => {
+      campoId.value = ''; // mudou o texto: a escolha anterior não vale mais
+      mostrarDados(null);
+      clearTimeout(espera);
+      const q = busca.value.trim();
+      if (q.length < 2) { fechar(); naoAchado.hidden = true; return; }
+      // espera parar de digitar (280 ms) para não chamar o servidor a cada letra
+      espera = setTimeout(() => {
+        fetch('/recepcao/buscar-pacientes/?q=' + encodeURIComponent(q))
+          .then(r => r.ok ? r.json() : [])
+          .then(pacientes => { if (busca.value.trim() === q) montar(pacientes); })
+          .catch(fechar);
+      }, 280);
+    });
+    busca.addEventListener('keydown', e => {
+      if (lista.hidden) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); marcado = Math.min(marcado + 1, achados.length - 1); destacar(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); marcado = Math.max(marcado - 1, 0); destacar(); }
+      else if (e.key === 'Enter' && marcado >= 0) { e.preventDefault(); escolher(achados[marcado]); }
+      else if (e.key === 'Escape') fechar();
+    });
+    busca.addEventListener('blur', () => setTimeout(fechar, 100));
+
+    // editando: o paciente já vem escolhido (dados nos data-* do campo oculto)
+    if (campoId.value) mostrarDados({ ...campoId.dataset });
+    else mostrarDados(null);
+  })();
+</script>

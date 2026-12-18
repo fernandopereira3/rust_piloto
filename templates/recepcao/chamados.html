@@ -1,0 +1,137 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Chamados{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="font-extrabold text-lg sm:text-xl">Chamados do consultório</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Pacientes que o médico pediu. Atualiza sozinho e anuncia por voz a cada chamado novo.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="testarVoz()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-bold transition">
+            <i data-lucide="volume-2" class="w-4 h-4"></i> Ativar / Testar voz
+          </button>
+          <button type="button" id="btnMudoVoz" onclick="alternarMudoVoz()" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+            <i data-lucide="volume-x" class="w-4 h-4"></i> <span id="textoMudoVoz">Silenciar voz</span>
+          </button>
+        </div>
+      </div>
+
+      {% let voltar = "/recepcao/chamados/" %}
+      {% if let Some(a) = chamados.first() %}
+      {# o próximo: o chamado mais antigo, em destaque #}
+      <div class="rounded-3xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-500/70 p-6 sm:p-10 shadow-md text-center space-y-4">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-amber-500 text-slate-950">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i> Próximo paciente
+        </span>
+        <p class="font-extrabold text-3xl sm:text-5xl text-slate-900 dark:text-white break-words">{{ a.paciente.nome }}</p>
+        <p class="text-base sm:text-xl font-semibold text-amber-800 dark:text-amber-300">{{ a.medico.nome }} • {{ a.medico.especialidade }}</p>
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Horário {{ a.data_hora.format("%H:%M") }} • Convênio: <strong>{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</strong>
+        </p>
+        {% if usuario.ve_agenda() %}
+        <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
+          <input type="hidden" name="voltar" value="{{ voltar }}">
+          <button name="status" value="Em Atendimento" class="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-sm transition">
+            <i data-lucide="user-check" class="w-5 h-5"></i> Confirmar encaminhamento
+          </button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if chamados.len() > 1 %}
+      <h2 class="font-extrabold text-base">Também aguardando ({{ chamados.len() - 1 }})</h2>
+      <div class="space-y-3">
+        {% for a in chamados.iter().skip(1) %}
+{% include "recepcao/_chamado.html" %}
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% else %}
+      <div class="rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-slate-500">
+        <i data-lucide="bell-off" class="w-10 h-10 mx-auto mb-3"></i>
+        <p class="font-bold">Nenhum paciente solicitado agora.</p>
+        <p class="text-sm">Quando um médico clicar em "Solicitar Próximo", ele aparece aqui.</p>
+      </div>
+      {% endif %}
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    const VOZ_MUDA_KEY = 'medflow_2027_chamados_mudo';
+
+    function vozEstaMuda() {
+      try { return localStorage.getItem(VOZ_MUDA_KEY) === '1'; } catch (e) { return false; }
+    }
+
+    function atualizarBotaoMudo() {
+      const btn = document.getElementById('btnMudoVoz');
+      const txt = document.getElementById('textoMudoVoz');
+      if (!btn || !txt) return;
+      const mudo = vozEstaMuda();
+      btn.setAttribute('aria-pressed', String(mudo));
+      txt.textContent = mudo ? 'Voz silenciada' : 'Silenciar voz';
+      btn.classList.toggle('border-amber-400', mudo);
+      btn.classList.toggle('text-amber-700', mudo);
+      btn.classList.toggle('dark:text-amber-300', mudo);
+    }
+
+    function alternarMudoVoz() {
+      const proximo = !vozEstaMuda();
+      try { localStorage.setItem(VOZ_MUDA_KEY, proximo ? '1' : '0'); } catch (e) {}
+      if (proximo && 'speechSynthesis' in window) speechSynthesis.cancel();
+      atualizarBotaoMudo();
+    }
+
+    // escolhe a melhor voz pt-BR disponível no próprio sistema/navegador (sem nada externo)
+    function escolherVozPtBr() {
+      if (!('speechSynthesis' in window)) return null;
+      const vozes = speechSynthesis.getVoices();
+      return vozes.find(v => v.lang.toLowerCase() === 'pt-br')
+        || vozes.find(v => v.lang.toLowerCase().startsWith('pt'))
+        || null;
+    }
+
+    function falarTexto(texto, interromper = false) {
+      if (!('speechSynthesis' in window)) return false;
+      const fala = new SpeechSynthesisUtterance(texto);
+      fala.lang = 'pt-BR';
+      fala.rate = 0.92;
+      const voz = escolherVozPtBr();
+      if (voz) fala.voice = voz;
+      if (interromper) speechSynthesis.cancel();
+      speechSynthesis.speak(fala);
+      return true;
+    }
+
+    function falarChamado(a) {
+      if (vozEstaMuda()) return;
+      // pequeno atraso para falar logo depois do "ding-dong"
+      setTimeout(() => {
+        falarTexto(`Atenção, ${a.paciente}. Por favor, dirigir-se ao consultório de ${a.medico}.`);
+      }, 600);
+    }
+
+    function testarVoz() {
+      liberarSom();
+      try { localStorage.setItem(VOZ_MUDA_KEY, '0'); } catch (e) {}
+      atualizarBotaoMudo();
+      tocarAviso();
+      setTimeout(() => {
+        const ok = falarTexto('Aviso de voz ativado para a tela de chamados.', true);
+        if (!ok) showToast('Este navegador não possui síntese de voz (Web Speech API).', 'warning');
+      }, 600);
+    }
+
+    function renderView() {}
+    function initView() {
+      atualizarBotaoMudo();
+    }
+
+    vigiarAgenda(
+      { 'Solicitado à Recepção': a => `${a.medico} chamou o próximo paciente: ${a.paciente}` },
+      { aoAvisar: a => falarChamado(a) }
+    );
+{% endblock %}

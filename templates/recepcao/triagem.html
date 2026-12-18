@@ -1,0 +1,119 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Triagem{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div class="space-y-1">
+        <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Recepção
+        </a>
+        <h1 class="font-extrabold text-lg sm:text-xl">Triagem</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">
+          <strong>{{ consulta.paciente.nome }}</strong>{% if let Some(i) = consulta.paciente.idade() %} • {{ i }}{% endif %} • {{ consulta.data_hora.format("%d/%m/%Y %H:%M") }} • {{ consulta.medico.nome }} ({{ consulta.medico.especialidade }})
+        </p>
+      </div>
+
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <form method="post" action="/recepcao/agendamentos/{{ consulta.codigo }}/triagem/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="p-2 shrink-0 rounded-xl bg-violet-50 dark:bg-violet-900/30 text-violet-600 dark:text-violet-400">
+              <i data-lucide="clipboard-plus" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h2 class="font-bold text-base">Pré-atendimento</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                Todos os campos são opcionais{% if let Some(t) = triagem %} • salvo em {{ t.atualizado_em.format("%d/%m/%Y %H:%M") }}{% endif %}
+              </p>
+            </div>
+          </div>
+          {% let a = &consulta %}
+          {% include "recepcao/_status.html" %}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <label class="block sm:col-span-2 lg:col-span-2 space-y-1 text-xs font-semibold">
+            <span>Queixa principal / motivo da consulta</span>
+            <textarea name="queixa" rows="3" placeholder="Ex.: dor de cabeça há 2 dias, retorno de exames..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">{% if let Some(t) = triagem %}{% if let Some(v) = t.queixa %}{{ v }}{% endif %}{% endif %}</textarea>
+          </label>
+
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>Classificação de risco</span>
+            <select name="risco" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+              <option value="">Sem classificação</option>
+              {% for r in risco_opcoes %}
+              <option value="{{ r }}"{% if let Some(t) = triagem %}{% if let Some(atual) = t.risco %}{% if atual.as_str() == *r %} selected{% endif %}{% endif %}{% endif %}>{{ r }}</option>
+              {% endfor %}
+            </select>
+            <span class="block text-[11px] font-normal text-slate-500 dark:text-slate-400">Opcional: ajuda o médico a priorizar a fila.</span>
+          </label>
+        </div>
+
+        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sinais vitais</p>
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>PA (mmHg)</span>
+              <input name="pressao" maxlength="30" placeholder="120/80" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.pressao %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>FC (bpm)</span>
+              <input name="frequencia" maxlength="30" placeholder="72" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.frequencia %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>Temp (°C)</span>
+              <input name="temperatura" maxlength="30" placeholder="36,5" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.temperatura %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>SpO₂ (%)</span>
+              <input name="saturacao" maxlength="30" placeholder="98" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.saturacao %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>Peso (kg)</span>
+              <input name="peso" maxlength="30" placeholder="70,5" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.peso %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+            <label class="block space-y-1 text-xs font-semibold">
+              <span>Altura</span>
+              <input name="altura" maxlength="30" placeholder="1,72 m" value="{% if let Some(t) = triagem %}{% if let Some(v) = t.altura %}{{ v }}{% endif %}{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </label>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>Alergias</span>
+            <textarea name="alergias" rows="2" placeholder="Ex.: Dipirona, penicilina..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">{% if let Some(t) = triagem %}{% if let Some(v) = t.alergias %}{{ v }}{% endif %}{% endif %}</textarea>
+          </label>
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>Medicações em uso</span>
+            <textarea name="medicacoes" rows="2" placeholder="Ex.: Losartana 50mg 1x/dia..." class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">{% if let Some(t) = triagem %}{% if let Some(v) = t.medicacoes %}{{ v }}{% endif %}{% endif %}</textarea>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <a href="/recepcao/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+          {% if consulta.status != "Solicitado à Recepção" && consulta.status != "Em Atendimento" %}
+          <button type="submit" name="acao" value="triagem" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-sm font-bold transition">
+            <i data-lucide="clock" class="w-4 h-4"></i> Salvar em triagem
+          </button>
+          <button type="submit" name="acao" value="liberar" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Salvar e liberar p/ médico
+          </button>
+          {% else %}
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="save" class="w-4 h-4"></i> Salvar triagem
+          </button>
+          {% endif %}
+        </div>
+      </form>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    function renderView() {}
+    function initView() {}
+{% endblock %}

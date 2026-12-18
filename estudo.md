@@ -9,24 +9,28 @@ Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudanç
 ```
 src/
   main.rs            ≈ settings (middlewares, apps) + urls.py (fn router)
-  models.rs          ≈ models.py (Paciente, Medico, Agendamento, Prontuario, Receita, Funcao, Perfil)
+  models.rs          ≈ models.py (Paciente, Medico, Agendamento, Triagem, Prontuario, Receita, Funcao, Perfil)
   migrations.rs      lista das migrações (gerada pelo cot)
   migrations/        ≈ migrations/ do Django (m_0001, m_0002...)
   views.rs           ≈ views/__init__.py: declara os "apps" (pub mod) + permissões (Usuario, pode, áreas)
   views/
-    auth.rs          → /  (login), /cadastro/, /sair/
-    controle.rs      → /controle/ (Configurações), /controle/medicos/ e /controle/acessos/
-    gestao.rs        → /gestao/ e /gestao/pacientes/
-    medico.rs        → /medico/ (PEP, SOAP, receitas, documento .docx)
+    auth.rs          → /  (login), /cadastro/, /senha/ (trocar minha senha), /sair/
+    controle.rs      → /controle/ (Configurações), /controle/medicos/ e /controle/acessos/ (tela "Usuários")
+    financeiro.rs    → /financeiro/ (esqueleto, sem models)
+    recepcao.rs      → /recepcao/ (Agenda do Dia, chamados, triagem, pacientes, agendamentos, busca, estado-do-dia)
+    medico.rs        → /medico/ (PEP, SOAP, receitas, impressão HTML)
     paciente.rs      → /paciente/
+data/
+  db.sqlite3         banco (fora do git; a pasta vira o volume do Docker)
 templates/
   base_auth.html     ≈ base.html do login/cadastro
   base_painel.html   ≈ base.html dos painéis (cabeçalho, menu lateral, JS compartilhado)
   auth/login.html, auth/cadastro.html
   controle/painel.html, controle/medicos.html, controle/acessos.html
-  controle/_funcoes.html, controle/_medico.html (includes do Criar acesso e do modal de Acessos)
-  gestao/painel.html, gestao/pacientes.html, gestao/agendamentos.html
-  medico/painel.html, paciente/painel.html
+  controle/_funcoes.html, controle/_medico.html (includes do Criar acesso e do modal de Usuários)
+  recepcao/painel.html, recepcao/chamados.html, recepcao/triagem.html, recepcao/pacientes.html, recepcao/paciente_ficha.html, recepcao/agendamentos.html ...
+  recepcao/_status.html, _chamado.html, _campos_agendamento.html, _form_paciente_editar.html (includes)
+  medico/painel.html, medico/receita_imprimir.html, paciente/painel.html, financeiro/painel.html
 ```
 
 ### Rotas (`fn router()` em `src/main.rs`)
@@ -35,17 +39,27 @@ templates/
 |---|---|---|
 | `/` | `views::auth::login_page` (GET) / `login_submit` (POST) | Tela de login. Leva para a 1ª área da pessoa (`Usuario::inicio()`); login sem função não entra |
 | `/sair/` | `views::auth::sair` | Logout e volta para o login |
+| `/senha/` 🔒 | `views::auth::senha_page` (GET só redireciona) / `senha_submit` (POST) | Trocar a própria senha (modal do cartão do usuário; volta com `?senha=<código>`) |
 | `/cadastro/` 🔒 | `views::auth::cadastro_page` / `cadastro_submit` | Criar acesso (só Admin): login, nome, senha, funções e, se Médico, CRM e especialidade |
 | `/controle/` 🔒 | `views::controle::painel` | Configurações: cartões das áreas |
 | `/controle/medicos/` 🔒 | `views::controle::medicos_page` | Lista do corpo clínico (o médico é criado em Criar acesso) |
-| `/controle/acessos/` 🔒 | `views::controle::acessos_page` / `acessos_submit` | Logins: nome, funções e dados de médico (modal Editar) |
-| `/gestao/` 🔒 | `views::gestao::painel` | Painel Gestão & Recepção: **Agenda do Dia** (banco) |
-| `/gestao/pacientes/` 🔒 | `views::gestao::pacientes_page` / `pacientes_submit` | Cadastro e lista de pacientes (banco) |
-| `/gestao/agendamentos/` 🔒 | `views::gestao::agendamentos_page` / `agendamentos_submit` | Marcar consulta e ver a agenda (banco) |
-| `/gestao/agendamentos/{id}/status/` 🔒 | `views::gestao::mudar_status` (só POST) | Muda o status (Agendado, Confirmado, Atendido, Faltou, Cancelado) |
-| `/gestao/agendamentos/{id}/` 🔒 | `views::gestao::editar_agendamento` / `editar_agendamento_submit` | Editar paciente, médico, data/hora e observação |
+| `/controle/acessos/` 🔒 | `views::controle::acessos_page` / `acessos_submit` | Tela **Usuários**: nome, funções, dados de médico e troca de senha (modal Editar) |
+| `/financeiro/` 🔒 | `views::financeiro::painel` | Financeiro (Gerente/Admin): só a tela, sem dados ainda |
+| `/recepcao/` 🔒 | `views::recepcao::painel` | Recepção: **Agenda do Dia** (banco), atualização automática **sem áudio** e botões de triagem |
+| `/recepcao/chamados/` 🔒 | `views::recepcao::chamados` | Chamados do consultório: modo TV com **voz nativa** (`speechSynthesis`), sem barra lateral para quem só tem `Chamados` |
+| `/recepcao/estado-do-dia/` 🔒 | `views::recepcao::estado_do_dia` | JSON com o status das consultas de hoje (AGENDA: todas; `CHAMADOS`: só `"Solicitado à Recepção"`; médico: só as dele) |
+| `/recepcao/buscar-pacientes/?q=` 🔒 | `views::recepcao::buscar_pacientes` | JSON do autocomplete de paciente (até 10) |
+| `/recepcao/pacientes/` 🔒 | `views::recepcao::pacientes_page` / `pacientes_submit` | Lista de pacientes (todos, inclusive para o médico) e cadastro em modal |
+| `/recepcao/pacientes/{codigo}/` 🔒 | `views::recepcao::editar_paciente` / `editar_submit` | Salva a edição feita no modal da ficha (a página só aparece com erro) |
+| `/recepcao/pacientes/{codigo}/ficha/` 🔒 | `views::recepcao::ficha_paciente` | Ficha com histórico de consultas, triagem, SOAP e receitas |
+| `/recepcao/agendamentos/` 🔒 | `views::recepcao::agendamentos_page` / `agendamentos_submit` | Marcar consulta e ver a agenda (banco) |
+| `/recepcao/agendamentos/{codigo}/status/` 🔒 | `views::recepcao::mudar_status` (só POST) | Muda o status (bloqueia `"Atendido"` e impede chamar `"Em triagem"`) |
+| `/recepcao/agendamentos/{codigo}/triagem/` 🔒 | `views::recepcao::triagem_page` / `triagem_submit` | Triagem opcional (queixa, sinais vitais, alergias, medicações, risco) |
+| `/recepcao/agendamentos/{codigo}/` 🔒 | `views::recepcao::editar_agendamento` / `editar_agendamento_submit` | Editar paciente, médico, data/hora e observação (não para "Atendido") |
 | `/medico/` 🔒 | `views::medico::painel` | Vai para o PEP do médico ligado ao login (Admin escolhe) |
-| `/medico/{codigo}/` 🔒 | `views::medico::pep` | PEP: fila de hoje, SOAP e receitas |
+| `/medico/{codigo}/` 🔒 | `views::medico::pep` | PEP: fila de hoje, triagem, SOAP (com confirmação) e receitas |
+| `/medico/prontuario/{codigo}/`, `/medico/receita/{codigo}/` 🔒 | `salvar_prontuario`, `emitir_receita` (POST) | Gravam SOAP e receita; travados depois de "Atendido" |
+| `/medico/consulta/{codigo}/receita/` 🔒 | `views::medico::documento_receita` | Receituário HTML A4 para impressão direta (`window.print()`); só o médico, de paciente seu |
 | `/paciente/` | `views::paciente::painel` | App do Paciente (público) |
 
 🔒 = exige login **e** uma função que abra a área (ver 2.16); sem ela, redireciona para a 1ª área da pessoa. Nas URLs vai o `codigo` (UUID), nunca o id.
@@ -261,10 +275,10 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 
 
 ### 2.16 Dia 18/12/2026: permissões por função (feito pelo Claude, a pedido)
-- Regra combinada: **Recepcionista** (≈ enfermeira) vê todos os pacientes, SOAP e documentos, cadastra e edita o cadastro; **Médico** só o próprio PEP, vê tudo dos pacientes "seus" (agendamento não cancelado com ele, ≈ `ManyToMany(through=Agendamento)`), reimprime de qualquer médico nesses pacientes e só escreve nas consultas dele; **Gerente** só agenda; **Admin** só Configurações (depois mudou: Admin vê tudo, ver 2.18). Uma pessoa pode ter várias funções.
+- Regra combinada: **Recepcionista** (≈ enfermeira) vê todos os pacientes, SOAP e documentos, cadastra e edita o cadastro; **Médico** só o próprio PEP, vê tudo dos pacientes "seus" (agendamento não cancelado com ele, ≈ `ManyToMany(through=Agendamento)`), reimprime de qualquer médico nesses pacientes e só escreve nas consultas dele; **Gerente** só agenda; **Admin** só Configurações (depois mudou: Admin vê tudo, ver 2.18; médico vê todos os pacientes, ver 2.23; receita só o médico, ver 2.20). Uma pessoa pode ter várias funções.
 - `Funcao { usuario, nome }`: uma linha por função (≈ tabela intermediária do `user.groups`; o Cot 0.8 não tem `ManyToManyField` nem grupos no `DatabaseUser`).
 - `Medico.usuario: Option<String>` (≈ `OneToOneField(User)`): `Option` porque a tabela já tinha linhas.
-- Áreas como constantes em `src/views.rs` (`AGENDA`, `PACIENTES`, `RECEPCAO`, `PEP`, `CONFIGURACOES`) e `u.pode(AREA)` ≈ `@user_passes_test`. Permissão por registro (`ve_paciente`, `e_medico_da_consulta`) ≈ `has_object_permission` do DRF.
+- Áreas como constantes em `src/views.rs` (`AGENDA`, `PACIENTES`, `RECEPCAO`, `PEP`, `CONFIGURACOES`) e `u.pode(AREA)` ≈ `@user_passes_test`. Permissão por registro (`e_medico_da_consulta`, `atende`; o `ve_paciente` saiu em 2.23) ≈ `has_object_permission` do DRF.
 - `struct Usuario` com `impl Display`: o template continua com `{{ usuario }}` e ainda chama `usuario.ve_agenda()` (≈ `{% if perms.x %}`).
 - Tela nova `/controle/acessos/` para dar funções a logins que já existiam; `/cadastro/` também escolhe as funções. Login sem função não entra.
 - Migração m_0009: apagado o `remove_model(..."projeto_piloto__usuario")` falso, como sempre.
@@ -301,9 +315,166 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 
 - A marca virou só o logo + "Clínica Doutor João Mansano - MedFlow" (o "MedFlow" na cor da marca), no painel e no login/cadastro. Saíram o "2027", o selo "RBAC Ativo" e "Tempo Real • LGPD & CFM".
 - O banco foi zerado de novo: ficou só o login `fernando` (Admin, Gerente, Recepcionista e o nome no `Perfil`). Para criar a equipe: Configurações → Criar acesso.
-- Os `.md` (este e o `CLAUDE.md`) foram para a pasta `claudio/`. O `CLAUDE.md` da raiz tem só `@claudio/CLAUDE.md`, um import que o Claude Code entende (≈ um `{% include %}`), para ele continuar lendo as instruções ao abrir o projeto.
+- Os `.md` chegaram a ir para uma pasta `claudio/`, mas voltaram para a raiz: o Claude Code só lê sozinho o `CLAUDE.md` da raiz do projeto.
+- **Botão "Imprimir receita"**: antes o botão só aparecia enquanto o paciente estava no consultório. Depois de "Finalizar", ele sumia do PEP, e na ficha era só um link pequeno "Documento". Agora a Fila do Dia mostra o botão em toda consulta com receita: a view monta `com_receita: Vec<String>` e o template testa `com_receita.contains(a.codigo)`, como um `{% if a.codigo in com_receita %}`. Na ficha, o link virou o mesmo botão verde.
+- **Só o médico imprime ou reimprime receita** (regra do dono). Recepção e Admin não podem mais, mesmo com o "Admin vê tudo". Por isso `documento_receita` não usa `pode()` (que deixa o Admin passar): exige `medico_logado` + `atende`. No template, o botão fica dentro de `{% if usuario.e_medico() %}`, ≈ `{% if "Médico" in user.groups %}`.
+
+### 2.21 Busca de paciente por autocomplete (igual ao sistemasg_white)
+
+- Antes, o servidor mandava **todos** os pacientes num `<datalist>`. Agora o JS pergunta ao servidor enquanto a pessoa digita: `GET /gestao/buscar-pacientes/?q=mar` devolve até 10 pacientes em JSON.
+- Django × Cot:
+  - `request.GET.get("q")` → extrator `UrlQuery(params): UrlQuery<HashMap<String, String>>`
+  - `nome__icontains=q` → `$nome.icontains(q)` dentro do `query!`
+  - `Q(...) | Q(...)` → `||`
+  - `[:10]` → `.limit(10)`
+  - `JsonResponse(...)` → `Json(...)`
+- Sem `#[derive(Serialize)]`: o `BTreeMap` (≈ dict) já sabe virar JSON, então não foi preciso adicionar o crate serde.
+- `query!(...)` devolve um valor temporário: `.limit(10).all(&db)` tem que vir **na mesma expressão**. Guardar numa variável e chamar `.limit` depois dá o erro E0716 (*temporary value dropped while borrowed*).
+- A lista é montada com `textContent`, nunca com `innerHTML`: um paciente chamado `<img onerror=...>` aparece como texto e não executa nada. É o problema que o sistemasg_white tem.
+- Limites: o CPF só é achado digitado inteiro (o `icontains` do Cot 0.8 não aceita campo `Option<String>`). O `LIKE` do SQLite só ignora maiúscula/minúscula em letras sem acento: "otávio" acha "Otávio", mas "OTÁVIO" não, e "otavio" (sem acento) também não.
 
 ---
+
+### 2.22 Banco populado para teste e cadastro de paciente em modal (18/12/2026)
+
+- Banco populado por script Python direto no SQLite (≈ `loaddata`): 3 médicos com login (`ana.souza`, `bruno.lima`, `carla.gomes`, senha `medflow123`) e 20 pacientes. Os atendimentos de teste foram criados e depois apagados a pedido (agendamentos, SOAPs e receitas zerados).
+- Em `/gestao/pacientes/` o formulário de cadastro saiu da página e virou um modal (`<dialog>` nativo, `showModal()`), aberto pelo botão "Novo paciente". Só HTML: o `<form>` continua postando no mesmo `/gestao/pacientes/`, então o Rust não mudou. Se der erro (ex.: CPF repetido), a página volta com a mensagem em cima e o modal fechado.
+- Link "← Voltar" passou para a ponta esquerda, na mesma linha do título (antes ficava solto à direita), em todas as telas que têm: pacientes, ficha, editar paciente, agendamentos, editar agendamento, acessos e médicos. À direita fica só a ação da tela (ex.: "Novo paciente").
+- Editar paciente também virou modal, na ficha (botão "Editar"). O form foi para um include, `gestao/_form_paciente_editar.html` (≈ `{% include %}` do Django), usado pelo modal e pela página `paciente_editar.html`, que agora só aparece quando o POST dá erro (ex.: CPF repetido). No Rust, `editar_submit` passou a redirecionar para a ficha (`Redirect::new(format!(".../{}/ficha/", paciente.codigo))`, ≈ `redirect("ficha", codigo=...)`) em vez da lista.
+
+### 2.23 Médico vê todos os pacientes (18/12/2026)
+
+- Regra nova do dono: o médico vê **todos** os pacientes e o histórico deles (SOAP e receitas de qualquer médico). Antes via só os "seus" (com agendamento), e por isso a lista ficou vazia quando os atendimentos foram apagados.
+- No Rust: `tela_pacientes` perdeu o filtro do médico (≈ tirar o `.filter(agendamento__medico=...)`), e a função `ve_paciente` foi apagada, porque a checagem `u.pode(PACIENTES)` da `ficha_paciente` já basta.
+- O que não mudou: o médico só escreve nas consultas dele, e só reimprime receita de paciente seu (`atende`). A ficha recebe `pode_imprimir: bool` para esconder o botão "Imprimir receita" dos outros (≈ mandar uma variável no `context` em vez de testar no template).
+
+### 2.24 Avisos em tempo real e som de volta (18/12/2026)
+
+- Problema: depois que a agenda passou a vir do servidor, o check-in e o "Solicitar Próximo" só apareciam para a outra pessoa depois de atualizar a página, e o som (que existia no mockup com `localStorage`) tinha sumido.
+- Solução (≈ polling com `JsonResponse` no Django): rota `GET /gestao/estado-do-dia/` (`estado_do_dia` em `src/views/gestao.rs`) devolve o status das consultas de hoje. O JS (`vigiarAgenda` no `base_painel.html`) pergunta a cada 5 s; se mudou, toca o som, mostra um aviso e redesenha só o conteúdo da página, sem recarregar.
+- Por que não recarregar a página: o navegador só deixa tocar som depois de um clique na página, e um reload perde essa liberação. Por isso a página é buscada com `fetch` e só o `<div id="conteudo">` é trocado.
+- Se o médico está escrevendo o SOAP, a tela não é redesenhada (perderia o texto): só toca o som e mostra o aviso; a tela atualiza depois de salvar.
+- Limite: é polling (uma pergunta a cada 5 s por tela aberta). Para muitos usuários, o caminho é SSE/WebSocket (≈ Django Channels).
+
+### 2.25 "Gestão & Recepção" virou "Recepção" (18/12/2026)
+
+- Só o texto nas telas (menu lateral, título da página, cartão em Configurações, "Voltar para Recepção"). A rota `/gestao/`, o módulo `src/views/gestao.rs` e a pasta `templates/gestao/` continuam com o nome antigo (≈ trocar o `verbose_name` sem renomear o app no Django).
+- Depois a rota também mudou: todas as URLs `/gestao/...` viraram `/recepcao/...` (Agenda do Dia, pacientes, agendamentos, busca e estado-do-dia) em `src/main.rs`, nos `Redirect`, no `destino()` e nos templates. É como mudar o `path("gestao/", ...)` no `urls.py`: sem `{% url %}` aqui, cada link escrito à mão teve que ser trocado. `/gestao/` antigo agora dá 404.
+- Por fim, tudo que era "gestão" virou "recepção": `git mv src/views/gestao.rs src/views/recepcao.rs` e `git mv templates/gestao templates/recepcao` (≈ renomear o app no Django), mais `pub mod recepcao;` em `src/views.rs`, `views::recepcao::...` no `main.rs`, `use super::recepcao::...` no `medico.rs`, os `#[template(path = "recepcao/...")]`, os `{% include "recepcao/..." %}` e `GestaoTemplate` → `RecepcaoTemplate`. Nas seções antigas deste diário os nomes `gestao` ficaram como eram na época.
+
+### 2.26 PEP primeiro (18/12/2026)
+
+- Quem tem a função Médico entra direto no PEP (`/medico/`), mesmo que também seja recepcionista ou gerente: em `Usuario::inicio()` o teste `self.e_medico()` passou para o topo (≈ mudar o `LOGIN_REDIRECT_URL` conforme o grupo). Usei `e_medico()` e não `pode(PEP)` porque o Admin passa em todo `pode()` e iria parar no PEP sem ser médico.
+- No menu lateral, "Médico (PEP)" passou a ser o primeiro item.
+
+### 2.27 Consulta atendida não muda mais (18/12/2026)
+
+- Regra do dono: consulta com status "Atendido" não pode ser editada nem mudar de status (antes dava para editar e para "Desfazer").
+- No Rust, a checagem está nas 3 views que mudam o agendamento (`editar_agendamento`, `editar_agendamento_submit`, `mudar_status`), com a mensagem numa `const ATENDIDO_FIXO: &str` (≈ uma constante de módulo no Python). Esconder o botão no template não basta: quem barra é a view (≈ checar no `form_valid`/`dispatch`, não só no template).
+- Nos templates (`{% if a.status != "Atendido" %}`): sem "Editar" na ficha, na lista de agendamentos e no menu "⋯" da Recepção; na lista, o status vira texto em vez de select; na Recepção, a linha atendida fica sem o menu "⋯" (o "Desfazer" saiu).
+- SOAP e receita também travam depois de "Atendido": em `salvar_prontuario` e `emitir_receita` a condição virou `!e_medico_da_consulta(...) || agendamento.status == "Atendido"` (o `||` do Rust é o `or` do Python). Na tela nada mudou: os forms do PEP só aparecem para a consulta que está no consultório.
+
+### 2.28 Ajustes de UI/UX, barra lateral e cabeçalhos (18/12/2026, feito pelo Gemini)
+
+- Ajustes cirúrgicos nos templates, mantendo layout e paleta intactos (sem mexer no Rust):
+  - **Textos e ícones**: marca padronizada na gaveta mobile (`Dr.` igual ao cabeçalho e ao `base_auth.html`, com `min-w-0`/`shrink-0` para o ícone não achatar); subtítulo de *Recepção* corrigido para **Agenda do dia** (auditoria fica em Configurações); *Agendamentos* com ícone `calendar-days` e subtítulo **Consultas e horários**; hover dos ícones padronizado para `brand`; comentário do link da marca atualizado.
+  - **Contraste**: subtítulos dos itens subiram para `text-slate-500 dark:text-slate-400` e no item ativo acompanham o destaque (`data-aba-sub`).
+  - **Acessibilidade e mobile**: gaveta fechada fora do foco via `Tab` (`visibility: hidden` + `aria-hidden="true"`), trava do scroll de fundo ao abrir, `aria-expanded`/`aria-controls` no botão hambúrguer (e `aria-controls` no desktop), foco vai para o botão de fechar e volta ao botão do menu no `Esc`, sincronização automática no `matchMedia('(min-width: 768px)')`; no header mobile o botão de tema mostra só o ícone (`< 640px`) para dar espaço ao nome da clínica.
+  - **Segurança/permissões na UI**: `Sair da conta` agora abre um `<dialog id="modalSair">` de confirmação para evitar logout acidental; o atalho `Ctrl+K`/`/` só redireciona para `/recepcao/pacientes/#busca` se `usuario.ve_pacientes()` for verdadeiro.
+  - **Correção do `sticky` da barra lateral**: `overflow-x: hidden` em `html`/`body` cria um contêiner de rolagem e quebra o `position: sticky` (fazendo o `<aside>` parar na altura da primeira dobra da tela ao rolar). Trocado por `overflow-x: clip` (`overflow-x-clip`) em `html`, `body` e `main`, mantendo a proteção contra rolagem horizontal e deixando cabeçalho e menu lateral fixos acompanhando toda a página.
+  - **Alinhamento do cabeçalho das páginas**: nas 7 telas internas com link `← Voltar` (`acessos`, `medicos`, `pacientes`, `paciente_editar`, `paciente_ficha`, `agendamentos`, `agendamento_editar`), o link saiu do lado do `<h1>` e foi empilhado acima dele (`space-y-1`), alinhando link, título e subtítulo na mesma coluna à esquerda.
+  - **Agrupamento da barra lateral para Admin**: os 5 links saíram de uma única seção `"Clínica"` e foram separados em **Atendimento** (*Médico (PEP)*), **Recepção** (*Agenda do dia* `/recepcao/`, *Agendamentos*, *Pacientes*) e **Administração** (*Configurações* — subtítulo *Acessos e auditoria*), com divisórias sutis (`first:border-t-0 first:pt-0`) e cada seção renderizada só se o usuário tiver permissão.
+
+### 2.28 Tela de Chamados (18/12/2026)
+
+- O alerta amarelo "Chamado do consultório" (que aparece na Agenda do Dia quando o médico clica em "Solicitar Próximo") ganhou uma rota própria: `/recepcao/chamados/`, item "Chamados" no menu. O alerta da Agenda do Dia continua.
+- A view `chamados` (em `src/views/recepcao.rs`) pega as consultas de hoje e fica só com as "Solicitado à Recepção": `chamados.retain(|a| a.status == "Solicitado à Recepção")` ≈ `[a for a in agenda if a.status == ...]` (o `retain` filtra a própria lista, sem criar outra).
+- No template, o primeiro (`chamados.first()`, ≈ `chamados[0] if chamados else None`) aparece grande como "Próximo paciente"; os outros vêm de `chamados.iter().skip(1)` (≈ `chamados[1:]`).
+- O cartão do alerta virou o include `recepcao/_chamado.html`, usado nas duas telas. Para o botão voltar para a tela certa, cada página define `{% let voltar = "..." %}` antes do include (≈ `{% include ... with voltar="..." %}` do Django), e `destino()` passou a aceitar `/recepcao/chamados/`.
+- A tela usa a mesma atualização automática com som (`vigiarAgenda`).
+
+### 2.29 Nome e função no rodapé do menu (18/12/2026)
+
+- O cartão do rodapé do menu lateral trocou o rótulo "Usuário ativo" pelas funções da pessoa: nome do `Perfil` em cima e, embaixo, `{{ usuario.funcoes|join(" • ") }}` (ex.: "Admin • Gerente • Recepcionista"). O filtro `join` do Askama é o mesmo do Django.
+
+### 2.30 Telefone e CPF padronizados, com dígito verificador (18/12/2026)
+
+- Igual ao `clientes/utils.py` do sistemasg_white: `normalizar_telefone(&str) -> String` em `src/models.rs` deixa só os dígitos, tira o `55` e formata por tamanho (`(11) 98765-4321`, `(11) 3456-7890`, `98765-4321`, `3456-7890`); fora disso grava como veio.
+- O CPF (no sistemasg_white não era padronizado) ganhou `normalizar_cpf(&str) -> Result<String, &'static str>`: `Ok("529.982.247-25")` ou `Err("mensagem")`. O `Result` do Rust ≈ levantar `ValidationError` no `clean_cpf()`: o erro é um valor que a view tem que tratar, o compilador não deixa esquecer.
+  - Dígito verificador: soma dos 9 primeiros dígitos × pesos 10..2, `× 10 % 11` (10 vira 0) = 10º dígito; o mesmo com os 10 primeiros e pesos 11..2 = 11º. `111.111.111-11` passa na conta mas é recusado.
+  - Na view: `dados.cpf.as_deref().map(normalizar_cpf).transpose()` transforma `Option<Result<..>>` em `Result<Option<..>>` (CPF vazio continua `None`, CPF errado vira o erro da tela).
+- O Cot não tem `save()` para sobrescrever (no Django seria no `Model.save()`), então as duas views que gravam paciente chamam as funções antes de salvar.
+- Busca do agendamento: o texto digitado também é padronizado, então `52998224725` acha `529.982.247-25` e `11987654321` acha `(11) 98765-4321`.
+- `#[test]` novos: `padroniza_telefone` e `confere_cpf` (`cargo test`).
+- Dados antigos: os CPFs inventados dos pacientes de teste foram trocados por CPFs válidos gerados; o `123.456.789-00` do Carlos Alberto (cadastrado por você) é inválido e ficou.
+
+### 2.31 Banco na pasta `data/` e porta para o Docker (18/12/2026)
+
+- O `db.sqlite3` saiu da raiz e foi para `data/db.sqlite3` (`url = "sqlite://data/db.sqlite3?mode=rwc"` no `config/dev.toml` e no `prod.toml.example`). No Docker, essa pasta vira o volume, e o banco sobrevive quando o container é recriado. O `mode=rwc` cria o arquivo, mas não a pasta, por isso existe o `data/.gitkeep`; o `.gitignore` já ignora o `*.sqlite3`.
+- ≈ Django: trocar o `NAME` do `DATABASES` em `settings.py` para `BASE_DIR / "data" / "db.sqlite3"`.
+- Porta: `#[cot::main]` só aceita `fn main() -> impl Project` devolvendo o projeto. O `cot::run_at(...)` é outro jeito de subir (async, recebe um `Bootstrapper`) e não combina com a macro. A porta vai na linha de comando: `cargo run -- -l 0.0.0.0:8050`. O `--` separa os argumentos do cargo dos do programa, e o `0.0.0.0` é obrigatório dentro do container (≈ `runserver 0.0.0.0:8050`).
+
+### 2.32 "Acessos" vira "Usuários" + troca de senha (18/12/2026)
+
+- Só os textos mudaram (título, cartão das Configurações, subtítulo do menu, modal "Editar usuário"); a rota continua `/controle/acessos/` e o código continua `acessos_page`/`acessos_submit`.
+- **Troca de senha** pelo Admin, no mesmo modal: dois campos opcionais (`senha: Option<Password>`, `confirmar_senha`). Em branco → `None` → nada muda. Preenchido → mínimo 8 caracteres e as duas iguais (mesmas regras do `/cadastro/`), conferido **antes** de gravar funções/perfil, para não salvar pela metade.
+- ≈ Django: `user.set_password(senha); user.save()`. No Cot: `conta.set_password(&senha); conta.save(&db).await?` (o `set_password` gera o hash argon2; `save` vem do trait `Model`).
+- `let Some(mut conta) = ... else { return ... };` (let-else): pega o usuário e já sai se não existir, ≈ `get_object_or_404`.
+- Testado na porta 8888: senha curta e senhas diferentes recusadas com mensagem; em branco mantém a senha; senha nova funciona no login e a antiga deixa de funcionar.
+
+### 2.33 Trocar minha senha (18/12/2026)
+
+- **Modal** `<dialog id="modalSenha">` no `base_painel.html` (abre de qualquer página pelo ícone de chave dentro do cartão do usuário, no rodapé do menu), que posta em `POST /senha/` (`senha_submit` em `src/views/auth.rs`). ≈ `PasswordChangeView` do Django, mas sem página própria.
+- Pede a **senha atual** (`DatabaseUser::authenticate`, ≈ `user.check_password`), para quem encontrar a tela aberta não conseguir trocar. Depois as mesmas regras do cadastro (8 caracteres, as duas iguais) e `set_password` + `save`.
+- **Resposta**: como o form está num modal de qualquer página, a view redireciona de volta (`voltar` = `location.pathname`, preenchido pelo JS ao abrir) com `?senha=<código>` (`trocada`, `atual`, `curta`, `difere`). O `avisoSenha()` do base lê o código, tira da URL (`history.replaceState`), mostra o toast de sucesso ou reabre o modal com a mensagem. Só códigos fixos vão na URL (nada de texto livre → sem XSS) e o `voltar` só aceita caminho interno (`/...`, não `//site.com`), ≈ `url_has_allowed_host_and_scheme` do Django.
+- **Sessão**: o Cot guarda na sessão um hash que depende da senha; trocou a senha, a sessão antiga fica inválida e a pessoa é deslogada no próximo clique. `auth.login(Box::new(conta))` grava o hash novo (≈ `update_session_auth_hash(request, user)`). O mesmo foi feito no modal de Usuários quando o Admin troca a **própria** senha.
+- `Box::new(conta)`: o `login` recebe `Box<dyn User>` ("qualquer tipo que implemente o trait `User`", ≈ duck typing com contrato); o `Box` põe o valor no heap para caber num tipo de tamanho desconhecido.
+- Testado na porta 8888: senha atual errada, nova curta e confirmação diferente voltam para a página com o código; `voltar=//evil.com` é ignorado; troca certa mantém a sessão, a senha antiga deixa de entrar e a nova entra; o JS da página passa no `node --check`.
+
+### 2.34 Financeiro: rota e tela prontas, sem dados (18/12/2026)
+
+- Seguiu a receita de "área nova" que estava no próximo passo 7: constante `FINANCEIRO = ["Gerente"]` em `src/views.rs` (Admin entra pelo `pode()`), atalho `ve_financeiro()` para o menu, módulo `src/views/financeiro.rs` (`pub mod financeiro;`), rota `/financeiro/` e template `templates/financeiro/painel.html`.
+- ≈ Django: `startapp financeiro` + `path("financeiro/", views.painel)` + `@permission_required` — só que sem models ainda.
+- A tela é um esqueleto: 4 cartões ("Recebido hoje", "A receber", "Despesas do mês", "Repasses do mês") com "R$ —", tabela de Lançamentos vazia e "Novo lançamento" desativado. Quando vierem os models, a view passa os valores e o template troca o "—".
+- Menu: link "Financeiro" (ícone `wallet`) na seção **Administração**, que agora aparece para quem tem Financeiro **ou** Configurações.
+- Testado na porta 8888: Admin e Gerente abrem (200) e veem o link; médico é mandado de volta para o PEP; sem login → `/sair/`.
+
+### 2.35 Função "Chamados" (modo TV) (18/12/2026)
+
+- Pedido do dono: **Chamados** virou uma função própria para um usuário dedicado só a exibir a tela `/recepcao/chamados/` (modo TV, só visualização). **Recepcionista** e **Admin** também acessam e continuam com o botão "Confirmar encaminhamento".
+- **Permissões** (`src/views.rs`): nova constante `CHAMADOS: &[&str] = &["Chamados", "Recepcionista"]` (Admin entra pelo `pode()`), método `ve_chamados()` e novo `else if self.pode(CHAMADOS) { "/recepcao/chamados/" }` em `inicio()` (para quem só tem `Chamados` cair direto na tela ao logar).
+- **Views** (`src/views/recepcao.rs`): `chamados()` agora checa `super::CHAMADOS`; `estado_do_dia()` ganhou um `else if u.pode(super::CHAMADOS)` que devolve **só** as consultas em `"Solicitado à Recepção"` (o mínimo necessário para atualizar a TV e tocar o aviso sonoro); `mudar_status()` não mudou — continua barrando quem não tem `AGENDA` (ou não é o médico da consulta).
+- **Formulários** (`src/views/controle.rs`, `src/views/auth.rs`, `templates/controle/_funcoes.html`, `templates/controle/acessos.html`): checkbox `chamados` em `AcessoForm`, `CadastroForm`, `marcadas()` e no JS `editarAcesso()`.
+- **Templates**: em `base_painel.html`, o link *Chamados* agora usa `usuario.ve_chamados()` (e a seção *Recepção* aparece se `ve_agenda() || ve_chamados() || ve_pacientes()`); em `recepcao/chamados.html` e `recepcao/_chamado.html`, o botão "Confirmar encaminhamento" fica dentro de `{% if usuario.ve_agenda() %}` (usuário só de `Chamados` não vê botão).
+- **Sem barra lateral no modo TV**: adicionado `Usuario::so_chamados()` em `src/views.rs` (`funcoes.len() == 1 && funcoes[0] == "Chamados"`). Quando verdadeiro, `base_painel.html` não renderiza `<aside>`, botões de menu nem backdrop, liberando toda a tela e exibindo um botão **Sair** no cabeçalho (mantendo o `modalSair`). Quem tem `Chamados` + outra função continua vendo a barra lateral normalmente.
+- ≈ Django: mais um grupo `"Chamados"` + checagem `user.groups.filter(name__in=CHAMADOS).exists()` + `LOGIN_REDIRECT_URL` apontando para `/recepcao/chamados/`.
+
+### 2.36 Triagem de pré-atendimento (18/12/2026)
+
+- **Model + migração** (`src/models.rs`, `src/migrations/m_0011_auto_20261218_194039.rs`): novo model `Triagem` (uma por `Agendamento`, ligada por `ForeignKey<Agendamento>`) e constante `RISCO = ["Normal", "Prioridade", "Urgente"]`. Todos os campos são `Option<String>` (nenhum obrigatório): `queixa`, sinais vitais (`pressao`, `frequencia`, `temperatura`, `saturacao`, `peso`, `altura`), `alergias`, `medicacoes`, `risco` e `atualizado_em`. O bloco falso `remove_model(...usuario)` foi apagado da migração nova.
+- **Views e rota** (`src/views/recepcao.rs`, `src/main.rs`): `GET/POST /recepcao/agendamentos/{codigo}/triagem/` (`triagem_page`, `triagem_submit`, `TriagemForm`, `triagem_da_consulta`). Permissão: `RECEPCAO` (`Recepcionista` e `Admin`). Faz *update_or_create* igual ao `Prontuario`, valida `risco` contra `RISCO` e recusa consulta `"Atendido"`.
+- **Agenda do Dia** (`templates/recepcao/painel.html`): exibe botão **Triagem** / **Editar triagem** para pacientes em `"Confirmado"`, `"Aguardando na recepção"`, `"Na recepção"` ou `"Em triagem"` (e também no menu `"⋯"` para consultas ativas), além do selo com o risco quando já preenchida (`triagens: HashMap<String, String>`).
+- **Status `"Em triagem"` e bloqueio de chamada** (`src/models.rs`, `src/views/recepcao.rs`, `src/views/medico.rs`, `_status.html`, `triagem.html`, `medico/painel.html`): `STATUS` ganhou `"Em triagem"` (agora `[&str; 10]`, sem migração). Na tela de triagem há dois botões (**Salvar em triagem** → `"Em triagem"`, **Salvar e liberar p/ médico** → `"Na recepção"`); na Agenda há **Colocar em triagem** (no menu `"⋯"`) e **Liberar p/ médico**. O PEP já ignora `"Em triagem"` ao escolher `proximo` (e avisa *"Há paciente em triagem — aguarde a liberação pela recepção."*), e `mudar_status()` também recusa ir de `"Em triagem"` direto para `"Solicitado à Recepção"` ou `"Em Atendimento"`.
+- **Visualização clínica** (`src/views/medico.rs`, `templates/medico/painel.html`, `templates/recepcao/paciente_ficha.html`): a triagem aparece acima do SOAP no PEP e no histórico da ficha do paciente (alergias em destaque vermelho e badge de risco colorido).
+
+### 2.37 Confirmação ao salvar o prontuário (18/12/2026)
+
+- Em `templates/medico/painel.html`, salvar o SOAP agora abre um `<dialog id="modalConfirmarSoap">` nativo (sem mudança no Rust).
+- Quando a consulta não tem nenhuma receita registrada (`data-sem-receita="1"` via `receitas.is_empty()`), o modal destaca o alerta âmbar **"Prescrição vazia: nenhuma receita foi registrada nesta consulta. Está certo disso?"** e muda o botão para **Sim, salvar sem receita**.
+- Ao confirmar, `formSoap.submit()` envia direto sem disparar o `onsubmit` de novo.
+
+### 2.38 Voz nativa nos Chamados e recepção silenciosa (18/12/2026)
+
+- **`vigiarAgenda(avisos, opcoes)`** (`templates/base_painel.html`): ganhou `{ som: false }` (desliga o ding-dong sem afetar o toast nem o PEP) e `{ aoAvisar: (a, tocou) => ... }`.
+- **Recepção sem áudio** (`templates/recepcao/painel.html`): passa `{ som: false }`, mantendo só o toast e a atualização automática da tabela.
+- **Voz nativa em `/recepcao/chamados/`** (`templates/recepcao/chamados.html`): usa a **Web Speech API** (`window.speechSynthesis`, zero dependência externa), preferindo voz `pt-BR` instalada no sistema/navegador. Toca o ding-dong e, 600 ms depois, fala `"Atenção, <paciente>. Por favor, dirigir-se ao consultório de <médico>."`. Inclui botões **Ativar / Testar voz** (destrava o áudio na TV) e **Silenciar voz** (salvo no `localStorage`, chave `medflow_2027_chamados_mudo`).
+
+### 2.39 Impressão direta da receita em HTML (18/12/2026)
+
+- Pedido do dono: **não** baixar `.docx` na máquina do médico — abrir pronto para o navegador imprimir direto, sem depender de LibreOffice.
+- **Novo template** `templates/medico/receita_imprimir.html`: página A4 autocontida em CSS puro (`@page { size: A4; }`, `@media print`), sem sidebar e sem CDN externo. Exibe cabeçalho da clínica, paciente, data de nascimento, lista numerada de remédios/posologias, assinatura com médico/especialidade/CRM e data/hora de emissão. Tem barra de ações (`.no-print`) com **Imprimir** e **Fechar**, e dispara `window.print()` automaticamente ao carregar.
+- **`src/views/medico.rs`**: `documento_receita()` passou a devolver `ReceitaImprimirTemplate` (HTML) mantendo as mesmas travas de permissão (`medico_logado` + `atende`). Os links em `medico/painel.html` e `paciente_ficha.html` abrem em nova aba (`target="_blank" rel="noopener"`).
+- `src/documentos.rs`, `documentos/timbrado.docx` e a dependência `zip` do `Cargo.toml` foram removidos depois da troca para impressão em HTML.
 
 ## 3. Conceitos de Rust que apareceram
 
@@ -327,7 +498,7 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 | `.chars().count()` vs `.len()` | `len()` | `.len()` conta **bytes** ("ç" = 2) |
 | `ForeignKey<T>` | `models.ForeignKey(T)` | `Agendamento.paciente` |
 | `#[derive(Debug)]` | `__repr__` (em Rust precisa pedir) | `Paciente`, `Medico` |
-| `\|x\| expressão` (closure) | `lambda x: expressão` | `nome_paciente` em `gestao.rs` |
+| `\|x\| expressão` (closure) | `lambda x: expressão` | `let conta = |status: &str| ...` na `painel` de `recepcao.rs` |
 | `.iter().find(...)` / `.any(...)` | `next(... for ...)` / `any(...)` | procurar nome / checar horário ocupado |
 | `.map(...).collect()` | list comprehension | montar as `LinhaAgenda` |
 | `const X: [&str; 5] = [...]` | constante / `choices` | `STATUS` em `models.rs` |
@@ -338,7 +509,11 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 | `.filter_map(\|x\| ...?...)` | `[f(x) for x in xs if f(x)]` | `montar_linhas` |
 | `valor?` numa função que devolve `Option` | `if valor is None: return None` | `self.nascimento?` em `Paciente::idade()` |
 | `match (a, b) { (Some(x), None) => ... }` | `if/elif` olhando duas variáveis juntas | `acessos_submit` (médico atual × médico do CRM) |
-| `#[cfg(test)] mod testes` + `assert_eq!` | `tests.py` + `assertEqual` | `calcula_idade` em `models.rs` (`cargo test`) |
+| `#[cfg(test)] mod testes` + `assert_eq!` | `tests.py` + `assertEqual` | `calcula_idade`, `padroniza_telefone`, `confere_cpf` em `models.rs` (`cargo test`) |
+| `Result<T, E>` (`Ok(..)` / `Err(..)`) | devolver valor ou levantar exceção (`ValidationError`) | `normalizar_cpf` |
+| `opcao.map(f).transpose()` | `None if x is None else f(x)` (erro sobe) | CPF opcional em `pacientes_submit` |
+| `lista.retain(\|a\| ...)` | `lista[:] = [a for a in lista if ...]` | `chamados` |
+| `.first()` / `.iter().skip(1)` | `l[0] if l else None` / `l[1:]` | `recepcao/chamados.html` |
 
 Extratores: a view **declara** o que precisa nos parâmetros (`db: Database`, `auth: Auth`, `RequestForm(form)`) e o Cot entrega pronto, sem ler o `request` na mão.
 
@@ -377,9 +552,13 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
-2. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
-3. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
-4. Trocar `documentos/timbrado.docx` pelo timbrado real da clínica.
-5. **Telefone do médico**: saiu das telas, mas `Medico.telefone` continua obrigatório no model (grava vazio). Tornar `Option<String>` ou apagar o campo quando for mexer no model.
-6. **Financeiro**: área nova = constante nova em `src/views.rs` + a checagem `pode()` nas views.
+1. **CPF do Carlos Alberto** (`123.456.789-00`) é inválido: corrigir pela ficha (editar o paciente agora exige CPF válido).
+2. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
+3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
+4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
+5. Atualizar endereço, telefone e CNPJ de exemplo no cabeçalho de `templates/medico/receita_imprimir.html`.
+6. **Telefone do médico**: saiu das telas, mas `Medico.telefone` continua obrigatório no model (grava vazio). Tornar `Option<String>` ou apagar o campo quando for mexer no model.
+7. **Financeiro**: rota, permissão e tela já existem (2.34); faltam os models (pagamento por consulta, despesas, repasse ao médico) e ligar os cartões a eles.
+8. **Adendo ao SOAP**: hoje, depois de "Atendido", SOAP e receita travam e não há como corrigir um erro; um adendo (texto novo com data, sem apagar o antigo) resolveria.
+9. **Tempo real de verdade**: trocar o polling de 5 s (`/recepcao/estado-do-dia/`) por SSE/WebSocket se o número de telas abertas crescer.
+10. **Máscara no formulário** (opcional): hoje telefone e CPF são formatados só no servidor, ao salvar.

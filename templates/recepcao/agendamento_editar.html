@@ -5,15 +5,15 @@
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="space-y-1">
+          <a href="/recepcao/agendamentos/" class="voltar-link inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
+          </a>
           <h1 class="font-extrabold text-lg sm:text-xl">Editar agendamento</h1>
           {% if let Some(e) = editando %}
           <p class="text-sm text-slate-500 dark:text-slate-400">Status atual: <b>{{ e.status }}</b> (muda na agenda, não aqui)</p>
           {% endif %}
         </div>
-        <a href="/gestao/agendamentos/" class="voltar-link inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
-        </a>
       </div>
 
       {% if let Some(texto) = erro %}
@@ -21,14 +21,14 @@
       {% endif %}
 
       {% if let Some(e) = editando %}
-      <form method="post" action="/gestao/agendamentos/{{ e.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <form method="post" action="/recepcao/agendamentos/{{ e.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {# os mesmos campos da tela de agendar, já preenchidos #}
-        {% include "gestao/_campos_agendamento.html" %}
+        {% include "recepcao/_campos_agendamento.html" %}
         {# preenchido pelo JS: volta para a Agenda do Dia se veio de lá #}
         <input type="hidden" name="voltar" id="voltar">
 
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
-          <a href="/gestao/agendamentos/" class="voltar-link px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold">Cancelar</a>
+          <a href="/recepcao/agendamentos/" class="voltar-link px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold">Cancelar</a>
           <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
             <i data-lucide="save" class="w-4 h-4"></i> Salvar
           </button>
@@ -42,9 +42,9 @@
     function renderView() {}
     function initView() {}
 
-    // veio da Agenda do Dia (/gestao/)? então "Voltar", "Cancelar" e o Salvar levam de volta para lá
-    if (document.referrer && new URL(document.referrer).pathname === '/gestao/') {
-      document.getElementById('voltar').value = '/gestao/';
-      document.querySelectorAll('.voltar-link').forEach(a => a.href = '/gestao/');
+    // veio da Agenda do Dia (/recepcao/)? então "Voltar", "Cancelar" e o Salvar levam de volta para lá
+    if (document.referrer && new URL(document.referrer).pathname === '/recepcao/') {
+      document.getElementById('voltar').value = '/recepcao/';
+      document.querySelectorAll('.voltar-link').forEach(a => a.href = '/recepcao/');
     }
 {% endblock %}

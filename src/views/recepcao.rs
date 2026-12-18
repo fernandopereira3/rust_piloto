@@ -6,13 +6,15 @@ use cot::form::{Form, FormResult};
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::error::NotFound;
-use cot::request::extractors::Path;
-use crate::models::{Agendamento, Medico, Paciente, Prontuario, Receita, DURACAO_PADRAO, STATUS};
+use cot::request::extractors::{Path, UrlQuery};
+use cot::json::Json;
+use std::collections::{BTreeMap, HashMap};
+use crate::models::{normalizar_cpf, normalizar_telefone, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
 use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
-#[template(path = "gestao/painel.html")]
-struct GestaoTemplate {
+#[template(path = "recepcao/painel.html")]
+struct RecepcaoTemplate {
     hoje: chrono::NaiveDate,
     agenda: Vec<LinhaAgenda>, // agendamentos de hoje, em ordem de horário
     // números dos cartões do topo (≈ .filter(status=...).count())
@@ -20,10 +22,11 @@ struct GestaoTemplate {
     confirmados: usize,
     atendidos: usize,
     faltas: usize,
+    triagens: HashMap<String, String>, // codigo do agendamento → risco (ou "" se sem classificação)
     usuario: super::Usuario,
 }
 
-// GET /gestao/  (Agenda do Dia)
+// GET /recepcao/  (Agenda do Dia)
 pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
@@ -38,12 +41,74 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let pacientes = Paciente::objects().all(&db).await?;
     let medicos = Medico::objects().all(&db).await?;
     let agenda = montar_linhas(do_dia, &pacientes, &medicos);
+    let todas_triagens = Triagem::objects().all(&db).await?;
+    let mut triagens = HashMap::new();
+    for a in &agenda {
+        if let Some(ag) = query!(Agendamento, $codigo == a.codigo.clone()).get(&db).await? {
+            if let Some(t) = todas_triagens.iter().find(|t| t.agendamento.primary_key() == &ag.id) {
+                triagens.insert(a.codigo.clone(), t.risco.clone().unwrap_or_default());
+            }
+        }
+    }
 
     let conta = |status: &str| agenda.iter().filter(|a| a.status == status).count();
     let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
     let total = agenda.len() - conta("Cancelado");
 
-    Html::new(GestaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, usuario: u }.render()?).into_response()
+    Html::new(RecepcaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, triagens, usuario: u }.render()?).into_response()
+}
+
+// GET /recepcao/estado-do-dia/: status das consultas de hoje, em JSON (≈ JsonResponse).
+// O JS da Agenda do Dia e do PEP pergunta a cada poucos segundos e, se algo mudou, toca o aviso e redesenha a tela.
+// Recepção/Admin recebem todas; o médico, só as dele.
+pub async fn estado_do_dia(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    let hoje = chrono::Local::now().date_naive();
+    let inicio = hoje.and_time(chrono::NaiveTime::MIN);
+    let fim = inicio + chrono::Duration::days(1);
+    let do_dia = if u.pode(super::AGENDA) {
+        query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?
+    } else if u.pode(super::CHAMADOS) {
+        // usuário só de Chamados (modo TV): recebe apenas os pacientes solicitados agora
+        query!(Agendamento, $data_hora >= inicio && $data_hora < fim && $status == "Solicitado à Recepção").all(&db).await?
+    } else if let Some(m) = super::medico_logado(&u, &db).await? {
+        let dele = &m; // o query! não aceita &m no meio de um &&
+        query!(Agendamento, $medico == dele && $data_hora >= inicio && $data_hora < fim).all(&db).await?
+    } else {
+        return super::negado(&u);
+    };
+    let pacientes = Paciente::objects().all(&db).await?;
+    let medicos = Medico::objects().all(&db).await?;
+    // { "codigo": { "status": ..., "paciente": ..., "medico": ... } }
+    let estado: BTreeMap<String, BTreeMap<&str, String>> = montar_linhas(do_dia, &pacientes, &medicos)
+        .into_iter()
+        .map(|a| (a.codigo, BTreeMap::from([("status", a.status), ("paciente", a.paciente.nome), ("medico", a.medico.nome)])))
+        .collect();
+    Json(estado).into_response()
+}
+
+#[derive(Template)]
+#[template(path = "recepcao/chamados.html")]
+struct ChamadosTemplate {
+    chamados: Vec<LinhaAgenda>, // "Solicitado à Recepção" de hoje, o mais antigo primeiro (= o próximo)
+    usuario: super::Usuario,
+}
+
+// GET /recepcao/chamados/: só os pacientes que o médico pediu (≈ ListView com .filter(status=...))
+pub async fn chamados(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::CHAMADOS) {
+        return super::negado(&u);
+    }
+    let hoje = chrono::Local::now().date_naive();
+    let inicio = hoje.and_time(chrono::NaiveTime::MIN);
+    let fim = inicio + chrono::Duration::days(1);
+    let do_dia = query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?;
+    let pacientes = Paciente::objects().all(&db).await?;
+    let medicos = Medico::objects().all(&db).await?;
+    let mut chamados = montar_linhas(do_dia, &pacientes, &medicos); // já em ordem de horário
+    chamados.retain(|a| a.status == "Solicitado à Recepção");
+    Html::new(ChamadosTemplate { chamados, usuario: u }.render()?).into_response()
 }
 
 #[derive(Form)]
@@ -57,7 +122,7 @@ pub struct PacienteForm {
 }
 
 #[derive(Template)]
-#[template(path = "gestao/pacientes.html")]
+#[template(path = "recepcao/pacientes.html")]
 struct PacientesTemplate {
     pacientes: Vec<Paciente>,
     erro: Option<String>,
@@ -67,25 +132,11 @@ struct PacientesTemplate {
 // monta a tela (usada pelo GET e pelo POST com erro)
 async fn tela_pacientes(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
     let usuario = super::usuario(auth, db).await?;
-    let mut pacientes = Paciente::objects().all(db).await?;
-    if !usuario.pode(super::RECEPCAO) {
-        // médico: só os pacientes que têm agendamento (não cancelado) com ele
-        let ids: Vec<Auto<i64>> = match super::medico_logado(&usuario, db).await? {
-            Some(m) => {
-                let dele = &m; // o query! não aceita &m direto
-                query!(Agendamento, $medico == dele).all(db).await?.iter()
-                    .filter(|a| a.status != "Cancelado")
-                    .map(|a| *a.paciente.primary_key())
-                    .collect()
-            }
-            None => vec![],
-        };
-        pacientes.retain(|p| ids.contains(&p.id)); // ≈ .filter(id__in=ids)
-    }
+    let pacientes = Paciente::objects().all(db).await?; // médico também vê todos
     Html::new(PacientesTemplate { pacientes, erro, usuario }.render()?).into_response()
 }
 
-// GET /gestao/pacientes/
+// GET /recepcao/pacientes/
 pub async fn pacientes_page(auth: Auth, db: Database) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::PACIENTES) {
@@ -94,7 +145,7 @@ pub async fn pacientes_page(auth: Auth, db: Database) -> cot::Result<Response> {
     tela_pacientes(&auth, &db, None).await
 }
 
-// POST /gestao/pacientes/
+// POST /recepcao/pacientes/
 pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<PacienteForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::RECEPCAO) {
@@ -105,8 +156,13 @@ pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): Reque
         FormResult::ValidationError(_) => return tela_pacientes(&auth, &db, Some("Preencha nome e telefone.".into())).await,
     };
 
-    // ≈ clean_cpf(): CPF é unique, então avisa antes de o banco recusar
-    if dados.cpf.is_some() && query!(Paciente, $cpf == dados.cpf.clone()).get(&db).await?.is_some() {
+    // ≈ clean_cpf(): padroniza e confere os dígitos; Option + Result → transpose() troca a ordem (Option<Result> → Result<Option>)
+    let cpf = match dados.cpf.as_deref().map(normalizar_cpf).transpose() {
+        Ok(cpf) => cpf,
+        Err(msg) => return tela_pacientes(&auth, &db, Some(msg.into())).await,
+    };
+    // CPF é unique, então avisa antes de o banco recusar
+    if cpf.is_some() && query!(Paciente, $cpf == cpf.clone()).get(&db).await?.is_some() {
         return tela_pacientes(&auth, &db, Some("Já existe um paciente com esse CPF.".into())).await;
     }
 
@@ -115,19 +171,19 @@ pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): Reque
         codigo: uuid::Uuid::new_v4().to_string(), // ≈ default=uuid.uuid4
         nome: dados.nome,
         nascimento: dados.nascimento,
-        telefone: dados.telefone,
+        telefone: normalizar_telefone(&dados.telefone),
         convenio: dados.convenio,
         email: dados.email,
-        cpf: dados.cpf,
+        cpf,
     };
     paciente.save(&db).await?;
 
     // ≈ return redirect(...): evita cadastrar de novo se apertar F5
-    Redirect::new("/gestao/pacientes/").into_response()
+    Redirect::new("/recepcao/pacientes/").into_response()
 }
 
 #[derive(Template)]
-#[template(path = "gestao/paciente_editar.html")]
+#[template(path = "recepcao/paciente_editar.html")]
 struct EditarPacienteTemplate {
     paciente: Paciente,
     erro: Option<String>,
@@ -150,7 +206,7 @@ fn tela_editar(usuario: super::Usuario, paciente: Paciente, erro: Option<String>
     Html::new(EditarPacienteTemplate { paciente, erro, usuario }.render()?).into_response()
 }
 
-// POST /gestao/pacientes/{codigo}/
+// POST /recepcao/pacientes/{codigo}/
 pub async fn editar_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<PacienteForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::RECEPCAO) {
@@ -164,37 +220,44 @@ pub async fn editar_submit(auth: Auth, db: Database, Path(codigo): Path<String>,
         FormResult::ValidationError(_) => return tela_editar(u, paciente, Some("Preencha nome e telefone.".into())),
     };
 
+    let cpf = match dados.cpf.as_deref().map(normalizar_cpf).transpose() {
+        Ok(cpf) => cpf,
+        Err(msg) => return tela_editar(u, paciente, Some(msg.into())),
+    };
     // ≈ Paciente.objects.filter(cpf=cpf).exclude(pk=paciente.pk).exists()
-    if dados.cpf.is_some() && query!(Paciente, $cpf == dados.cpf.clone()).get(&db).await?.is_some_and(|o| o.id != paciente.id) {
+    if cpf.is_some() && query!(Paciente, $cpf == cpf.clone()).get(&db).await?.is_some_and(|o| o.id != paciente.id) {
         return tela_editar(u, paciente, Some("Já existe outro paciente com esse CPF.".into()));
     }
 
     paciente.nome = dados.nome;
     paciente.nascimento = dados.nascimento;
-    paciente.telefone = dados.telefone;
+    paciente.telefone = normalizar_telefone(&dados.telefone);
     paciente.convenio = dados.convenio;
     paciente.email = dados.email;
-    paciente.cpf = dados.cpf;
+    paciente.cpf = cpf;
     paciente.save(&db).await?; // já tem id: atualiza em vez de criar
 
-    Redirect::new("/gestao/pacientes/").into_response()
+    // a edição é um modal na ficha: volta para ela
+    Redirect::new(format!("/recepcao/pacientes/{}/ficha/", paciente.codigo)).into_response()
 }
 
 pub struct ConsultaFicha {
     pub linha: LinhaAgenda,
+    pub triagem: Option<Triagem>,
     pub prontuario: Option<Prontuario>, // None = médico não escreveu SOAP
     pub receitas: Vec<Receita>,
 }
 
 #[derive(Template)]
-#[template(path = "gestao/paciente_ficha.html")]
+#[template(path = "recepcao/paciente_ficha.html")]
 struct FichaPacienteTemplate {
     consultas: Vec<ConsultaFicha>, // histórico, mais recente primeiro
     paciente: Paciente,
     usuario: super::Usuario,
+    pode_imprimir: bool, // reimpressão de receita: só o médico, e só de paciente seu
 }
 
-// GET /gestao/pacientes/{codigo}/ficha/  (≈ DetailView)
+// GET /recepcao/pacientes/{codigo}/ficha/  (≈ DetailView)
 pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::PACIENTES) {
@@ -203,10 +266,11 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
     let Some(paciente) = query!(Paciente, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Paciente não encontrado").into());
     };
-    // ≈ has_object_permission: o médico só abre a ficha dos pacientes dele
-    if !super::ve_paciente(&u, &db, &paciente).await? {
-        return super::negado(&u);
-    }
+    // a ficha (com histórico) é de todos que veem pacientes; reimprimir receita continua só do médico do paciente
+    let pode_imprimir = match super::medico_logado(&u, &db).await? {
+        Some(m) => super::atende(&db, &m, &paciente).await?,
+        None => false,
+    };
     // ≈ Agendamento.objects.filter(paciente=paciente)
     let dele = query!(Agendamento, $paciente == &paciente).all(&db).await?;
     let medicos = Medico::objects().all(&db).await?;
@@ -214,12 +278,13 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
     consultas.reverse(); // ≈ .order_by("-data_hora")
     let mut historico = Vec::new();
     for linha in consultas {
+        let triagem = triagem_da_consulta(&db, &linha.codigo).await?;
         let prontuario = prontuario_da_consulta(&db, &linha.codigo).await?;
         let mut receitas = receitas_da_consulta(&db, &linha.codigo).await?;
         receitas.reverse(); // na ordem em que o médico escreveu
-        historico.push(ConsultaFicha { linha, prontuario, receitas });
+        historico.push(ConsultaFicha { linha, triagem, prontuario, receitas });
     }
-    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: u }.render()?).into_response()
+    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: u, pode_imprimir }.render()?).into_response()
 }
 
 // ================= AGENDAMENTOS =================
@@ -231,7 +296,7 @@ pub struct AgendamentoForm {
     pub medico: String,
     pub data_hora: chrono::NaiveDateTime, // <input type="datetime-local">
     pub observacao: Option<String>,
-    pub voltar: Option<String>, // só na edição: "/gestao/" quando veio da Agenda do Dia
+    pub voltar: Option<String>, // só na edição: "/recepcao/" quando veio da Agenda do Dia
 }
 
 // uma linha da agenda já com paciente e médico completos (≈ select_related no Django)
@@ -246,7 +311,7 @@ pub struct LinhaAgenda {
 }
 
 // junta cada agendamento com o paciente e o médico dele, em ordem de horário.
-// Usada pela Agenda do Dia (/gestao/) e pela lista de agendamentos.
+// Usada pela Agenda do Dia (/recepcao/) e pela lista de agendamentos.
 // ponytail: recebe todos os pacientes/médicos; com milhares, buscar só os ids usados
 pub fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], medicos: &[Medico]) -> Vec<LinhaAgenda> {
     let mut linhas: Vec<LinhaAgenda> = agendamentos
@@ -263,12 +328,11 @@ pub fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], med
 }
 
 #[derive(Template)]
-#[template(path = "gestao/agendamentos.html")]
+#[template(path = "recepcao/agendamentos.html")]
 struct AgendamentosTemplate {
     agendamentos: Vec<LinhaAgenda>,
-    pacientes: Vec<Paciente>, // para o <select> de paciente
     medicos: Vec<Medico>,     // para o <select> de médico
-    status_opcoes: [&'static str; 9], // as <option> do status (≈ choices)
+    status_opcoes: [&'static str; 10], // as <option> do status (≈ choices)
     editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
     erro: Option<String>,
     usuario: super::Usuario,
@@ -280,10 +344,10 @@ async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> 
     let medicos = Medico::objects().all(db).await?;
     let agendamentos = montar_linhas(Agendamento::objects().all(db).await?, &pacientes, &medicos);
 
-    Html::new(AgendamentosTemplate { agendamentos, pacientes, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
+    Html::new(AgendamentosTemplate { agendamentos, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
 }
 
-// GET /gestao/agendamentos/
+// GET /recepcao/agendamentos/
 pub async fn agendamentos_page(auth: Auth, db: Database) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
@@ -292,7 +356,7 @@ pub async fn agendamentos_page(auth: Auth, db: Database) -> cot::Result<Response
     tela_agendamentos(&auth, &db, None).await
 }
 
-// POST /gestao/agendamentos/
+// POST /recepcao/agendamentos/
 pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
@@ -328,7 +392,7 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
     };
     agendamento.save(&db).await?;
 
-    Redirect::new("/gestao/agendamentos/").into_response()
+    Redirect::new("/recepcao/agendamentos/").into_response()
 }
 
 // ≈ clean(): o mesmo médico não pode ter duas consultas (não canceladas) que se sobreponham.
@@ -357,10 +421,13 @@ async fn horario_ocupado(db: &Database, medico: &Auto<i64>, inicio: chrono::Naiv
 #[derive(Form)]
 pub struct StatusForm {
     pub status: String,
-    pub voltar: Option<String>, // "/gestao/" quando vem da Agenda do Dia
+    pub voltar: Option<String>, // "/recepcao/" quando vem da Agenda do Dia
 }
 
-// POST /gestao/agendamentos/{codigo}/status/  (cancelar agora é só mudar o status: o histórico fica)
+// consulta atendida fica como está: não edita nem muda status (regra do dono, 18/12)
+const ATENDIDO_FIXO: &str = "Consulta já atendida não pode ser modificada.";
+
+// POST /recepcao/agendamentos/{codigo}/status/  (cancelar agora é só mudar o status: o histórico fica)
 pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<StatusForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?;
     let Some(mut agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
@@ -371,6 +438,12 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
     if !recepcao && !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
         return super::negado(&u);
     }
+    if agendamento.status == "Atendido" {
+        if !recepcao {
+            return super::negado(&u);
+        }
+        return tela_agendamentos(&auth, &db, Some(ATENDIDO_FIXO.into())).await;
+    }
     // ≈ validar choices: o valor vem do navegador, então só aceita os de STATUS
     let dados = match form {
         FormResult::Ok(dados) if STATUS.contains(&dados.status.as_str()) => dados,
@@ -378,6 +451,13 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
         _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
     };
     let status = dados.status;
+    // paciente em triagem não pode ser chamado nem encaminhado antes de ser liberado ("Na recepção")
+    if agendamento.status == "Em triagem" && (status == "Solicitado à Recepção" || status == "Em Atendimento") {
+        if !recepcao {
+            return super::negado(&u);
+        }
+        return tela_agendamentos(&auth, &db, Some("Paciente em triagem: libere para \"Na recepção\" antes de chamar.".into())).await;
+    }
     // reativar um cancelado não pode passar por cima de quem pegou o horário depois
     if agendamento.status == "Cancelado" && status != "Cancelado"
         && horario_ocupado(&db, agendamento.medico.primary_key(), agendamento.data_hora, agendamento.minutos(), Some(&agendamento.id)).await?
@@ -395,10 +475,9 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
 // ================= EDITAR AGENDAMENTO =================
 
 #[derive(Template)]
-#[template(path = "gestao/agendamento_editar.html")]
+#[template(path = "recepcao/agendamento_editar.html")]
 struct EditarAgendamentoTemplate {
     editando: Option<LinhaAgenda>, // sempre Some aqui; é Option para o include servir às duas telas
-    pacientes: Vec<Paciente>,
     medicos: Vec<Medico>,
     erro: Option<String>,
     usuario: super::Usuario,
@@ -409,10 +488,10 @@ async fn tela_editar_agendamento(auth: &Auth, db: &Database, agendamento: Agenda
     let pacientes = Paciente::objects().all(db).await?;
     let medicos = Medico::objects().all(db).await?;
     let editando = montar_linhas(vec![agendamento], &pacientes, &medicos).pop(); // a única linha
-    Html::new(EditarAgendamentoTemplate { editando, pacientes, medicos, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
+    Html::new(EditarAgendamentoTemplate { editando, medicos, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
 }
 
-// GET /gestao/agendamentos/{codigo}/
+// GET /recepcao/agendamentos/{codigo}/
 pub async fn editar_agendamento(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
@@ -421,10 +500,13 @@ pub async fn editar_agendamento(auth: Auth, db: Database, Path(codigo): Path<Str
     let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());
     };
+    if agendamento.status == "Atendido" {
+        return tela_agendamentos(&auth, &db, Some(ATENDIDO_FIXO.into())).await;
+    }
     tela_editar_agendamento(&auth, &db, agendamento, None).await
 }
 
-// POST /gestao/agendamentos/{codigo}/
+// POST /recepcao/agendamentos/{codigo}/
 pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<AgendamentoForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
@@ -433,6 +515,9 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
     let Some(mut agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());
     };
+    if agendamento.status == "Atendido" {
+        return tela_agendamentos(&auth, &db, Some(ATENDIDO_FIXO.into())).await;
+    }
     let dados = match form {
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_editar_agendamento(&auth, &db, agendamento, Some("Preencha paciente, médico, data e hora.".into())).await,
@@ -461,7 +546,170 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
 
 fn destino(voltar: Option<&str>) -> &str {
     match voltar {
-        Some(v) if v == "/gestao/" || v.starts_with("/medico/") => v,
-        _ => "/gestao/agendamentos/",
+        Some(v) if v == "/recepcao/" || v == "/recepcao/chamados/" || v.starts_with("/medico/") => v,
+        _ => "/recepcao/agendamentos/",
     }
+}
+// GET /recepcao/buscar-pacientes/?q=texto  → até 10 pacientes em JSON (autocomplete do agendamento)
+// ≈ Paciente.objects.filter(Q(nome__icontains=q) | Q(telefone__icontains=q) | Q(cpf=q))[:10] + JsonResponse
+pub async fn buscar_pacientes(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
+    }
+    let q = params.get("q").map(|t| t.trim().to_string()).unwrap_or_default();
+    if q.chars().count() < 2 {
+        return Json(Vec::<BTreeMap<&str, String>>::new()).into_response();
+    }
+    // cpf é Option<String>: o icontains do Cot 0.8 só aceita campo String, então o CPF vale só se digitado inteiro
+    // (com ou sem pontos: no banco ele está sempre padronizado). O telefone digitado só com números também é padronizado.
+    let cpf = Some(normalizar_cpf(&q).unwrap_or_else(|_| q.clone()));
+    let tel = normalizar_telefone(&q);
+    // BTreeMap (≈ dict) já sabe virar JSON: não precisa de #[derive(Serialize)] nem do crate serde
+    let pacientes: Vec<BTreeMap<&str, String>> = query!(Paciente, $nome.icontains(q.clone()) || $telefone.icontains(q.clone()) || $telefone.icontains(tel) || $cpf == cpf)
+        .limit(10) // ≈ [:10]
+        .all(&db)
+        .await?
+        .into_iter()
+        .map(|p| {
+            BTreeMap::from([
+                ("codigo", p.codigo), // nunca o id
+                ("nome", p.nome),
+                ("telefone", p.telefone),
+                ("cpf", p.cpf.unwrap_or_default()),
+                ("nascimento", p.nascimento.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default()),
+                ("convenio", p.convenio.unwrap_or_default()),
+                ("email", p.email.unwrap_or_default()),
+            ])
+        })
+        .collect();
+    Json(pacientes).into_response()
+}
+
+// ================= TRIAGEM =================
+
+// ≈ Triagem.objects.filter(agendamento__codigo=codigo).first()
+pub async fn triagem_da_consulta(db: &Database, codigo: &str) -> cot::Result<Option<Triagem>> {
+    let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(db).await? else {
+        return Ok(None);
+    };
+    let da_consulta = &agendamento;
+    Ok(query!(Triagem, $agendamento == da_consulta).get(db).await?)
+}
+
+#[derive(Form)]
+pub struct TriagemForm {
+    // todos os campos são opcionais (vazio chega como None)
+    queixa: Option<String>,
+    pressao: Option<String>,
+    frequencia: Option<String>,
+    temperatura: Option<String>,
+    saturacao: Option<String>,
+    peso: Option<String>,
+    altura: Option<String>,
+    alergias: Option<String>,
+    medicacoes: Option<String>,
+    risco: Option<String>,
+    acao: Option<String>, // "triagem" mantém em triagem; "liberar" coloca em "Na recepção"
+}
+
+#[derive(Template)]
+#[template(path = "recepcao/triagem.html")]
+struct TriagemTemplate {
+    consulta: LinhaAgenda,
+    triagem: Option<Triagem>,
+    risco_opcoes: [&'static str; 3],
+    erro: Option<String>,
+    usuario: super::Usuario,
+}
+
+async fn tela_triagem(auth: &Auth, db: &Database, codigo: &str, erro: Option<String>) -> cot::Result<Response> {
+    let u = super::usuario(auth, db).await?;
+    let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    if agendamento.status == "Atendido" {
+        return Redirect::new("/recepcao/").into_response();
+    }
+    let triagem = triagem_da_consulta(db, codigo).await?;
+    let pacientes = Paciente::objects().all(db).await?;
+    let medicos = Medico::objects().all(db).await?;
+    let Some(consulta) = montar_linhas(vec![agendamento], &pacientes, &medicos).pop() else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    Html::new(TriagemTemplate { consulta, triagem, risco_opcoes: RISCO, erro, usuario: u }.render()?).into_response()
+}
+
+// GET /recepcao/agendamentos/{codigo}/triagem/
+pub async fn triagem_page(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::RECEPCAO) {
+        return super::negado(&u);
+    }
+    tela_triagem(&auth, &db, &codigo, None).await
+}
+
+// POST /recepcao/agendamentos/{codigo}/triagem/  (≈ update_or_create)
+pub async fn triagem_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<TriagemForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::RECEPCAO) {
+        return super::negado(&u);
+    }
+    let Some(mut agendamento) = query!(Agendamento, $codigo == codigo.clone()).get(&db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    if agendamento.status == "Atendido" {
+        return Redirect::new("/recepcao/").into_response();
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_triagem(&auth, &db, &codigo, Some("Não foi possível ler os dados da triagem.".into())).await;
+    };
+    if let Some(r) = &dados.risco {
+        if !RISCO.contains(&r.as_str()) {
+            return tela_triagem(&auth, &db, &codigo, Some("Classificação de risco inválida.".into())).await;
+        }
+    }
+    let novo_status = match dados.acao.as_deref() {
+        Some("triagem") if agendamento.status != "Solicitado à Recepção" && agendamento.status != "Em Atendimento" => Some("Em triagem"),
+        Some("liberar") if agendamento.status != "Solicitado à Recepção" && agendamento.status != "Em Atendimento" => Some("Na recepção"),
+        _ => None,
+    };
+    if let Some(s) = novo_status {
+        agendamento.status = s.into();
+        agendamento.save(&db).await?;
+    }
+    let da_consulta = &agendamento;
+    let mut triagem = match query!(Triagem, $agendamento == da_consulta).get(&db).await? {
+        Some(t) => t,
+        None => Triagem {
+            id: Auto::auto(),
+            codigo: uuid::Uuid::new_v4().to_string(),
+            agendamento: agendamento.into(),
+            queixa: None,
+            pressao: None,
+            frequencia: None,
+            temperatura: None,
+            saturacao: None,
+            peso: None,
+            altura: None,
+            alergias: None,
+            medicacoes: None,
+            risco: None,
+            atualizado_em: chrono::Local::now().naive_local(),
+        },
+    };
+    triagem.queixa = dados.queixa;
+    triagem.pressao = dados.pressao;
+    triagem.frequencia = dados.frequencia;
+    triagem.temperatura = dados.temperatura;
+    triagem.saturacao = dados.saturacao;
+    triagem.peso = dados.peso;
+    triagem.altura = dados.altura;
+    triagem.alergias = dados.alergias;
+    triagem.medicacoes = dados.medicacoes;
+    triagem.risco = dados.risco;
+    triagem.atualizado_em = chrono::Local::now().naive_local();
+    triagem.save(&db).await?;
+
+    Redirect::new("/recepcao/").into_response()
 }

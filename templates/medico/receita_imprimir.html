@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receituário — {{ paciente.nome }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 18mm 18mm 20mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: #0f172a;
+      background: #e2e8f0;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .barra-acoes {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
+    }
+
+    .barra-acoes .info {
+      font-size: 13px;
+      opacity: 0.9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .barra-acoes .botoes {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      appearance: none;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-imprimir {
+      background: #059669;
+      color: #ffffff;
+    }
+
+    .btn-imprimir:hover {
+      background: #047857;
+    }
+
+    .btn-fechar {
+      background: #334155;
+      color: #f8fafc;
+    }
+
+    .btn-fechar:hover {
+      background: #475569;
+    }
+
+    .folha {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 20px auto;
+      padding: 18mm 18mm 20mm;
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .cabecalho {
+      text-align: center;
+      padding-bottom: 14px;
+      border-bottom: 2px solid #0c5ae1;
+      margin-bottom: 22px;
+    }
+
+    .cabecalho .clinica {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      color: #0c5ae1;
+      letter-spacing: -0.02em;
+    }
+
+    .cabecalho .endereco {
+      margin: 4px 0 0;
+      font-size: 11px;
+      color: #475569;
+      line-height: 1.45;
+    }
+
+    .titulo {
+      margin: 0 0 18px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .dados-paciente {
+      margin-bottom: 22px;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #f8fafc;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .dados-paciente p {
+      margin: 0;
+    }
+
+    .lista-receitas {
+      margin: 0;
+      padding-left: 22px;
+      font-size: 13.5px;
+      line-height: 1.55;
+      flex: 1;
+    }
+
+    .lista-receitas li {
+      margin-bottom: 16px;
+      break-inside: avoid;
+    }
+
+    .medicamento {
+      display: block;
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .posologia {
+      margin: 0;
+      white-space: pre-line;
+      color: #1e293b;
+    }
+
+    .assinatura {
+      margin-top: 56px;
+      text-align: center;
+      font-size: 12px;
+      color: #334155;
+      break-inside: avoid;
+    }
+
+    .assinatura .linha {
+      width: 240px;
+      margin: 0 auto 8px;
+      border-top: 1px solid #0f172a;
+    }
+
+    .assinatura p {
+      margin: 2px 0;
+    }
+
+    .assinatura .nome {
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    .rodape {
+      margin-top: 26px;
+      padding-top: 10px;
+      border-top: 1px solid #e2e8f0;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .folha {
+        width: auto;
+        min-height: calc(297mm - 38mm);
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="barra-acoes no-print">
+    <span class="info">Receituário — {{ paciente.nome }}</span>
+    <div class="botoes">
+      <button type="button" class="btn btn-imprimir" onclick="window.print()">Imprimir</button>
+      <button type="button" class="btn btn-fechar" onclick="fecharAba()">Fechar</button>
+    </div>
+  </div>
+
+  <main class="folha">
+    <header class="cabecalho">
+      <p class="clinica">Clínica Dr. João Mansano — MedFlow</p>
+      <p class="endereco">
+        Rua Exemplo, 123 — Centro — São Paulo/SP — CEP 00000-000<br />
+        Telefone (11) 0000-0000 • CNPJ 00.000.000/0001-00
+      </p>
+    </header>
+
+    <h1 class="titulo">Receituário</h1>
+    <!--ADICIONE MAIS INFORMACOES DO PASSIENTE CASO SE JA VIAVEL-->
+    <section class="dados-paciente">
+      <p><strong>Paciente:</strong> {{ paciente.nome }}</p>
+      <p><strong>Data de nascimento:</strong> {{ nascimento }}</p>
+    </section>
+
+    <ol class="lista-receitas">
+      {% for r in receitas %}
+      <li>
+        <span class="medicamento">{{ r.medicamento }}</span>
+        <p class="posologia">{{ r.posologia }}</p>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <section class="assinatura">
+      <div class="linha"></div>
+      <p class="nome">{{ medico.nome }}</p>
+      <p>{{ medico.especialidade }} • {{ medico.crm }}</p>
+      <p>Emitida em {{ emitida_em.format("%d/%m/%Y às %H:%M") }}</p>
+    </section>
+
+    <footer class="rodape">
+      MedFlow • documento gerado automaticamente
+    </footer>
+  </main>
+
+  <script>
+    function fecharAba() {
+      window.close();
+      // se o navegador não deixou fechar (aba aberta direto), volta para a tela anterior
+      setTimeout(() => history.back(), 100);
+    }
+
+    // abre a janela de impressão do navegador automaticamente (sem baixar arquivo)
+    window.addEventListener('load', () => {
+      setTimeout(() => window.print(), 150);
+    });
+  </script>
+</body>
+</html>

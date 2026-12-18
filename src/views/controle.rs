@@ -6,6 +6,7 @@ use cot::html::Html;
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::auth::db::DatabaseUser;
+use cot::common_types::Password;
 use crate::models::{Funcao, Medico, Perfil};
 
 #[derive(Debug, Template)]
@@ -45,8 +46,8 @@ pub async fn medicos_page(auth: Auth, db: Database) -> cot::Result<Response> {
 // ================= ACESSOS (funções de cada login) =================
 
 // os checkboxes marcados viram nomes de função (o desmarcado não é enviado → None)
-pub fn marcadas(admin: &Option<String>, gerente: &Option<String>, recepcionista: &Option<String>) -> Vec<&'static str> {
-    [(admin, "Admin"), (gerente, "Gerente"), (recepcionista, "Recepcionista")]
+pub fn marcadas(admin: &Option<String>, gerente: &Option<String>, recepcionista: &Option<String>, chamados: &Option<String>) -> Vec<&'static str> {
+    [(admin, "Admin"), (gerente, "Gerente"), (recepcionista, "Recepcionista"), (chamados, "Chamados")]
         .into_iter()
         .filter(|(marcado, _)| marcado.is_some())
         .map(|(_, nome)| nome)
@@ -116,9 +117,12 @@ pub struct AcessoForm {
     admin: Option<String>,
     gerente: Option<String>,
     recepcionista: Option<String>,
+    chamados: Option<String>,
     medico: Option<String>, // checkbox "Médico"
     crm: Option<String>,
     especialidade: Option<String>,
+    senha: Option<Password>, // vazio = não troca a senha
+    confirmar_senha: Option<Password>,
 }
 
 // GET /controle/acessos/
@@ -139,10 +143,19 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
     let FormResult::Ok(dados) = form else {
         return tela_acessos(&auth, &db, Some("Escolha o usuário.".into())).await;
     };
-    if DatabaseUser::get_by_username(&db, &dados.username).await?.is_none() {
+    let Some(mut conta) = DatabaseUser::get_by_username(&db, &dados.username).await? else {
         return tela_acessos(&auth, &db, Some("Usuário não encontrado.".into())).await;
+    };
+    // nova senha (opcional): confere antes de gravar qualquer coisa, mesmas regras do /cadastro/
+    if let Some(senha) = &dados.senha {
+        if senha.as_str().chars().count() < 8 {
+            return tela_acessos(&auth, &db, Some("A senha precisa ter pelo menos 8 caracteres.".into())).await;
+        }
+        if dados.confirmar_senha.as_ref().map(|c| c.as_str()) != Some(senha.as_str()) {
+            return tela_acessos(&auth, &db, Some("As senhas não conferem.".into())).await;
+        }
     }
-    let escolhidas = marcadas(&dados.admin, &dados.gerente, &dados.recepcionista);
+    let escolhidas = marcadas(&dados.admin, &dados.gerente, &dados.recepcionista, &dados.chamados);
     // não deixa o admin tirar o próprio Admin e ficar trancado para fora das Configurações
     if dados.username == u.nome && !escolhidas.contains(&"Admin") {
         return tela_acessos(&auth, &db, Some("Você não pode tirar a função Admin de si mesmo.".into())).await;
@@ -204,5 +217,13 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
     });
     perfil.nome = dados.nome;
     perfil.save(&db).await?;
+    // ≈ user.set_password(...); user.save()
+    if let Some(senha) = &dados.senha {
+        conta.set_password(senha);
+        conta.save(&db).await?;
+        if conta.username() == u.nome {
+            auth.login(Box::new(conta)).await?; // a própria senha: renova a sessão (≈ update_session_auth_hash)
+        }
+    }
     Redirect::new("/controle/acessos/").into_response()
 }

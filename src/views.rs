@@ -4,18 +4,21 @@ use cot::response::{IntoResponse, Redirect, Response};
 use crate::models::{Agendamento, Funcao, Medico, Paciente, Perfil};
 pub mod auth;
 pub mod controle;
-pub mod gestao;
+pub mod recepcao;
 pub mod medico;
 pub mod paciente;
+pub mod financeiro;
 
 // ================= PERMISSÕES =================
 // Quem entra em cada área (≈ permissões do Django). Área nova (ex.: financeiro) = uma
 // constante aqui + `if !u.pode(AREA)` nas views dela. Basta UMA função da pessoa estar na lista.
 pub const AGENDA: &[&str] = &["Admin", "Gerente", "Recepcionista"]; // agenda do dia, agendamentos
-pub const PACIENTES: &[&str] = &["Recepcionista", "Médico"]; // lista e ficha (o médico só vê os dele)
+pub const PACIENTES: &[&str] = &["Recepcionista", "Médico"]; // lista e ficha com histórico (todos os pacientes)
 pub const RECEPCAO: &[&str] = &["Recepcionista"]; // vê todos os pacientes, cadastra e edita o cadastro
 pub const PEP: &[&str] = &["Médico"]; // fila e prontuário (só o próprio)
 pub const CONFIGURACOES: &[&str] = &["Admin"]; // acessos, funções, médicos
+pub const FINANCEIRO: &[&str] = &["Gerente"]; // caixa e repasses (Admin entra pelo pode())
+pub const CHAMADOS: &[&str] = &["Chamados", "Recepcionista"]; // tela de chamados (Admin entra pelo pode())
 
 // ≈ request.user já com os grupos carregados
 #[derive(Debug)]
@@ -32,6 +35,8 @@ impl Usuario {
         self.admin() || self.funcoes.iter().any(|f| area.contains(&f.as_str()))
     }
     pub fn admin(&self) -> bool { self.funcoes.iter().any(|f| f == "Admin") }
+    // a função Médico em si (sem o "Admin vê tudo"): reimprimir receita é só do médico
+    pub fn e_medico(&self) -> bool { self.funcoes.iter().any(|f| f == "Médico") }
 
     // atalhos para os templates (menu lateral e botões): só escondem links, quem barra é a view
     pub fn ve_agenda(&self) -> bool { self.pode(AGENDA) }
@@ -39,17 +44,24 @@ impl Usuario {
     pub fn recepcao(&self) -> bool { self.pode(RECEPCAO) }
     pub fn ve_pep(&self) -> bool { self.pode(PEP) }
     pub fn ve_configuracoes(&self) -> bool { self.pode(CONFIGURACOES) }
+    pub fn ve_financeiro(&self) -> bool { self.pode(FINANCEIRO) }
+    pub fn ve_chamados(&self) -> bool { self.pode(CHAMADOS) }
+    // só tem a função Chamados (modo TV, sem barra lateral)
+    pub fn so_chamados(&self) -> bool { self.funcoes.len() == 1 && self.funcoes[0] == "Chamados" }
 
     // primeira área que a pessoa pode abrir: usada depois do login e quando o acesso é negado
+    // médico começa no PEP (mesmo que também seja recepção/gerente); Admin sem médico ligado começa na recepção
     pub fn inicio(&self) -> &'static str {
-        if self.pode(AGENDA) {
-            "/gestao/"
-        } else if self.pode(PEP) {
+        if self.e_medico() {
             "/medico/"
+        } else if self.pode(AGENDA) {
+            "/recepcao/"
         } else if self.pode(PACIENTES) {
-            "/gestao/pacientes/"
+            "/recepcao/pacientes/"
         } else if self.pode(CONFIGURACOES) {
             "/controle/"
+        } else if self.pode(CHAMADOS) {
+            "/recepcao/chamados/"
         } else {
             "/sair/" // sem função nenhuma (ou sem login): volta para o login
         }
@@ -99,17 +111,6 @@ pub async fn medico_logado(u: &Usuario, db: &Database) -> cot::Result<Option<Med
 pub async fn atende(db: &Database, medico: &Medico, paciente: &Paciente) -> cot::Result<bool> {
     let dele = query!(Agendamento, $paciente == paciente && $medico == medico).all(db).await?;
     Ok(dele.iter().any(|a| a.status != "Cancelado"))
-}
-
-// pode ver a ficha, o SOAP e os documentos desse paciente? recepção: todos; médico: só os seus
-pub async fn ve_paciente(u: &Usuario, db: &Database, paciente: &Paciente) -> cot::Result<bool> {
-    if u.pode(RECEPCAO) {
-        return Ok(true);
-    }
-    match medico_logado(u, db).await? {
-        Some(m) => atende(db, &m, paciente).await,
-        None => Ok(false),
-    }
 }
 
 // pode escrever SOAP/receita ou mudar o status desta consulta? só o médico dela

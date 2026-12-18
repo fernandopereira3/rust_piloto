@@ -1,15 +1,13 @@
 use cot::Template;
-use cot::Body;
-use crate::documentos::{documento_timbrado, paragrafo, MIME_DOCX};
 use cot::auth::Auth;
 use cot::error::NotFound;
 use cot::html::Html;
 use cot::response::{IntoResponse, Redirect, Response};
-use super::gestao::{montar_linhas, LinhaAgenda};
+use super::recepcao::{montar_linhas, triagem_da_consulta, LinhaAgenda};
 use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::request::extractors::{Path, RequestForm};
-use crate::models::{Agendamento, Medico, Paciente, Prontuario, Receita};
+use crate::models::{Agendamento, Medico, Paciente, Prontuario, Receita, Triagem};
 
 
 #[derive(Template)]
@@ -19,10 +17,13 @@ struct MedicoTemplate {
     medico: Option<Medico>,     // None = ainda não escolheu
     fila: Vec<LinhaAgenda>,     // consultas de hoje desse médico
     proximo: Option<String>,    // código do 1º "Na recepção" (botão Solicitar Próximo)
+    em_triagem: bool,           // há paciente em triagem (não pode ser chamado ainda)
     atual: Option<LinhaAgenda>, // quem está no consultório ou sendo chamado
     usuario: super::Usuario,
     prontuario: Option<Prontuario>, // se o paciente atual tiver prontuário, mostra o link
+    triagem: Option<Triagem>,       // triagem preenchida pela recepção para o paciente atual
     receitas: Vec<Receita>,         // receitas já emitidas na consulta atual
+    com_receita: Vec<String>,       // códigos das consultas da fila que têm receita (botão Imprimir)
 }
 
 // GET /medico/  → abre o PEP do médico ligado a este login
@@ -36,7 +37,7 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     }
     // Admin sem médico ligado escolhe qual PEP abrir; quem é só Médico e não está ligado vê o aviso
     let medicos = if u.admin() { Medico::objects().all(&db).await? } else { vec![] };
-    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, atual: None, usuario: u, prontuario: None, receitas: vec![] }.render()?).into_response()
+    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, em_triagem: false, atual: None, usuario: u, prontuario: None, triagem: None, receitas: vec![], com_receita: vec![] }.render()?).into_response()
 }
 
 // GET /medico/{codigo}/  → PEP desse médico, com a fila de hoje
@@ -64,9 +65,14 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
     let fila = montar_linhas(do_dia, &pacientes, std::slice::from_ref(&medico));
 
     let proximo = fila.iter().find(|a| a.status == "Na recepção").map(|a| a.codigo.clone());
+    let em_triagem = fila.iter().any(|a| a.status == "Em triagem");
     let atual = fila.iter().find(|a| a.status == "Em Atendimento" || a.status == "Solicitado à Recepção").cloned();
-        let prontuario = match &atual {
+    let prontuario = match &atual {
         Some(a) => prontuario_da_consulta(&db, &a.codigo).await?,
+        None => None,
+    };
+    let triagem = match &atual {
+        Some(a) => triagem_da_consulta(&db, &a.codigo).await?,
         None => None,
     };
     // o <select> "Atendendo como" só mostra ele mesmo; para o Admin, todos
@@ -75,7 +81,14 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
         Some(a) => receitas_da_consulta(&db, &a.codigo).await?,
         None => vec![],
     };
-    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, atual, usuario: u, prontuario, receitas }.render()?).into_response()
+    // shortcut: uma query por consulta da fila; se a fila ficar grande, buscar as receitas do dia numa query só
+    let mut com_receita = Vec::new();
+    for a in &fila {
+        if !receitas_da_consulta(&db, &a.codigo).await?.is_empty() {
+            com_receita.push(a.codigo.clone());
+        }
+    }
+    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, em_triagem, atual, usuario: u, prontuario, triagem, receitas, com_receita }.render()?).into_response()
 }
 
 // ≈ Prontuario.objects.filter(agendamento__codigo=codigo).first()
@@ -106,8 +119,9 @@ pub async fn salvar_prontuario(auth: Auth, db: Database, Path(codigo): Path<Stri
     let Some(agendamento) = query!(Agendamento, $codigo == codigo.clone()).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
     };
-    // só o médico da consulta escreve nela (≈ has_object_permission)
-    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
+    // só o médico da consulta escreve nela (≈ has_object_permission), e só antes de finalizar:
+    // consulta "Atendido" fica travada (SOAP e receita), igual ao agendamento
+    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? || agendamento.status == "Atendido" {
         return super::negado(&u);
     }
     let FormResult::Ok(dados) = form else {
@@ -171,8 +185,9 @@ pub async fn emitir_receita(auth: Auth, db: Database, Path(codigo): Path<String>
     let Some(agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
     };
-    // só o médico da consulta escreve nela (≈ has_object_permission)
-    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? {
+    // só o médico da consulta escreve nela (≈ has_object_permission), e só antes de finalizar:
+    // consulta "Atendido" fica travada (SOAP e receita), igual ao agendamento
+    if !super::e_medico_da_consulta(&u, &db, &agendamento).await? || agendamento.status == "Atendido" {
         return super::negado(&u);
     }
     let FormResult::Ok(dados) = form else {
@@ -196,14 +211,24 @@ pub async fn emitir_receita(auth: Auth, db: Database, Path(codigo): Path<String>
     Redirect::new(format!("/medico/{}/", medico.codigo)).into_response()
 }
 
+#[derive(Template)]
+#[template(path = "medico/receita_imprimir.html")]
+struct ReceitaImprimirTemplate {
+    paciente: Paciente,
+    nascimento: String,
+    medico: Medico,
+    receitas: Vec<Receita>,
+    emitida_em: chrono::NaiveDateTime,
+}
+
 // GET /medico/consulta/{codigo}/receita/  (codigo = do agendamento)
-// Um documento por consulta com todas as receitas dela, um remédio por linha.
-// ≈ gerar_documento_boletim() do SisUni: devolve o .docx no timbrado, sem converter para PDF
+// Um receituário HTML pronto para impressão direta no navegador (window.print()), sem baixar arquivo.
 pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
-    if !u.pode(super::PACIENTES) {
+    // SÓ o médico imprime/reimprime receita (nem recepção nem Admin): precisa de um Medico ligado ao login
+    let Some(medico_logado) = super::medico_logado(&u, &db).await? else {
         return super::negado(&u);
-    }
+    };
     let Some(agendamento) = query!(Agendamento, $codigo == codigo.clone()).get(&db).await? else {
         return Err(NotFound::with_message("Consulta não encontrada").into());
     };
@@ -221,8 +246,8 @@ pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<Stri
     ) else {
         return Err(NotFound::with_message("Paciente ou médico não encontrado").into());
     };
-    // reimprimir: a recepção, de qualquer paciente; o médico, só dos pacientes dele (de qualquer médico)
-    if !super::ve_paciente(&u, &db, &paciente).await? {
+    // o médico reimprime só dos pacientes dele (receitas de qualquer médico desses pacientes)
+    if !super::atende(&db, &medico_logado, &paciente).await? {
         return super::negado(&u);
     }
 
@@ -230,34 +255,10 @@ pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<Stri
         Some(d) => d.format("%d/%m/%Y").to_string(),
         None => "não informada".to_string(),
     };
-    // (texto, negrito, tamanho em pt, centralizado)
-    let mut corpo = vec![
-        paragrafo("RECEITUÁRIO", true, 14, true),
-        paragrafo(&format!("Paciente: {}", paciente.nome), false, 11, false),
-        paragrafo(&format!("Data de nascimento: {nascimento}"), false, 11, false),
-        paragrafo("", false, 11, false),
-    ];
-    // ≈ for i, r in enumerate(receitas, start=1)
-    for (i, r) in receitas.iter().enumerate() {
-        corpo.push(paragrafo(&format!("{}. {}", i + 1, r.medicamento), true, 12, false));
-        corpo.push(paragrafo(&r.posologia, false, 11, false));
-    }
-    corpo.extend([
-        paragrafo("\n\n\n", false, 11, false), // espaço para a assinatura
-        paragrafo("________________________________________", false, 11, true),
-        paragrafo(&medico.nome, false, 10, true),
-        paragrafo(&format!("{} • {}", medico.especialidade, medico.crm), false, 10, true), // o crm já vem com "CRM-SP"
-        paragrafo(&format!("Emitida em {}", emitida_em.format("%d/%m/%Y às %H:%M")), false, 10, true),
-    ]);
-    let corpo = corpo.concat();
-    let docx = documento_timbrado(&corpo).map_err(cot::Error::internal)?;
 
-    // só ASCII no nome: com acento ("Otávio") o cabeçalho HTTP fica inválido e é descartado
-    let nome = format!("RECEITA_{}.docx", emitida_em.format("%d-%m-%Y_%H%M"));
-    // inline (≈ as_attachment=False): o navegador decide se abre ou pergunta
-    Body::fixed(docx)
-        .with_header("content-type", MIME_DOCX)
-        .with_header("content-disposition", format!("inline; filename=\"{nome}\""))
-        .into_response()
+    Html::new(
+        ReceitaImprimirTemplate { paciente, nascimento, medico, receitas, emitida_em }.render()?
+    )
+    .into_response()
 }
 

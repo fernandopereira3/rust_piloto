@@ -5,13 +5,13 @@
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="space-y-1">
+          <a href="/recepcao/pacientes/#busca" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
+          </a>
           <h1 class="font-extrabold text-lg sm:text-xl">{{ paciente.nome }}</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Ficha do paciente.</p>
         </div>
-        <a href="/gestao/pacientes/#busca" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
-        </a>
       </div>
 
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-col sm:flex-row gap-5">
@@ -44,14 +44,24 @@
       </dl>
       {# no celular fica embaixo, à direita; no computador, no canto de cima à direita #}
       {% if usuario.recepcao() %}
-      <a href="/gestao/pacientes/{{ paciente.codigo }}/" class="shrink-0 self-end sm:self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+      <button type="button" onclick="document.getElementById('modalEditar').showModal()" class="shrink-0 self-end sm:self-start inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</button>
       {% endif %}
       </div>
+
+      {% if usuario.recepcao() %}
+      <dialog id="modalEditar" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xl backdrop:bg-slate-900/50">
+        <div class="flex items-center justify-between gap-2 px-5 pt-5">
+          <h3 class="font-bold text-base">Editar paciente</h3>
+          <button type="button" onclick="document.getElementById('modalEditar').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+{% include "recepcao/_form_paciente_editar.html" %}
+      </dialog>
+      {% endif %}
 
       {# histórico: a view já manda do mais recente para o mais antigo #}
       <div class="flex items-center justify-between gap-3">
         <h2 class="font-extrabold text-base">Consultas</h2>
-        {% if usuario.ve_agenda() %}<a href="/gestao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Agendar</a>{% endif %}
+        {% if usuario.ve_agenda() %}<a href="/recepcao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Agendar</a>{% endif %}
       </div>
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
@@ -72,13 +82,29 @@
               <td class="py-3 px-4">{{ a.medico.nome }} <span class="text-xs text-slate-500">({{ a.medico.especialidade }})</span></td>
               <td class="py-3 px-4">{% if let Some(v) = a.observacao %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4 font-semibold">{{ a.status }}</td>
-              <td class="py-3 px-4 text-right">{% if usuario.ve_agenda() %}<a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
+              <td class="py-3 px-4 text-right">{# consulta atendida não muda mais #}{% if usuario.ve_agenda() && a.status != "Atendido" %}<a href="/recepcao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
             </tr>
-            {% if c.prontuario.is_some() || !c.receitas.is_empty() %}
-            <!-- o que o médico registrou nesta consulta (models Prontuario e Receita) -->
+            {% if c.triagem.is_some() || c.prontuario.is_some() || !c.receitas.is_empty() %}
+            <!-- o que foi registrado nesta consulta (models Triagem, Prontuario e Receita) -->
             <tr class="bg-slate-50/60 dark:bg-slate-800/30">
               <td colspan="5" class="px-4 pb-4 pt-1">
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+                  {% if let Some(t) = c.triagem %}
+                  <div class="lg:col-span-2 p-3 rounded-xl bg-violet-50/60 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/60 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <p class="font-bold text-violet-700 dark:text-violet-300">Triagem <span class="font-normal text-slate-500 dark:text-slate-400">• salva em {{ t.atualizado_em.format("%d/%m/%Y %H:%M") }}</span></p>
+                      {% if let Some(r) = t.risco %}
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% match r.as_str() %}{% when "Urgente" %}bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300{% when "Prioridade" %}bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300{% else %}bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300{% endmatch %}">Risco: {{ r }}</span>
+                      {% endif %}
+                    </div>
+                    {% if let Some(v) = t.queixa %}<p class="whitespace-pre-line"><span class="font-bold">Queixa:</span> {{ v }}</p>{% endif %}
+                    {% if t.pressao.is_some() || t.frequencia.is_some() || t.temperatura.is_some() || t.saturacao.is_some() || t.peso.is_some() || t.altura.is_some() %}
+                    <p class="text-slate-600 dark:text-slate-300">{% if let Some(v) = t.pressao %}<strong>PA:</strong> {{ v }} {% endif %}{% if let Some(v) = t.frequencia %}<strong>FC:</strong> {{ v }} {% endif %}{% if let Some(v) = t.temperatura %}<strong>Temp:</strong> {{ v }} {% endif %}{% if let Some(v) = t.saturacao %}<strong>SpO₂:</strong> {{ v }} {% endif %}{% if let Some(v) = t.peso %}<strong>Peso:</strong> {{ v }} {% endif %}{% if let Some(v) = t.altura %}<strong>Altura:</strong> {{ v }}{% endif %}</p>
+                    {% endif %}
+                    {% if let Some(v) = t.alergias %}<p class="whitespace-pre-line text-red-700 dark:text-red-300"><span class="font-bold">Alergias:</span> {{ v }}</p>{% endif %}
+                    {% if let Some(v) = t.medicacoes %}<p class="whitespace-pre-line"><span class="font-bold">Medicações:</span> {{ v }}</p>{% endif %}
+                  </div>
+                  {% endif %}
                   {% if let Some(p) = c.prontuario %}
                   <div class="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5">
                     <p class="font-bold text-slate-500 dark:text-slate-400">SOAP <span class="font-normal">• salvo em {{ p.atualizado_em.format("%d/%m/%Y %H:%M") }}</span></p>
@@ -93,7 +119,7 @@
                   <div class="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/60 space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                       <p class="font-bold text-slate-500 dark:text-slate-400">Receita ({{ c.receitas.len() }})</p>
-                      <a href="/medico/consulta/{{ a.codigo }}/receita/" class="font-bold text-emerald-600 hover:underline">Documento</a>
+                      {% if pode_imprimir %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
                     </div>
                     <ol class="list-decimal pl-4 space-y-1">
                       {% for r in c.receitas %}

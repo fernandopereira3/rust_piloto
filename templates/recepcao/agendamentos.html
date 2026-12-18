@@ -5,13 +5,13 @@
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="space-y-1">
+          <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Recepção
+          </a>
           <h1 class="font-extrabold text-lg sm:text-xl">Agendamentos</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Marque consultas entre pacientes e médicos.</p>
         </div>
-        <a href="/gestao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
-          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Gestão
-        </a>
       </div>
 
       {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
@@ -20,9 +20,9 @@
       {% endif %}
 
       <!-- Formulário: os name="..." precisam ser iguais aos campos do AgendamentoForm -->
-      <form method="post" action="/gestao/agendamentos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <form method="post" action="/recepcao/agendamentos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {# campos compartilhados com a tela de edição (≈ {% include %} do Django) #}
-        {% include "gestao/_campos_agendamento.html" %}
+        {% include "recepcao/_campos_agendamento.html" %}
 
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
           <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
@@ -53,14 +53,16 @@
               <td class="py-3 px-4">{{ a.medico.nome }}</td>
               <td class="py-3 px-4">{% if let Some(v) = a.observacao %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">
-                {# mudar o status é um POST (muda dados); o onchange envia sozinho, sem botão #}
-                <form method="post" action="/gestao/agendamentos/{{ a.codigo }}/status/">
+                {# mudar o status é um POST (muda dados); o onchange envia sozinho, sem botão. Atendido não muda mais #}
+                {% if a.status == "Atendido" %}<span class="text-xs font-semibold">Atendido</span>{% else %}
+                <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
                   <select name="status" onchange="this.form.requestSubmit()" aria-label="Status do agendamento" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold">
                     {% for s in status_opcoes %}<option{% if a.status.as_str() == *s %} selected{% endif %}>{{ s }}</option>{% endfor %}
                   </select>
                 </form>
+                {% endif %}
               </td>
-              <td class="py-3 px-4 text-right no-underline"><a href="/gestao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a></td>
+              <td class="py-3 px-4 text-right no-underline">{% if a.status != "Atendido" %}<a href="/recepcao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
             </tr>
             {% else %}
             <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum agendamento ainda.</td></tr>

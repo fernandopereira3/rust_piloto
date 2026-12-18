@@ -46,10 +46,13 @@
             <li class="p-3 rounded-xl border {% if let Some(at) = atual %}{% if at.codigo == a.codigo %}border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% if a.status == "Cancelado" %} opacity-50{% endif %}">
               <div class="flex items-center justify-between gap-2 mb-1">
                 <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{{ a.data_hora.format("%H:%M") }}</span>
-                {% include "gestao/_status.html" %}
+                {% include "recepcao/_status.html" %}
               </div>
-              <a href="/gestao/pacientes/{{ a.paciente.codigo }}/ficha/" class="block font-bold text-xs truncate hover:underline">{{ a.paciente.nome }}</a>
+              <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/ficha/" class="block font-bold text-xs truncate hover:underline">{{ a.paciente.nome }}</a>
               <p class="text-[11px] text-slate-500 truncate">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}{% if let Some(o) = a.observacao %} • {{ o }}{% endif %}</p>
+              {% if com_receita.contains(a.codigo) %}
+              {% if usuario.e_medico() %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
+              {% endif %}
             </li>
             {% else %}
             <li class="text-xs text-slate-500 text-center py-6">Nenhuma consulta hoje.</li>
@@ -65,7 +68,7 @@
                 {% if let Some(a) = atual %}
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="font-extrabold text-base sm:text-lg">{{ a.paciente.nome }}</h3>
-                  {% include "gestao/_status.html" %}
+                  {% include "recepcao/_status.html" %}
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {{ a.data_hora.format("%H:%M") }}{% if let Some(i) = a.paciente.idade() %} • {{ i }}{% endif %} • {{ a.paciente.telefone }} • {% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}
@@ -76,7 +79,7 @@
                 {% else %}
                 <h3 class="font-extrabold text-base sm:text-lg">Nenhum paciente no consultório</h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  {% if proximo.is_some() %}Há paciente na recepção: solicite o próximo.{% else %}Ninguém fez check-in ainda.{% endif %}
+                  {% if proximo.is_some() %}Há paciente na recepção: solicite o próximo.{% else if em_triagem %}Há paciente em triagem — aguarde a liberação pela recepção.{% else %}Ninguém fez check-in ainda.{% endif %}
                 </p>
                 {% endif %}
               </div>
@@ -86,7 +89,7 @@
                 {% if let Some(a) = atual %}
                 {# também em "Solicitado à Recepção": se o paciente entrou sem a recepção encaminhar, o médico não fica preso #}
                 {% if a.status == "Em Atendimento" || a.status == "Solicitado à Recepção" %}
-                <form method="post" action="/gestao/agendamentos/{{ a.codigo }}/status/">
+                <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
                   <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
                   <button name="status" value="Atendido" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
                     <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Finalizar Consulta
@@ -94,7 +97,7 @@
                 </form>
                 {% endif %}
                 {% else if let Some(p) = proximo %}
-                <form method="post" action="/gestao/agendamentos/{{ p }}/status/">
+                <form method="post" action="/recepcao/agendamentos/{{ p }}/status/">
                   <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
                   <button name="status" value="Solicitado à Recepção" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
                     <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Solicitar Próximo
@@ -113,8 +116,40 @@
           </div>
 
           {% if let Some(a) = atual %}
+          {% if let Some(t) = triagem %}
+          <!-- Triagem preenchida pela recepção -->
+          <div class="rounded-2xl bg-violet-50/70 dark:bg-violet-950/30 border border-violet-200 dark:border-violet-900/60 p-4 sm:p-5 shadow-sm space-y-3 text-xs min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="clipboard-plus" class="w-4 h-4 text-violet-600 dark:text-violet-400 shrink-0"></i>
+                <h3 class="font-bold text-sm text-violet-900 dark:text-violet-200">Triagem</h3>
+                <span class="text-[11px] text-slate-500 dark:text-slate-400">• salva às {{ t.atualizado_em.format("%H:%M") }}</span>
+              </div>
+              {% if let Some(r) = t.risco %}
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {% match r.as_str() %}{% when "Urgente" %}bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300{% when "Prioridade" %}bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300{% else %}bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300{% endmatch %}">Risco: {{ r }}</span>
+              {% endif %}
+            </div>
+            {% if let Some(v) = t.queixa %}
+            <p class="whitespace-pre-line"><span class="font-bold">Queixa:</span> {{ v }}</p>
+            {% endif %}
+            {% if t.pressao.is_some() || t.frequencia.is_some() || t.temperatura.is_some() || t.saturacao.is_some() || t.peso.is_some() || t.altura.is_some() %}
+            <div class="flex flex-wrap gap-2">
+              {% if let Some(v) = t.pressao %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>PA:</strong> {{ v }}</span>{% endif %}
+              {% if let Some(v) = t.frequencia %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>FC:</strong> {{ v }}</span>{% endif %}
+              {% if let Some(v) = t.temperatura %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>Temp:</strong> {{ v }}</span>{% endif %}
+              {% if let Some(v) = t.saturacao %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>SpO₂:</strong> {{ v }}</span>{% endif %}
+              {% if let Some(v) = t.peso %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>Peso:</strong> {{ v }}</span>{% endif %}
+              {% if let Some(v) = t.altura %}<span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-violet-200/80 dark:border-violet-800/60"><strong>Altura:</strong> {{ v }}</span>{% endif %}
+            </div>
+            {% endif %}
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {% if let Some(v) = t.alergias %}<p class="whitespace-pre-line text-red-700 dark:text-red-300"><span class="font-bold">Alergias:</span> {{ v }}</p>{% endif %}
+              {% if let Some(v) = t.medicacoes %}<p class="whitespace-pre-line"><span class="font-bold">Medicações:</span> {{ v }}</p>{% endif %}
+            </div>
+          </div>
+          {% endif %}
           <!-- SOAP: grava no banco (model Prontuario, um por consulta) -->
-          <form method="post" action="/medico/prontuario/{{ a.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
+          <form id="formSoap" method="post" action="/medico/prontuario/{{ a.codigo }}/" data-sem-receita="{% if receitas.is_empty() %}1{% else %}0{% endif %}" onsubmit="confirmarSalvarProntuario(event)" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
             <div class="flex items-center gap-2.5 pb-3 border-b border-slate-200 dark:border-slate-800">
               <div class="p-2 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400">
                 <i data-lucide="file-text" class="w-5 h-5"></i>
@@ -148,6 +183,31 @@
               </button>
             </div>
           </form>
+
+          <!-- Confirmação ao salvar o prontuário (com alerta extra quando não há prescrição) -->
+          <dialog id="modalConfirmarSoap" class="w-[min(24rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+            <div class="p-5 space-y-4">
+              <div class="flex items-start gap-3">
+                <span id="soapModalIcone" class="w-9 h-9 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center">
+                  <i data-lucide="save" class="w-4 h-4"></i>
+                </span>
+                <div class="min-w-0">
+                  <h3 class="font-bold text-sm">Salvar prontuário?</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Confirme para gravar a evolução SOAP de <strong>{{ a.paciente.nome }}</strong>.</p>
+                </div>
+              </div>
+              <div id="avisoSemReceita" class="hidden rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                <p><strong>Prescrição vazia:</strong> nenhuma receita foi registrada nesta consulta. Está certo disso?</p>
+              </div>
+              <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onclick="document.getElementById('modalConfirmarSoap').close()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+                <button type="button" id="btnConfirmarSoap" onclick="enviarProntuarioConfirmado()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                  <i data-lucide="check" class="w-4 h-4"></i> <span id="textoConfirmarSoap">Confirmar e salvar</span>
+                </button>
+              </div>
+            </div>
+          </dialog>
 
           <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 min-w-0">
             <div class="flex items-center gap-2.5">
@@ -197,8 +257,8 @@
             <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400">Nesta consulta ({{ receitas.len() }})</h4>
-                {# um .docx no timbrado com todos os remédios abaixo, um por linha: o médico abre, imprime ou salva como PDF #}
-                <a href="/medico/consulta/{{ a.codigo }}/receita/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Documento da receita</a>
+                {# abre a receita em HTML A4 pronto para impressão direta (window.print()) #}
+                {% if usuario.e_medico() %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
               </div>
               <ul class="space-y-2">
                 {% for r in receitas %}
@@ -235,6 +295,33 @@
 {% endblock %}
 
 {% block scripts %}
+    // =========================================================
+    // CONFIRMAÇÃO AO SALVAR PRONTUÁRIO SOAP
+    // =========================================================
+    function confirmarSalvarProntuario(ev) {
+      ev.preventDefault();
+      const form = ev.target;
+      const semReceita = form.dataset.semReceita === '1';
+      const aviso = document.getElementById('avisoSemReceita');
+      const textoBtn = document.getElementById('textoConfirmarSoap');
+      const icone = document.getElementById('soapModalIcone');
+      if (aviso) aviso.classList.toggle('hidden', !semReceita);
+      if (textoBtn) textoBtn.textContent = semReceita ? 'Sim, salvar sem receita' : 'Confirmar e salvar';
+      if (icone) {
+        icone.className = semReceita
+          ? 'w-9 h-9 shrink-0 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center'
+          : 'w-9 h-9 shrink-0 rounded-xl bg-brand-50 dark:bg-brand-950/40 text-brand-600 dark:text-brand-400 flex items-center justify-center';
+      }
+      document.getElementById('modalConfirmarSoap').showModal();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function enviarProntuarioConfirmado() {
+      document.getElementById('modalConfirmarSoap').close();
+      // .submit() direto não dispara o evento onsubmit de novo
+      document.getElementById('formSoap').submit();
+    }
+
     // =========================================================
     // MODAL DA RECEITA: N linhas; cada uma vira um POST na rota
     // /medico/receita/{codigo}/ (a mesma do form antigo).
@@ -314,4 +401,10 @@
       }).join('');
     }
     function initView() {}
+
+    // check-in feito ou paciente encaminhado pela recepção: avisa o médico
+    vigiarAgenda({
+      'Na recepção': a => `${a.paciente} fez check-in`,
+      'Em Atendimento': a => `${a.paciente} está a caminho do consultório`,
+    });
 {% endblock %}

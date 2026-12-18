@@ -68,6 +68,7 @@ pub struct CadastroForm {
     admin: Option<String>,
     gerente: Option<String>,
     recepcionista: Option<String>,
+    chamados: Option<String>,
     // checkbox "Médico": marcado = cadastra o médico junto com o login (≈ UserForm + ProfileForm)
     medico: Option<String>,
     crm: Option<String>,
@@ -141,7 +142,7 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
     };
 
     // funções antes do usuário: se a escolha for inválida, nada é criado
-    let escolhidas = super::controle::marcadas(&dados.admin, &dados.gerente, &dados.recepcionista);
+    let escolhidas = super::controle::marcadas(&dados.admin, &dados.gerente, &dados.recepcionista, &dados.chamados);
     if let Err(erro) = super::controle::gravar_funcoes(&db, &dados.username, escolhidas, novo_medico).await? {
         return tela_cadastro(&db, Some(erro)).await;
     }
@@ -158,4 +159,56 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
 pub async fn sair(auth: Auth) -> cot::Result<Response> {
     auth.logout().await?;
     Redirect::new("/").into_response()
+}
+// ================= MINHA SENHA =================
+// ≈ PasswordChangeView do Django: qualquer pessoa logada troca a própria senha.
+// O form fica num modal do base_painel.html; a resposta volta para a página de onde veio
+// com ?senha=<código>, e o JS de lá mostra o aviso (e reabre o modal se deu erro).
+
+#[derive(Form)]
+pub struct SenhaForm {
+    senha_atual: Password,
+    senha: Password,
+    confirmar_senha: Password,
+    voltar: Option<String>, // location.pathname da página que abriu o modal
+}
+
+fn volta(u: &super::Usuario, voltar: Option<String>, codigo: &str) -> cot::Result<Response> {
+    // só caminho interno: evita redirecionar para outro site (//site.com)
+    let caminho = voltar.filter(|v| v.starts_with('/') && !v.starts_with("//") && !v.contains(['?', '\\']));
+    Redirect::new(format!("{}?senha={codigo}", caminho.as_deref().unwrap_or(u.inicio()))).into_response()
+}
+
+// GET /senha/: não há página; manda para a área da pessoa (o modal abre pelo menu)
+pub async fn senha_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    super::negado(&u)
+}
+
+// POST /senha/
+pub async fn senha_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<SenhaForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if u.funcoes.is_empty() {
+        return super::negado(&u); // sem login → /sair/
+    }
+    let FormResult::Ok(dados) = form else {
+        return volta(&u, None, "vazio");
+    };
+    let voltar = dados.voltar;
+    // confere a senha atual (≈ user.check_password): quem achar a tela aberta não troca sem saber a senha
+    let credenciais = DatabaseUserCredentials::new(u.nome.clone(), dados.senha_atual);
+    let Some(mut conta) = DatabaseUser::authenticate(&db, &credenciais).await? else {
+        return volta(&u, voltar, "atual");
+    };
+    if dados.senha.as_str().chars().count() < 8 {
+        return volta(&u, voltar, "curta");
+    }
+    if dados.senha.as_str() != dados.confirmar_senha.as_str() {
+        return volta(&u, voltar, "difere");
+    }
+    conta.set_password(&dados.senha);
+    conta.save(&db).await?;
+    // ≈ update_session_auth_hash: sem isto a sessão fica inválida e a pessoa é deslogada
+    auth.login(Box::new(conta)).await?;
+    volta(&u, voltar, "trocada")
 }

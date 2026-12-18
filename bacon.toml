@@ -1,5 +1,5 @@
 [jobs.serve]
-command = ["cargo", "run"]
+command = ["cargo", "run", "--", "-l", "0.0.0.0:8050"]
 background = false
 on_change_strategy = "kill_then_restart"
 watch = ["templates", "static"]

@@ -1,0 +1,26 @@
+{# alerta "Chamado do consultório" de uma consulta "Solicitado à Recepção" (variáveis: a = LinhaAgenda, voltar = para onde o botão volta).
+   Usado pela Agenda do Dia e pela tela de Chamados. #}
+        <div class="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border-2 border-amber-400 dark:border-amber-500/70 p-4 shadow-md flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-start gap-3 min-w-0">
+            <div class="w-10 h-10 shrink-0 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center animate-bounce motion-reduce:animate-none">
+              <i data-lucide="bell-ring" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-slate-950">Chamado do consultório</span>
+              <p class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white mt-1">
+                {{ a.medico.nome }} solicitou: <span class="text-amber-700 dark:text-amber-300">{{ a.paciente.nome }}</span>
+              </p>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                Horário {{ a.data_hora.format("%H:%M") }} • Convênio: <strong>{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</strong> — chame na sala de espera e encaminhe.
+              </p>
+            </div>
+          </div>
+          {% if usuario.ve_agenda() %}
+          <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
+            <input type="hidden" name="voltar" value="{{ voltar }}">
+            <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition">
+              <i data-lucide="user-check" class="w-4 h-4"></i> Confirmar encaminhamento
+            </button>
+          </form>
+          {% endif %}
+        </div>

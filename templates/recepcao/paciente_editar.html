@@ -1,0 +1,32 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Editar paciente{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <a href="/recepcao/pacientes/{{ paciente.codigo }}/ficha/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para a ficha
+          </a>
+          <h1 class="font-extrabold text-lg sm:text-xl">Editar paciente</h1>
+        </div>
+      </div>
+
+      {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+{% include "recepcao/_form_paciente_editar.html" %}
+      </div>
+
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
+    function renderView() {}
+    function initView() {}
+{% endblock %}
