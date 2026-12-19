@@ -12,6 +12,9 @@
           <h1 class="font-extrabold text-lg sm:text-xl">Agendamentos</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Marque consultas entre pacientes e médicos.</p>
         </div>
+        <button type="button" onclick="abrirModalAgendamento()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+          <i data-lucide="calendar-plus" class="w-4 h-4"></i> Novo agendamento
+        </button>
       </div>
 
       {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
@@ -19,35 +22,108 @@
         <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
       {% endif %}
 
-      <!-- Formulário: os name="..." precisam ser iguais aos campos do AgendamentoForm -->
-      <form method="post" action="/recepcao/agendamentos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {# campos compartilhados com a tela de edição (≈ {% include %} do Django) #}
-        {% include "recepcao/_campos_agendamento.html" %}
+      {# modal de novo agendamento: abre pelo botão "Novo agendamento"; os name="..." precisam ser iguais aos campos do AgendamentoForm #}
+      <style>
+        #modalAgendamento .campos-agendamento {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1rem;
+        }
+        @media (min-width: 640px) {
+          #modalAgendamento .campos-agendamento {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        /* sobrescreve o lg:col-span-4 do include compartilhado para não criar colunas extras no modal 2×2 */
+        #modalAgendamento .campos-agendamento > #paciente_info,
+        #modalAgendamento .campos-agendamento > #paciente_nao_achado {
+          grid-column: 1 / -1 !important;
+        }
+      </style>
+      <dialog id="modalAgendamento" class="overflow-visible w-[min(36rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xl backdrop:bg-slate-900/50">
+        <form method="post" action="/recepcao/agendamentos/" class="p-6 space-y-5">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-base">Novo agendamento</h3>
+            <button type="button" onclick="document.getElementById('modalAgendamento').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <div class="campos-agendamento">
+            {# campos compartilhados com a tela de edição (≈ {% include %} do Django) #}
+            {% include "recepcao/_campos_agendamento.html" %}
+          </div>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalAgendamento').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i> Agendar
+            </button>
+          </div>
+        </form>
+      </dialog>
 
-        <div class="sm:col-span-2 lg:col-span-4 flex justify-end">
-          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
-            <i data-lucide="calendar-plus" class="w-4 h-4"></i> Agendar
-          </button>
+      {# Agenda: busca, filtro por data/status e ordenação no navegador #}
+      {# se veio de ?paciente=<codigo> (Cadastrar e agendar / Agendar rápido), guarda os dados para pré-preencher o modal #}
+      {% if let Some(p) = paciente_pre %}
+      <div id="pacientePreSelecionado" hidden
+        data-codigo="{{ p.codigo }}"
+        data-nome="{{ p.nome }}"
+        data-telefone="{{ p.telefone }}"
+        data-nascimento="{% if let Some(d) = p.nascimento %}{{ d.format("%d/%m/%Y") }}{% endif %}"
+        data-convenio="{% if let Some(v) = p.convenio %}{{ v }}{% endif %}"
+        data-email="{% if let Some(v) = p.email %}{{ v }}{% endif %}"
+        data-cpf="{% if let Some(v) = p.cpf %}{{ v }}{% endif %}"></div>
+      {% endif %}
+
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-end gap-3">
+        <label class="flex-1 min-w-[200px] space-y-1 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Buscar atendimento</span>
+          <input id="buscaAgenda" type="search" placeholder="Paciente, médico ou observação..." autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-normal">
+        </label>
+        <div class="space-y-1 text-xs font-semibold">
+          <label for="filtroData" class="block text-slate-500 dark:text-slate-400">Data</label>
+          <div class="flex items-center gap-1.5">
+            <input id="filtroData" type="date" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+            <button type="button" onclick="filtrarHoje()" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition">Hoje</button>
+          </div>
         </div>
-      </form>
+        <label class="min-w-[160px] space-y-1 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Status</span>
+          <select id="filtroStatus" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+            <option value="">Todos os status</option>
+            {% for s in status_opcoes %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+          </select>
+        </label>
+        <label class="min-w-[200px] space-y-1 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Ordenar por</span>
+          <select id="ordemAgenda" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+            <option value="datahora:asc">Data/hora (mais antigas primeiro)</option>
+            <option value="datahora:desc">Data/hora (mais recentes primeiro)</option>
+            <option value="paciente:asc">Paciente (A → Z)</option>
+            <option value="paciente:desc">Paciente (Z → A)</option>
+            <option value="medico:asc">Médico (A → Z)</option>
+            <option value="status:asc">Status (A → Z)</option>
+          </select>
+        </label>
+        <div class="flex items-center gap-2 pb-1.5 ml-auto">
+          <button type="button" id="btnLimparFiltros" onclick="limparFiltrosAgenda()" hidden class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">Limpar</button>
+          <span id="contadorAgenda" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+        </div>
+      </div>
 
-      {# Agenda: a view já manda em ordem de data/hora #}
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th class="py-3 px-4">Data e hora</th>
-              <th class="py-3 px-4">Paciente</th>
-              <th class="py-3 px-4">Médico</th>
+              <th class="py-3 px-4"><button type="button" data-sort="datahora" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Data e hora <span class="sort-ind"></span></button></th>
+              <th class="py-3 px-4"><button type="button" data-sort="paciente" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Paciente <span class="sort-ind"></span></button></th>
+              <th class="py-3 px-4"><button type="button" data-sort="medico" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Médico <span class="sort-ind"></span></button></th>
               <th class="py-3 px-4">Observação</th>
-              <th class="py-3 px-4">Status</th>
+              <th class="py-3 px-4"><button type="button" data-sort="status" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Status <span class="sort-ind"></span></button></th>
               <th class="py-3 px-4"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody id="corpoAgenda" class="divide-y divide-slate-100 dark:divide-slate-800">
             {% for a in agendamentos %}
             {# cancelado fica apagado e riscado, mas continua na lista (histórico) #}
-            <tr{% if a.status == "Cancelado" %} class="opacity-50 line-through"{% endif %}>
+            <tr data-datahora="{{ a.data_hora.format("%Y-%m-%dT%H:%M") }}" data-paciente="{{ a.paciente.nome }}" data-medico="{{ a.medico.nome }}" data-status="{{ a.status }}" data-observacao="{% if let Some(v) = a.observacao %}{{ v }}{% endif %}" class="linha-agenda{% if a.status == "Cancelado" %} opacity-50 line-through{% endif %}">
               <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ a.data_hora.format("%d/%m/%Y %H:%M") }}</td>
               <td class="py-3 px-4">{{ a.paciente.nome }}</td>
               <td class="py-3 px-4">{{ a.medico.nome }}</td>
@@ -65,7 +141,7 @@
               <td class="py-3 px-4 text-right no-underline">{% if a.status != "Atendido" %}<a href="/recepcao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum agendamento ainda.</td></tr>
+            <tr id="vazioAgenda"><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum agendamento ainda.</td></tr>
             {% endfor %}
           </tbody>
         </table>
@@ -74,8 +150,148 @@
 {% endblock %}
 
 {% block scripts %}
-    // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
-    function renderView() {}
-    function initView() {}
+    function abrirModalAgendamento() {
+      const modal = document.getElementById('modalAgendamento');
+      if (!modal) return;
+      modal.showModal();
+      const input = document.getElementById('paciente_busca');
+      if (input) input.focus();
+    }
 
+    function filtrarHoje() {
+      const d = new Date();
+      const isoLocal = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const campo = document.getElementById('filtroData');
+      if (campo) {
+        campo.value = isoLocal;
+        atualizarAgenda();
+      }
+    }
+
+    function limparFiltrosAgenda() {
+      const busca = document.getElementById('buscaAgenda');
+      const data = document.getElementById('filtroData');
+      const filtro = document.getElementById('filtroStatus');
+      if (busca) busca.value = '';
+      if (data) data.value = '';
+      if (filtro) filtro.value = '';
+      atualizarAgenda();
+    }
+
+    const limpa = t => String(t || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+    function atualizarAgenda() {
+      const corpo = document.getElementById('corpoAgenda');
+      const busca = document.getElementById('buscaAgenda');
+      const data = document.getElementById('filtroData');
+      const filtro = document.getElementById('filtroStatus');
+      const ordem = document.getElementById('ordemAgenda');
+      const contador = document.getElementById('contadorAgenda');
+      const btnLimpar = document.getElementById('btnLimparFiltros');
+      if (!corpo || !ordem) return;
+
+      const termo = limpa(busca?.value || '');
+      const dataSel = data?.value || '';
+      const statusSel = filtro?.value || '';
+      if (btnLimpar) btnLimpar.hidden = !(termo || dataSel || statusSel);
+      const [campo, dir] = ordem.value.split(':');
+      const fator = dir === 'desc' ? -1 : 1;
+
+      const linhas = [...corpo.querySelectorAll('tr.linha-agenda')];
+      linhas.sort((a, b) => {
+        const va = limpa(a.dataset[campo]);
+        const vb = limpa(b.dataset[campo]);
+        return va.localeCompare(vb, 'pt-BR') * fator;
+      });
+
+      let visiveis = 0;
+      for (const tr of linhas) {
+        const textoLinha = limpa(`${tr.dataset.paciente} ${tr.dataset.medico} ${tr.dataset.observacao} ${tr.dataset.status} ${tr.cells[0]?.textContent || ''}`);
+        const bateTexto = !termo || textoLinha.includes(termo);
+        const bateData = !dataSel || (tr.dataset.datahora || '').slice(0, 10) === dataSel;
+        const bateStatus = !statusSel || tr.dataset.status === statusSel;
+        const mostrar = bateTexto && bateData && bateStatus;
+        tr.hidden = !mostrar;
+        if (mostrar) visiveis++;
+        corpo.appendChild(tr);
+      }
+
+      if (contador) {
+        contador.textContent = linhas.length === 0 ? '' : `${visiveis} de ${linhas.length}`;
+      }
+
+      let semResultado = document.getElementById('semResultadoAgenda');
+      if (linhas.length > 0 && visiveis === 0) {
+        if (!semResultado) {
+          semResultado = document.createElement('tr');
+          semResultado.id = 'semResultadoAgenda';
+          semResultado.innerHTML = '<td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum atendimento encontrado para os filtros atuais.</td>';
+          corpo.appendChild(semResultado);
+        }
+      } else if (semResultado) {
+        semResultado.remove();
+      }
+
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        const ind = btn.querySelector('.sort-ind');
+        if (!ind) return;
+        if (btn.dataset.sort === campo) ind.textContent = dir === 'asc' ? '↑' : '↓';
+        else ind.textContent = '';
+      });
+    }
+
+    function initView() {
+      const busca = document.getElementById('buscaAgenda');
+      const data = document.getElementById('filtroData');
+      const filtro = document.getElementById('filtroStatus');
+      const ordem = document.getElementById('ordemAgenda');
+      if (busca) busca.addEventListener('input', atualizarAgenda);
+      if (data) data.addEventListener('change', atualizarAgenda);
+      if (filtro) filtro.addEventListener('change', atualizarAgenda);
+      if (ordem) ordem.addEventListener('change', atualizarAgenda);
+
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [campoAtual, dirAtual] = ordem.value.split(':');
+          const proxDir = campoAtual === btn.dataset.sort && dirAtual === 'asc' ? 'desc' : 'asc';
+          const opcao = `${btn.dataset.sort}:${proxDir}`;
+          if ([...ordem.options].some(o => o.value === opcao)) {
+            ordem.value = opcao;
+          } else {
+            const opt = document.createElement('option');
+            opt.value = opcao;
+            opt.textContent = `${btn.textContent.replace(/[↑↓]/g, '').trim()} (${proxDir === 'asc' ? 'crescente' : 'decrescente'})`;
+            ordem.appendChild(opt);
+            ordem.value = opcao;
+          }
+          atualizarAgenda();
+        });
+      });
+
+      atualizarAgenda();
+
+      // veio com ?paciente=<codigo>: pré-seleciona o paciente e já abre o modal pronto para escolher médico e horário
+      const pre = document.getElementById('pacientePreSelecionado');
+      if (pre) {
+        const d = pre.dataset;
+        const campoId = document.getElementById('paciente_id');
+        const campoBusca = document.getElementById('paciente_busca');
+        const info = document.getElementById('paciente_info');
+        if (campoId && campoBusca) {
+          campoId.value = d.codigo || '';
+          campoBusca.value = d.nome || '';
+          campoBusca.setCustomValidity('');
+          if (info) {
+            info.hidden = false;
+            info.querySelectorAll('[data-campo]').forEach(b => b.textContent = d[b.dataset.campo] || '—');
+          }
+          abrirModalAgendamento();
+          const medicoSel = document.querySelector('#modalAgendamento select[name="medico"]');
+          if (medicoSel) medicoSel.focus();
+          history.replaceState(null, '', location.pathname);
+        }
+      }
+    }
+
+    function renderView() {}
 {% endblock %}

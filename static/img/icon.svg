@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="MedFlow — Ícone">
+  <defs>
+    <!-- Gradientes do escudo externo -->
+    <linearGradient id="mf-shield-l" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2990ff" />
+      <stop offset="55%" stop-color="#1270f5" />
+      <stop offset="100%" stop-color="#0a49b5" />
+    </linearGradient>
+    <linearGradient id="mf-shield-r" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="50%" stop-color="#0d9488" />
+      <stop offset="100%" stop-color="#0c5ae1" />
+    </linearGradient>
+    <!-- Fundo interno do escudo -->
+    <linearGradient id="mf-inner-bg" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#1049b6" />
+      <stop offset="50%" stop-color="#0c5ae1" />
+      <stop offset="100%" stop-color="#0f969c" />
+    </linearGradient>
+    <!-- Fitas entrelaçadas -->
+    <linearGradient id="mf-rib-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#52b2ff" />
+      <stop offset="50%" stop-color="#1270f5" />
+      <stop offset="100%" stop-color="#0b46a8" />
+    </linearGradient>
+    <linearGradient id="mf-rib-teal" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="50%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#0d7a8a" />
+    </linearGradient>
+    <linearGradient id="mf-rib-blue-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2990ff" />
+      <stop offset="60%" stop-color="#1270f5" />
+      <stop offset="100%" stop-color="#0a3f9c" />
+    </linearGradient>
+    <linearGradient id="mf-rib-teal-v" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="60%" stop-color="#14b8a6" />
+      <stop offset="100%" stop-color="#0c6e87" />
+    </linearGradient>
+    <!-- Pulso ECG prateado -->
+    <linearGradient id="mf-pulse" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e2e8f0" />
+      <stop offset="28%" stop-color="#ffffff" />
+      <stop offset="50%" stop-color="#cbd5e1" />
+      <stop offset="72%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e2e8f0" />
+    </linearGradient>
+    <!-- Clip da silhueta suave do escudo -->
+    <clipPath id="mf-shield-clip">
+      <path d="M110 8 C86 25, 60 34, 34 38 C31 38.5, 29 41, 29 44 L29 112 C29 160, 66 192, 110 212 C154 192, 191 160, 191 112 L191 44 C191 41, 189 38.5, 186 38 C160 34, 134 25, 110 8 Z" />
+    </clipPath>
+    <filter id="mf-soft-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#062152" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#mf-shield-clip)">
+    <!-- Base facetada do escudo (esquerda azul, direita verde-água) -->
+    <path d="M110 8 L29 38 L29 112 C29 160, 66 192, 110 212 Z" fill="url(#mf-shield-l)" />
+    <path d="M110 8 L191 38 L191 112 C191 160, 154 192, 110 212 Z" fill="url(#mf-shield-r)" />
+
+    <!-- Interior do escudo com moldura branca -->
+    <path
+      d="M110 29 C89 44, 67 51, 47 54 L47 110 C47 148, 76 173, 110 190 C144 173, 173 148, 173 110 L173 54 C153 51, 131 44, 110 29 Z"
+      fill="url(#mf-inner-bg)"
+      stroke="#ffffff"
+      stroke-width="8.5"
+      stroke-linejoin="round"
+    />
+
+    <!-- Fitas verticais inferiores integradas sob os arcos superiores -->
+    <path
+      d="M52 54 L70 60 L70 132 C70 158, 86 178, 110 194 L110 212 C74 192, 52 162, 52 126 Z"
+      fill="url(#mf-rib-teal-v)"
+      filter="url(#mf-soft-shadow)"
+    />
+    <path
+      d="M168 54 L150 60 L150 132 C150 158, 134 178, 110 194 L110 212 C146 192, 168 162, 168 126 Z"
+      fill="url(#mf-rib-blue-v)"
+      filter="url(#mf-soft-shadow)"
+    />
+
+    <!-- Arco superior direito (verde-água cruzando para o centro) -->
+    <path
+      d="M191 74 C188 45, 166 36, 146 44 C132 50, 119 64, 110 78 L110 100 C123 82, 138 68, 154 63 C166 59, 178 65, 187 84 Z"
+      fill="url(#mf-rib-teal)"
+      filter="url(#mf-soft-shadow)"
+    />
+    <!-- Arco superior esquerdo (azul cruzando sobre o arco direito formando o "M") -->
+    <path
+      d="M29 74 C32 45, 54 36, 74 44 C88 50, 101 64, 110 78 L110 100 C97 82, 82 68, 66 63 C54 59, 42 65, 33 84 Z"
+      fill="url(#mf-rib-blue)"
+      filter="url(#mf-soft-shadow)"
+    />
+
+    <!-- Cruz médica branca central -->
+    <g filter="url(#mf-soft-shadow)">
+      <rect x="94" y="68" width="32" height="86" rx="3.5" fill="#ffffff" />
+      <rect x="67" y="95" width="86" height="32" rx="3.5" fill="#ffffff" />
+    </g>
+
+    <!-- Onda de pulso ECG prateada fluindo através da cruz -->
+    <path
+      d="M29 134 C43 114, 58 112, 74 112 L84 112 L90 102 L95 119 L104 83 L113 138 L121 103 L127 116 L136 112 L152 112 C167 112, 180 106, 191 93"
+      fill="none"
+      stroke="#64748b"
+      stroke-opacity="0.48"
+      stroke-width="6.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M29 134 C43 114, 58 112, 74 112 L84 112 L90 102 L95 119 L104 83 L113 138 L121 103 L127 116 L136 112 L152 112 C167 112, 180 106, 191 93"
+      fill="none"
+      stroke="url(#mf-pulse)"
+      stroke-width="4.2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

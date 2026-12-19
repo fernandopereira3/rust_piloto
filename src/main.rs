@@ -11,7 +11,7 @@ use cot::middleware::{
 use cot::project::{MiddlewareContext, RegisterAppsContext, RootHandler, RootHandlerBuilder};
 use cot::router::{Route, Router};
 use cot::router::method::{get, post};
-use cot::static_files::StaticFilesMiddleware;
+use cot::static_files::{StaticFile, StaticFilesMiddleware};
 use cot::session::db::SessionApp;
 use cot::{App, AppBuilder, Project};
 
@@ -24,6 +24,21 @@ impl App for ProjetoPilotoApp {
 
     fn migrations(&self) -> Vec<Box<SyncDynMigration>> {
         cot::db::migrations::wrap_migrations(migrations::MIGRATIONS)
+    }
+
+    fn static_files(&self) -> Vec<StaticFile> {
+        cot::static_files!(
+            "img/favicon.ico",
+            "img/favicon.png",
+            "img/favicon.svg",
+            "img/icon.svg",
+            "img/medflow-icon.png",
+            "img/medflow-icon.svg",
+            "img/medflow-logo-dark.png",
+            "img/medflow-logo-dark.svg",
+            "img/medflow-logo.png",
+            "img/medflow-logo.svg",
+        )
     }
 
     fn router(&self) -> Router {

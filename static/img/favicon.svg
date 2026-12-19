@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="MedFlow">
+  <defs>
+    <linearGradient id="fav-l" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2990ff" />
+      <stop offset="100%" stop-color="#0b46a8" />
+    </linearGradient>
+    <linearGradient id="fav-r" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2dd4bf" />
+      <stop offset="100%" stop-color="#0c5ae1" />
+    </linearGradient>
+    <linearGradient id="fav-in" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c5ae1" />
+      <stop offset="100%" stop-color="#14b8a6" />
+    </linearGradient>
+    <clipPath id="fav-clip">
+      <path d="M32 2 C25 7.5, 17 10, 9.5 11.2 C8.5 11.4, 8 12.1, 8 13 L8 33 C8 47, 19 56.5, 32 62 C45 56.5, 56 47, 56 33 L56 13 C56 12.1, 55.5 11.4, 54.5 11.2 C47 10, 39 7.5, 32 2 Z" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#fav-clip)">
+    <!-- Escudo facetado -->
+    <path d="M32 2 L8 11.5 L8 33 C8 47, 19 56.5, 32 62 Z" fill="url(#fav-l)" />
+    <path d="M32 2 L56 11.5 L56 33 C56 47, 45 56.5, 32 62 Z" fill="url(#fav-r)" />
+
+    <!-- Moldura interna branca reforçada para 16x16 / 32x32 -->
+    <path
+      d="M32 9 C26 13.5, 19.5 15.5, 13.5 16.5 L13.5 32.5 C13.5 43.5, 22 50.5, 32 55 C42 50.5, 50.5 43.5, 50.5 32.5 L50.5 16.5 C44.5 15.5, 38 13.5, 32 9 Z"
+      fill="url(#fav-in)"
+      stroke="#ffffff"
+      stroke-width="2.8"
+      stroke-linejoin="round"
+    />
+
+    <!-- Arcos de fita simplificados para nitidez em tamanho pequeno -->
+    <path d="M8 22 C10 13, 18 11, 25 15 L32 23 L32 29 L22 20 C17 17.5, 12 19, 9.5 25 Z" fill="#52b2ff" />
+    <path d="M56 22 C54 13, 46 11, 39 15 L32 23 L32 29 L42 20 C47 17.5, 52 19, 54.5 25 Z" fill="#2dd4bf" />
+
+    <!-- Cruz médica branca central -->
+    <rect x="27" y="19" width="10" height="26" rx="1.5" fill="#ffffff" />
+    <rect x="19" y="27" width="26" height="10" rx="1.5" fill="#ffffff" />
+
+    <!-- Onda de pulso ECG com contraste reforçado -->
+    <path
+      d="M10 35 C14.5 32, 18 32, 23 32 L26.5 32 L30 23.5 L33.5 40.5 L37 30 L41 32 L46 32 C49.5 32, 52.5 30.5, 55.5 27.5"
+      fill="none"
+      stroke="#1e293b"
+      stroke-opacity="0.52"
+      stroke-width="3.0"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M10 35 C14.5 32, 18 32, 23 32 L26.5 32 L30 23.5 L33.5 40.5 L37 30 L41 32 L46 32 C49.5 32, 52.5 30.5, 55.5 27.5"
+      fill="none"
+      stroke="#f8fafc"
+      stroke-width="1.85"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

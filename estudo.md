@@ -476,6 +476,36 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - **`src/views/medico.rs`**: `documento_receita()` passou a devolver `ReceitaImprimirTemplate` (HTML) mantendo as mesmas travas de permissão (`medico_logado` + `atende`). Os links em `medico/painel.html` e `paciente_ficha.html` abrem em nova aba (`target="_blank" rel="noopener"`).
 - `src/documentos.rs`, `documentos/timbrado.docx` e a dependência `zip` do `Cargo.toml` foram removidos depois da troca para impressão em HTML.
 
+### 2.40 Ajustes finais de UX: PEP, busca/ordenação de agendamentos e máscaras (18/12/2026)
+
+- **Retirado "Atendendo como" do PEP** (`templates/medico/painel.html`): cabeçalho mais limpo; para Admin sem médico ligado continuam os cartões de escolha, e com médico aberto e mais de um cadastrado aparece só um link **Trocar médico**.
+- **Busca, filtro e ordenação em `/recepcao/agendamentos/`** (`templates/recepcao/agendamentos.html`): formulário de novo agendamento movido para modal (`<dialog id="modalAgendamento">` com `overflow-visible` para não cortar o autocomplete de paciente), aberto pelo botão **Novo agendamento**; campo de busca (ignora acento/maiúscula e procura apenas em paciente, médico, observação, status e data — sem vazar opções de `<select>`), filtro por **Data** (com atalho **Hoje** usando fuso local), filtro por status, botão **Limpar**, seletor **Ordenar por**, contador `X de Y` e cabeçalhos clicáveis (`↑`/`↓`).
+- **Máscaras de telefone e CPF nos formulários** (`templates/base_painel.html`, `pacientes.html`, `_form_paciente_editar.html`): `formatPhoneBR()` (padronizado com hífen, igual ao backend) e `formatCpfBR()` aplicados automaticamente via listener delegado em `document` (`input[name="telefone"][type="tel"]` e `input[name="cpf"]`), com `inputmode="numeric"` e `maxlength="15"`/`"14"`.
+
+### 2.41 Agendamento rápido e "Cadastrar e agendar" (18/12/2026)
+
+- **`src/views/recepcao.rs`**: `PacienteForm` ganhou `acao: Option<String>` (com `"agendar"` e permissão `AGENDA`, `pacientes_submit` redireciona para `/recepcao/agendamentos/?paciente={codigo}`); `agendamentos_page` lê `?paciente=<codigo>` via `UrlQuery` e passa `paciente_pre: Option<Paciente>` para o template.
+- **`templates/recepcao/pacientes.html`**: botão **Cadastrar e agendar** no modal `modalPaciente` e botão **Agendar** em cada linha da lista (visíveis só com `usuario.ve_agenda()`).
+- **`templates/recepcao/agendamentos.html`**: quando vem `?paciente=<codigo>`, pré-seleciona o paciente no modal `modalAgendamento` (inclusive os dados no card verde), abre o modal automaticamente focando o campo de médico e limpa a query string com `history.replaceState`.
+- **Correção visual do modal 2×2**: substituída a classe arbitrary do Tailwind por CSS explícito (`.campos-agendamento`) e adicionado `[hidden] { display: none !important; }` em `base_painel.html` para o card `#paciente_info` nunca aparecer enquanto vazio.
+
+### 2.42 Imagens estáticas em `static/img/` (18/12/2026)
+
+- **No Cot (comparando com o Django)**: em vez de apenas colocar na pasta `static/` (onde o Django descobre arquivos em `STATICFILES_DIRS` / `collectstatic`), no Cot 0.8 você declara cada arquivo em `impl App::static_files()` usando a macro `cot::static_files!(...)` em `src/main.rs`. A vantagem é que os arquivos são **embutidos dentro do executável** na compilação e servidos em `/static/...` pelo `StaticFilesMiddleware` (que já estava ativo).
+- **Arquivos registrados** (`static/img/`, 10 arquivos): `favicon.ico`, `favicon.png`, `favicon.svg`, `icon.svg`, `medflow-icon.png`, `medflow-icon.svg`, `medflow-logo-dark.png`, `medflow-logo-dark.svg`, `medflow-logo.png` e `medflow-logo.svg`.
+- **Templates atualizados** (com `?v=2` para forçar atualização no cache de 1 ano do navegador):
+  - `templates/base_painel.html`, `templates/base_auth.html` e `templates/paciente/painel.html`: favicon (`favicon.svg` + `favicon.png` + `favicon.ico` + `apple-touch-icon` `medflow-icon.png`) e `<img src="/static/img/icon.svg?v=2">` com `object-contain` (sem `rounded-*`/`shadow-sm`, pois o escudo tem fundo transparente).
+  - `templates/medico/receita_imprimir.html`: favicon (`favicon.svg`/`png`/`ico`) e logo `<img src="/static/img/medflow-logo.svg?v=2">` (`height: 56px`) no cabeçalho do receituário.
+- **URL direta vs `static_files.url_for()`**: como o Askama não tem *context processor* global como o Django, usar `/static/img/...` direto evita adicionar um campo `static_files: StaticFiles` em toda struct de template. Se quiser *cache-busting* automático com `?v=<hash>` no futuro (como o `{% static %}` com `ManifestStaticFilesStorage`), basta passar `static_files: StaticFiles` nos templates que precisarem.
+- **Nota de tamanho**: os PNGs (`medflow-icon.png` ~207 KB, `medflow-logo.png` ~194 KB, `medflow-logo-dark.png` ~150 KB) ficam embutidos no binário; se quiser reduzir o tamanho no futuro e não precisar deles, basta manter só os SVGs.
+
+### 2.43 Reset e seed do banco de dados (18/12/2026)
+
+- Backup salvo em `/tmp/db.sqlite3.bak` fora do repositório.
+- Apagados todos os registros clínicos e demais usuários, mantendo apenas o login `fernando` (`Admin`, hash original e perfil preservados).
+- Populados **100 médicos** (`CRM-SP 100001`–`100100`, `usuario = NULL`) e **20.000 pacientes** (CPFs matematicamente válidos), sem agendamentos/triagens/prontuários/receitas.
+- Em seguida, a tabela `projeto_piloto__paciente` foi reduzida para os **200 primeiros pacientes** (19.800 removidos), mantendo os 100 médicos, 1 usuário e 0 agendamentos (`PRAGMA foreign_key_check` sem erros).
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |
@@ -552,7 +582,7 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. **CPF do Carlos Alberto** (`123.456.789-00`) é inválido: corrigir pela ficha (editar o paciente agora exige CPF válido).
+1. ~~**CPF do Carlos Alberto** (`123.456.789-00`)~~: não se aplica mais após o reset do banco em 2.43 (Carlos Alberto foi removido; os 200 pacientes atuais têm CPFs válidos).
 2. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
 3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
 4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
@@ -561,4 +591,7 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 7. **Financeiro**: rota, permissão e tela já existem (2.34); faltam os models (pagamento por consulta, despesas, repasse ao médico) e ligar os cartões a eles.
 8. **Adendo ao SOAP**: hoje, depois de "Atendido", SOAP e receita travam e não há como corrigir um erro; um adendo (texto novo com data, sem apagar o antigo) resolveria.
 9. **Tempo real de verdade**: trocar o polling de 5 s (`/recepcao/estado-do-dia/`) por SSE/WebSocket se o número de telas abertas crescer.
-10. **Máscara no formulário** (opcional): hoje telefone e CPF são formatados só no servidor, ao salvar.
+10. ~~**Máscara no formulário**~~: feito em 2.40 (`base_painel.html`, `pacientes.html`, `_form_paciente_editar.html`).
+11. ~~**Retirar "Atendendo como" do painel do médico**~~: feito em 2.40 (`templates/medico/painel.html`).
+12. ~~**Ordenar a pesquisa de atendimentos**~~: feito busca, filtro e ordenação no navegador em 2.40 (`templates/recepcao/agendamentos.html`). Se quiser ajustar para algum critério específico do `sistemasg_white`, basta informar o critério.
+13. **Paginação em `/recepcao/pacientes/`**: hoje carrega todos os pacientes numa única tabela HTML; se voltar a usar milhares de registros, paginar no servidor.

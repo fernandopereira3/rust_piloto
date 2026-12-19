@@ -119,6 +119,7 @@ pub struct PacienteForm {
     pub convenio: Option<String>,
     pub email: Option<String>,
     pub cpf: Option<String>,
+    pub acao: Option<String>, // "agendar" = após cadastrar, já vai para novo agendamento desse paciente
 }
 
 #[derive(Template)]
@@ -179,6 +180,9 @@ pub async fn pacientes_submit(auth: Auth, db: Database, RequestForm(form): Reque
     paciente.save(&db).await?;
 
     // ≈ return redirect(...): evita cadastrar de novo se apertar F5
+    if dados.acao.as_deref() == Some("agendar") && u.pode(super::AGENDA) {
+        return Redirect::new(format!("/recepcao/agendamentos/?paciente={}", paciente.codigo)).into_response();
+    }
     Redirect::new("/recepcao/pacientes/").into_response()
 }
 
@@ -334,26 +338,35 @@ struct AgendamentosTemplate {
     medicos: Vec<Medico>,     // para o <select> de médico
     status_opcoes: [&'static str; 10], // as <option> do status (≈ choices)
     editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
+    paciente_pre: Option<Paciente>,   // vindo de ?paciente=<codigo> (atalho "Agendar" / "Cadastrar e agendar")
     erro: Option<String>,
     usuario: super::Usuario,
 }
 
 // monta a tela (usada pelo GET e pelo POST com erro)
 async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    tela_agendamentos_com_paciente(auth, db, erro, None).await
+}
+
+async fn tela_agendamentos_com_paciente(auth: &Auth, db: &Database, erro: Option<String>, paciente_pre: Option<Paciente>) -> cot::Result<Response> {
     let pacientes = Paciente::objects().all(db).await?;
     let medicos = Medico::objects().all(db).await?;
     let agendamentos = montar_linhas(Agendamento::objects().all(db).await?, &pacientes, &medicos);
 
-    Html::new(AgendamentosTemplate { agendamentos, medicos, status_opcoes: STATUS, editando: None, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
+    Html::new(AgendamentosTemplate { agendamentos, medicos, status_opcoes: STATUS, editando: None, paciente_pre, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
 }
 
 // GET /recepcao/agendamentos/
-pub async fn agendamentos_page(auth: Auth, db: Database) -> cot::Result<Response> {
+pub async fn agendamentos_page(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::AGENDA) {
         return super::negado(&u);
     }
-    tela_agendamentos(&auth, &db, None).await
+    let paciente_pre = match params.get("paciente") {
+        Some(codigo) => query!(Paciente, $codigo == codigo.clone()).get(&db).await?,
+        None => None,
+    };
+    tela_agendamentos_com_paciente(&auth, &db, None, paciente_pre).await
 }
 
 // POST /recepcao/agendamentos/
