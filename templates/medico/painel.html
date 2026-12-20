@@ -37,9 +37,12 @@
             </div>
             <span class="shrink-0 text-xs font-bold px-2.5 py-1 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">{{ fila.len() }}</span>
           </div>
+          {% if !fila.is_empty() %}
+          <input id="buscaFila" type="search" placeholder="Buscar paciente, convênio, status..." autocomplete="off" aria-label="Buscar na fila do dia" class="w-full mb-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
+          {% endif %}
           <ul class="space-y-2.5 overflow-y-auto pr-1 flex-1 min-w-0">
             {% for a in fila %}
-            <li class="p-3 rounded-xl border {% if let Some(at) = atual %}{% if at.codigo == a.codigo %}border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% if a.status == "Cancelado" %} opacity-50{% endif %}">
+            <li class="item-fila p-3 rounded-xl border {% if let Some(at) = atual %}{% if at.codigo == a.codigo %}border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% if a.status == "Cancelado" %} opacity-50{% endif %}">
               <div class="flex items-center justify-between gap-2 mb-1">
                 <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{{ a.data_hora.format("%H:%M") }}</span>
                 {% include "recepcao/_status.html" %}
@@ -53,6 +56,7 @@
             {% else %}
             <li class="text-xs text-slate-500 text-center py-6">Nenhuma consulta hoje.</li>
             {% endfor %}
+            <li id="semResultadoFila" hidden class="text-xs text-slate-500 text-center py-6">Nenhuma consulta bate com a busca.</li>
           </ul>
         </aside>
 
@@ -396,7 +400,9 @@
         }">${c}</button>`;
       }).join('');
     }
-    function initView() {}
+    function initView() {
+      ligarBusca('buscaFila', 'li.item-fila', 'semResultadoFila'); // busca da Fila do Dia (base_painel.html)
+    }
 
     // check-in feito ou paciente encaminhado pela recepção: avisa o médico
     vigiarAgenda({

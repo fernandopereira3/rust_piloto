@@ -68,10 +68,12 @@
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 class="font-bold text-base">Agenda do Dia</h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Consultas de hoje, {{ hoje.format("%d/%m/%Y") }}</p>
+              <h2 class="font-bold text-base">Consultas de hoje: <span class="text-emerald-600 dark:text-emerald-400">{{ hoje.format("%d/%m/%Y") }}</span></h2>
             </div>
-            <a href="/recepcao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline">Ver todos / agendar</a>
+            <div class="flex items-center gap-3">
+              <input id="buscaDia" type="search" placeholder="Buscar paciente, médico, status..." autocomplete="off" aria-label="Buscar na agenda do dia" class="w-56 max-w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
+              <a href="/recepcao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline whitespace-nowrap">Ver todos / agendar</a>
+            </div>
           </div>
 
           <div class="w-full overflow-x-auto">
@@ -88,7 +90,7 @@
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {% for a in agenda %}
-                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40{% if a.status == "Cancelado" %} opacity-50{% endif %}">
+                <tr class="linha-dia hover:bg-slate-50/80 dark:hover:bg-slate-800/40{% if a.status == "Cancelado" %} opacity-50{% endif %}">
                   <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}</div></td>
                   <td class="py-3 px-3">
                     <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
@@ -163,6 +165,7 @@
                 {% else %}
                 <tr><td colspan="6" class="py-6 px-3 text-center text-slate-500">Nenhuma consulta marcada para hoje.</td></tr>
                 {% endfor %}
+                <tr id="semResultadoDia" hidden><td colspan="6" class="py-6 px-3 text-center text-slate-500">Nenhuma consulta bate com a busca.</td></tr>
               </tbody>
             </table>
           </div>
@@ -209,6 +212,7 @@
     // aqui ele é posicionado logo abaixo do botão que o abriu, sem sair da tela
     // (fica no initView porque roda de novo quando a tela é redesenhada pela atualização automática)
     function initView() {
+      ligarBusca('buscaDia', 'tr.linha-dia', 'semResultadoDia'); // busca da Agenda do Dia (base_painel.html)
       document.querySelectorAll('.menu-acoes').forEach(menu => menu.addEventListener('toggle', e => {
         if (e.newState !== 'open') return;
         const r = document.querySelector(`[popovertarget="${menu.id}"]`).getBoundingClientRect();

@@ -558,6 +558,26 @@
     // shortcut: polling a cada 5 s; com muitos usuários ao mesmo tempo, trocar por SSE/WebSocket
     let editando = false;
     document.addEventListener('input', e => { if (e.target.closest('#conteudo form')) editando = true; });
+    // busca só no navegador numa lista da página (Agenda do Dia, Fila do PEP): esconde os itens cujo texto
+    // não contém o termo (sem acento/maiúscula). O termo fica aqui, fora do #conteudo, para não se perder
+    // quando o vigiarAgenda troca a tela; chame no initView(), que roda de novo depois de cada troca
+    const termosBusca = {};
+    function ligarBusca(idCampo, seletorItens, idAviso) {
+      const campo = document.getElementById(idCampo);
+      if (!campo) return;
+      const semAcento = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+      const filtrar = () => {
+        const termo = semAcento(termosBusca[idCampo] || '');
+        const itens = [...document.querySelectorAll(seletorItens)];
+        for (const item of itens) item.hidden = termo && !semAcento(item.textContent).includes(termo);
+        const aviso = document.getElementById(idAviso);
+        if (aviso) aviso.hidden = !itens.length || itens.some(item => !item.hidden);
+      };
+      campo.value = termosBusca[idCampo] || '';
+      campo.addEventListener('input', () => { termosBusca[idCampo] = campo.value; filtrar(); });
+      filtrar();
+    }
+
     function ocupado() {
       return editando || document.querySelector('#conteudo dialog[open], #conteudo :popover-open')
         || document.activeElement?.matches('#conteudo input, #conteudo textarea, #conteudo select');

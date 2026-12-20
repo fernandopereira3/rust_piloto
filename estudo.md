@@ -506,6 +506,23 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - Populados **100 médicos** (`CRM-SP 100001`–`100100`, `usuario = NULL`) e **20.000 pacientes** (CPFs matematicamente válidos), sem agendamentos/triagens/prontuários/receitas.
 - Em seguida, a tabela `projeto_piloto__paciente` foi reduzida para os **200 primeiros pacientes** (19.800 removidos), mantendo os 100 médicos, 1 usuário e 0 agendamentos (`PRAGMA foreign_key_check` sem erros).
 
+### 2.44 Banco populado com dados clínicos (19/12/2026)
+
+- Script [scripts/popular.py](scripts/popular.py) (≈ um `manage.py loaddata`/seed do Django, mas escrevendo direto no SQLite). Precisa de `argon2-cffi` (`pip install argon2-cffi`), porque o `DatabaseUser` do Cot guarda a senha em Argon2id. Ao rodar de novo, **apaga** agendamentos/triagens/SOAP/receitas e recria.
+- Backup antes do seed: `data/backup-2026-12-19.sqlite3`.
+- Datas gravadas como `AAAA-MM-DD HH:MM:SS`, o mesmo texto que o sqlx usa para `NaiveDateTime`; o filtro "de hoje" (`$data_hora >= inicio`) compara esse texto.
+- Resultado (refeito no mesmo dia com só **100 pacientes e 10 médicos**; o script apaga os outros pelo id): ~4,6 mil agendamentos (120 dias atrás até 30 dias à frente, sem domingo, sem dois no mesmo horário para o mesmo médico), ~3 mil triagens e SOAPs (com CID), ~4,1 mil receitas. Hoje (19/12) tem consultas em todas as etapas do fluxo.
+- Completados nos pacientes CPF, e-mail e convênio que faltavam; telefones dos médicos.
+- Logins de teste, senha `medflow123`: `recepcao`, `recepcao2` (Recepcionista), `gerente`, `tv` (Chamados), `dr.luiz`, `dr.vanessa`, `dr.vitor`, `dr.valentina`, `dr.henrique` (Médico, ligados aos 5 primeiros médicos).
+- XML de teste dos convênios: `python3 scripts/convenios_xml.py data/db.sqlite3 data/convenios-teste.xml` (só biblioteca padrão, `xml.etree` ≈ montar o XML na mão no Django). Para cada convênio: totais, pacientes e os atendimentos com médico, CID e quantidade de receitas.
+
+### 2.45 Busca na Agenda do Dia (19/12/2026)
+
+- Campo de busca no cabeçalho da tabela "Agenda do Dia" (`templates/recepcao/painel.html`), filtrando **só no navegador** (sem mudar o Rust), como a busca de `agendamentos.html`: compara o texto da linha inteira (horário, paciente, telefone, médico, especialidade, convênio, status), sem acento e sem diferenciar maiúsculas.
+- O termo fica guardado em JS (`termosBusca`) fora do `<div id="conteudo">`: a atualização automática (`vigiarAgenda`) troca esse div a cada mudança, e o `initView()` devolve o texto ao campo e refaz o filtro. Sem isso a busca sumiria a cada 5 s.
+- Também na **Fila do Dia do PEP** (`templates/medico/painel.html`). Para não repetir o código, o filtro virou uma função só no `base_painel.html`, `ligarBusca(idCampo, seletorItens, idAviso)` (≈ um template tag/`include` reutilizado no Django), chamada no `initView()` de cada página.
+- Limpeza: apagados `data/convenios-teste.xml` (gera de novo com o script acima) e as imagens sem uso `static/img/*-grande.png`.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |
