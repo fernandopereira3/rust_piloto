@@ -27,7 +27,7 @@
             <div class="min-w-0">
               <h2 class="font-bold text-base">Pré-atendimento</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400">
-                Todos os campos são opcionais{% if let Some(t) = triagem %} • salvo em {{ t.atualizado_em.format("%d/%m/%Y %H:%M") }}{% endif %}
+                Triagem opcional — todos os campos são opcionais{% if let Some(t) = triagem %} • salvo em {{ t.atualizado_em.format("%d/%m/%Y %H:%M") }}{% endif %}
               </p>
             </div>
           </div>
@@ -94,19 +94,29 @@
           </label>
         </div>
 
-        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <a href="/recepcao/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
           {% if consulta.status != "Solicitado à Recepção" && consulta.status != "Em Atendimento" %}
-          <button type="submit" name="acao" value="triagem" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-sm font-bold transition">
-            <i data-lucide="clock" class="w-4 h-4"></i> Salvar em triagem
-          </button>
-          <button type="submit" name="acao" value="liberar" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold shadow-sm transition">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Salvar e liberar p/ médico
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" name="acao" value="triagem" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 text-sm font-semibold transition">
+              <i data-lucide="clock" class="w-4 h-4"></i> Manter na Triagem
+            </button>
+            <button type="submit" name="acao" value="liberar" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-sm font-semibold transition">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i> Liberar p/ médico
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 ml-auto">
+            <a href="/recepcao/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+            <button type="submit" name="acao" value="manter" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar
+            </button>
+          </div>
           {% else %}
-          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
-            <i data-lucide="save" class="w-4 h-4"></i> Salvar triagem
-          </button>
+          <div class="flex flex-wrap items-center gap-2 ml-auto">
+            <a href="/recepcao/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar
+            </button>
+          </div>
           {% endif %}
         </div>
       </form>

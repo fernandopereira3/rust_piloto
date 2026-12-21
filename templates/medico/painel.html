@@ -50,7 +50,7 @@
               <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/ficha/" class="block font-bold text-xs truncate hover:underline">{{ a.paciente.nome }}</a>
               <p class="text-[11px] text-slate-500 truncate">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}{% if let Some(o) = a.observacao %} • {{ o }}{% endif %}</p>
               {% if com_receita.contains(a.codigo) %}
-              {% if usuario.e_medico() %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
+              {% if e_o_medico_do_pep %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
               {% endif %}
             </li>
             {% else %}
@@ -258,7 +258,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400">Nesta consulta ({{ receitas.len() }})</h4>
                 {# abre a receita em HTML A4 pronto para impressão direta (window.print()) #}
-                {% if usuario.e_medico() %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
+                {% if e_o_medico_do_pep %}<a href="/medico/consulta/{{ a.codigo }}/receita/" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Imprimir receita</a>{% endif %}
               </div>
               <ul class="space-y-2">
                 {% for r in receitas %}

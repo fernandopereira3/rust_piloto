@@ -151,6 +151,33 @@ mod testes {
         assert_eq!(idade_em(d(2026, 12, 18), d(2026, 12, 18)), (0, 0, 0));
         assert_eq!(idade_em(d(2024, 1, 31), d(2024, 3, 1)), (0, 1, 1)); // mês anterior (fev/2024) tem 29 dias
     }
+
+    #[test]
+    fn maquina_de_estados_status() {
+        use super::pode_ir_para;
+        // fluxo normal sem triagem (triagem é opcional)
+        assert!(pode_ir_para("Agendado", "Confirmado"));
+        assert!(pode_ir_para("Confirmado", "Na recepção"));
+        assert!(pode_ir_para("Na recepção", "Solicitado à Recepção"));
+        assert!(pode_ir_para("Solicitado à Recepção", "Em Atendimento"));
+        assert!(pode_ir_para("Em Atendimento", "Atendido"));
+        // pulos proibidos
+        assert!(!pode_ir_para("Agendado", "Atendido"));
+        assert!(!pode_ir_para("Confirmado", "Atendido"));
+        assert!(!pode_ir_para("Na recepção", "Atendido"));
+        assert!(!pode_ir_para("Agendado", "Solicitado à Recepção"));
+        assert!(!pode_ir_para("Confirmado", "Solicitado à Recepção"));
+        // Em triagem: só libera p/ Na recepção (ou Faltou/Cancelado); bloqueia contorno via Confirmado/Agendado
+        assert!(pode_ir_para("Em triagem", "Na recepção"));
+        assert!(!pode_ir_para("Em triagem", "Confirmado"));
+        assert!(!pode_ir_para("Em triagem", "Agendado"));
+        assert!(!pode_ir_para("Em triagem", "Solicitado à Recepção"));
+        assert!(!pode_ir_para("Em triagem", "Em Atendimento"));
+        assert!(!pode_ir_para("Em triagem", "Atendido"));
+        // Atendido é final
+        assert!(!pode_ir_para("Atendido", "Agendado"));
+        assert!(!pode_ir_para("Atendido", "Na recepção"));
+    }
 }
 
 #[model]
@@ -210,6 +237,28 @@ pub const STATUS: [&str; 9] = [
     "Faltou",
     "Cancelado",
 ];
+
+/// Transições permitidas de status (máquina de estados).
+/// Triagem é opcional: `Confirmado`/`Na recepção` podem seguir sem passar por `Em triagem`.
+/// Se entrar em `Em triagem`, só sai para `Na recepção` (liberar p/ médico), `Faltou` ou `Cancelado`.
+/// `Atendido` é estado final (travado).
+pub fn transicoes_de(atual: &str) -> &'static [&'static str] {
+    match atual {
+        "Agendado" => &["Confirmado", "Na recepção", "Em triagem", "Faltou", "Cancelado"],
+        "Confirmado" => &["Na recepção", "Em triagem", "Agendado", "Faltou", "Cancelado"],
+        "Na recepção" => &["Solicitado à Recepção", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
+        "Em triagem" => &["Na recepção", "Faltou", "Cancelado"],
+        "Solicitado à Recepção" => &["Em Atendimento", "Na recepção", "Atendido", "Faltou", "Cancelado"],
+        "Em Atendimento" => &["Atendido", "Na recepção"],
+        "Atendido" => &[],
+        "Faltou" | "Cancelado" => &["Agendado"],
+        _ => &[],
+    }
+}
+
+pub fn pode_ir_para(atual: &str, novo: &str) -> bool {
+    atual == novo || transicoes_de(atual).contains(&novo)
+}
 
 // ≈ triagem de uma consulta (uma por Agendamento; todos os campos são opcionais)
 #[model]

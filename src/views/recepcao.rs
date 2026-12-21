@@ -9,7 +9,7 @@ use cot::error::NotFound;
 use cot::request::extractors::{Path, UrlQuery};
 use cot::json::Json;
 use std::collections::{BTreeMap, HashMap};
-use crate::models::{normalizar_cpf, normalizar_telefone, sem_acento, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
+use crate::models::{normalizar_cpf, normalizar_telefone, pode_ir_para, sem_acento, transicoes_de, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
 use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
@@ -252,6 +252,7 @@ pub struct ConsultaFicha {
     pub triagem: Option<Triagem>,
     pub prontuario: Option<Prontuario>, // None = médico não escreveu SOAP
     pub receitas: Vec<Receita>,
+    pub pode_imprimir: bool, // só quem gerou a receita (o médico dessa consulta) pode imprimir
 }
 
 #[derive(Template)]
@@ -260,7 +261,6 @@ struct FichaPacienteTemplate {
     consultas: Vec<ConsultaFicha>, // histórico, mais recente primeiro
     paciente: Paciente,
     usuario: super::Usuario,
-    pode_imprimir: bool, // reimpressão de receita: só o médico, e só de paciente seu
 }
 
 // GET /recepcao/pacientes/{codigo}/ficha/  (≈ DetailView)
@@ -272,11 +272,7 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
     let Some(paciente) = query!(Paciente, $codigo == codigo).get(&db).await? else {
         return Err(NotFound::with_message("Paciente não encontrado").into());
     };
-    // a ficha (com histórico) é de todos que veem pacientes; reimprimir receita continua só do médico do paciente
-    let pode_imprimir = match super::medico_logado(&u, &db).await? {
-        Some(m) => super::atende(&db, &m, &paciente).await?,
-        None => false,
-    };
+    let medico_logado = super::medico_logado(&u, &db).await?;
     // ≈ Agendamento.objects.filter(paciente=paciente)
     let dele = query!(Agendamento, $paciente == &paciente).all(&db).await?;
     let medicos = Medico::objects().all(&db).await?;
@@ -288,9 +284,10 @@ pub async fn ficha_paciente(auth: Auth, db: Database, Path(codigo): Path<String>
         let prontuario = prontuario_da_consulta(&db, &linha.codigo).await?;
         let mut receitas = receitas_da_consulta(&db, &linha.codigo).await?;
         receitas.reverse(); // na ordem em que o médico escreveu
-        historico.push(ConsultaFicha { linha, triagem, prontuario, receitas });
+        let pode_imprimir = medico_logado.as_ref().is_some_and(|m| m.id == linha.medico.id);
+        historico.push(ConsultaFicha { linha, triagem, prontuario, receitas, pode_imprimir });
     }
-    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: u, pode_imprimir }.render()?).into_response()
+    Html::new(FichaPacienteTemplate { paciente, consultas: historico, usuario: u }.render()?).into_response()
 }
 
 // ================= AGENDAMENTOS =================
@@ -314,6 +311,13 @@ pub struct LinhaAgenda {
     pub medico: Medico,
     pub observacao: Option<String>,
     pub status: String,
+}
+
+impl LinhaAgenda {
+    // próximos status permitidos pela máquina de estados (para o <select> de /recepcao/agendamentos/)
+    pub fn proximos_status(&self) -> &'static [&'static str] {
+        transicoes_de(&self.status)
+    }
 }
 
 // junta cada agendamento com o paciente e o médico dele, em ordem de horário.
@@ -555,12 +559,44 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
         _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
     };
     let status = dados.status;
-    // paciente em triagem não pode ser chamado nem encaminhado antes de ser liberado ("Na recepção")
-    if agendamento.status == "Em triagem" && (status == "Solicitado à Recepção" || status == "Em Atendimento") {
+    // máquina de estados: bloqueia pulos inválidos (ex.: Agendado → Atendido, Em triagem → Confirmado/Solicitado)
+    if !pode_ir_para(&agendamento.status, &status) {
         if !recepcao {
             return super::negado(&u);
         }
-        return tela_agendamentos(&auth, &db, Some("Paciente em triagem: libere para \"Na recepção\" antes de chamar.".into())).await;
+        let msg = if agendamento.status == "Em triagem" {
+            "Paciente em triagem: libere para \"Na recepção\" antes de continuar.".into()
+        } else {
+            format!("Mudança de status não permitida: {} → {}.", agendamento.status, status)
+        };
+        return tela_agendamentos(&auth, &db, Some(msg)).await;
+    }
+    // médico só pode chamar o próximo quando não tiver outro paciente em "Solicitado à Recepção" ou "Em Atendimento"
+    if status != agendamento.status && (status == "Solicitado à Recepção" || status == "Em Atendimento") {
+        let dia = agendamento.data_hora.date();
+        let inicio_dia = dia.and_time(chrono::NaiveTime::MIN);
+        let fim_dia = inicio_dia + chrono::Duration::days(1);
+        let do_dia = query!(Agendamento, $data_hora >= inicio_dia && $data_hora < fim_dia).all(&db).await?;
+        let conflito = do_dia.iter().any(|a| {
+            a.id != agendamento.id
+                && a.medico.primary_key() == agendamento.medico.primary_key()
+                && if status == "Solicitado à Recepção" {
+                    a.status == "Solicitado à Recepção" || a.status == "Em Atendimento"
+                } else {
+                    a.status == "Em Atendimento"
+                }
+        });
+        if conflito {
+            if !recepcao {
+                return super::negado(&u);
+            }
+            let msg = if status == "Solicitado à Recepção" {
+                "O médico já tem um paciente chamado ou em atendimento. Finalize (status \"Atendido\") antes de chamar o próximo."
+            } else {
+                "O médico já tem um paciente em atendimento. Finalize (status \"Atendido\") antes de encaminhar outro."
+            };
+            return tela_agendamentos(&auth, &db, Some(msg.into())).await;
+        }
     }
     // reativar um cancelado não pode passar por cima de quem pegou o horário depois
     if agendamento.status == "Cancelado" && status != "Cancelado"
@@ -812,10 +848,11 @@ pub async fn triagem_submit(auth: Auth, db: Database, Path(codigo): Path<String>
             return tela_triagem(&auth, &db, &codigo, Some("Classificação de risco inválida.".into())).await;
         }
     }
+    let em_consulta = agendamento.status == "Solicitado à Recepção" || agendamento.status == "Em Atendimento";
     let novo_status = match dados.acao.as_deref() {
-        Some("triagem") if agendamento.status != "Solicitado à Recepção" && agendamento.status != "Em Atendimento" => Some("Em triagem"),
-        Some("liberar") if agendamento.status != "Solicitado à Recepção" && agendamento.status != "Em Atendimento" => Some("Na recepção"),
-        _ => None,
+        Some("triagem") if !em_consulta && pode_ir_para(&agendamento.status, "Em triagem") => Some("Em triagem"),
+        Some("liberar") if !em_consulta && pode_ir_para(&agendamento.status, "Na recepção") => Some("Na recepção"),
+        _ => None, // "manter" ou já em consulta: só salva os dados opcionais da triagem sem mudar o status
     };
     if let Some(s) = novo_status {
         agendamento.status = s.into();

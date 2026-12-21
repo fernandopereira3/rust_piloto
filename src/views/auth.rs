@@ -35,6 +35,24 @@ pub async fn login_page() -> cot::Result<Response> {
     tela_login(None)
 }
 
+// Validação do login: sem espaços (evita "admin " vs "admin"), só letras ASCII, números, ponto, hífen e underline.
+pub fn validar_username(raw: &str) -> Result<String, &'static str> {
+    if raw.is_empty() {
+        return Err("Preencha o usuário (login).");
+    }
+    if raw.chars().any(|c| c.is_whitespace()) {
+        return Err("O usuário (login) não pode conter espaços.");
+    }
+    let len = raw.chars().count();
+    if !(2..=64).contains(&len) {
+        return Err("O usuário (login) deve ter entre 2 e 64 caracteres.");
+    }
+    if !raw.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-')) {
+        return Err("O usuário (login) só pode ter letras sem acento, números, ponto (.), hífen (-) ou underline (_).");
+    }
+    Ok(raw.to_ascii_lowercase())
+}
+
 // POST /login/ ≈ authenticate() + login() do django.contrib.auth
 pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<LoginForm>) -> cot::Result<Response> {
     let dados = match form {
@@ -42,7 +60,8 @@ pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestFo
         FormResult::ValidationError(_) => return tela_login(Some("Preencha usuário e senha.".into())),
     };
 
-    let credenciais = DatabaseUserCredentials::new(dados.username, dados.password);
+    let username = dados.username.trim().to_ascii_lowercase();
+    let credenciais = DatabaseUserCredentials::new(username, dados.password);
     match auth.authenticate(&credenciais).await? {
         Some(usuario) => {
             let nome = usuario.username().unwrap_or_default().to_string();
@@ -108,13 +127,17 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
     };
 
     // ≈ clean() do Django: validações antes de salvar
+    let username = match validar_username(&dados.username) {
+        Ok(u) => u,
+        Err(msg) => return tela_cadastro(&db, Some(msg.into())).await,
+    };
     if dados.password.as_str().chars().count() < 8 {
         return tela_cadastro(&db, Some("A senha precisa ter pelo menos 8 caracteres.".into())).await;
     }
     if dados.password.as_str() != dados.confirm_password.as_str() {
         return tela_cadastro(&db, Some("As senhas não conferem.".into())).await;
     }
-    if DatabaseUser::get_by_username(&db, &dados.username).await?.is_some() {
+    if DatabaseUser::get_by_username(&db, &username).await?.is_some() {
         return tela_cadastro(&db, Some("Esse usuário já existe.".into())).await;
     }
 
@@ -143,13 +166,13 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
 
     // funções antes do usuário: se a escolha for inválida, nada é criado
     let escolhidas = super::controle::marcadas(&dados.admin, &dados.gerente, &dados.recepcionista, &dados.chamados);
-    if let Err(erro) = super::controle::gravar_funcoes(&db, &dados.username, escolhidas, novo_medico).await? {
+    if let Err(erro) = super::controle::gravar_funcoes(&db, &username, escolhidas, novo_medico).await? {
         return tela_cadastro(&db, Some(erro)).await;
     }
-    Perfil { id: Auto::auto(), codigo: uuid::Uuid::new_v4().to_string(), usuario: dados.username.clone(), nome: dados.nome }
+    Perfil { id: Auto::auto(), codigo: uuid::Uuid::new_v4().to_string(), usuario: username.clone(), nome: dados.nome }
         .save(&db)
         .await?;
-    DatabaseUser::create_user(&db, dados.username, dados.password).await?;
+    DatabaseUser::create_user(&db, username, dados.password).await?;
 
     // quem cria a conta já está logado: volta para as Configurações
     Redirect::new("/controle/").into_response()

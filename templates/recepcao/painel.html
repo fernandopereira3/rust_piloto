@@ -119,8 +119,8 @@
                        À vista fica só a próxima ação; o resto vai no menu "⋯" #}
                     <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/" class="inline-flex items-center justify-end gap-1.5">
                       <input type="hidden" name="voltar" value="/recepcao/">
-                      {% if usuario.recepcao() && (a.status == "Confirmado" || a.status == "Na recepção" || a.status == "Em triagem") %}
-                      <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 font-bold transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> {% if triagens.contains_key(a.codigo.as_str()) %}Editar triagem{% else %}Triagem{% endif %}</a>
+                      {% if usuario.recepcao() && (a.status == "Em triagem" || triagens.contains_key(a.codigo.as_str())) && a.status != "Atendido" && a.status != "Cancelado" && a.status != "Faltou" %}
+                      <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 font-bold transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> Editar triagem</a>
                       {% endif %}
                       {% if a.status == "Agendado" %}
                       <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
@@ -142,12 +142,11 @@
                         <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                       </button>
                       <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
-                        {# antes do médico chamar: dá para marcar falta ou liberar a vaga #}
+                        {# antes do médico chamar: dá para iniciar triagem (opcional), marcar falta ou liberar a vaga #}
                         {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Na recepção" || a.status == "Em triagem" %}
                         {% if a.status != "Em triagem" %}
                         <button name="status" value="Em triagem" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-purple-600"></i> Colocar em triagem</button>
                         {% endif %}
-                        <button name="status" value="Atendido" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-emerald-600"></i> Atendido</button>
                         <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600"></i> Faltou</button>
                         <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition text-red-600 dark:text-red-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
                         {% else if a.status == "Solicitado à Recepção" || a.status == "Em Atendimento" %}

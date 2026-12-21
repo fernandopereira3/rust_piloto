@@ -24,6 +24,7 @@ struct MedicoTemplate {
     triagem: Option<Triagem>,       // triagem preenchida pela recepção para o paciente atual
     receitas: Vec<Receita>,         // receitas já emitidas na consulta atual
     com_receita: Vec<String>,       // códigos das consultas da fila que têm receita (botão Imprimir)
+    e_o_medico_do_pep: bool,        // true só quando o login é exatamente o médico dono deste PEP (para imprimir receita)
 }
 
 // GET /medico/  → abre o PEP do médico ligado a este login
@@ -37,7 +38,7 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     }
     // Admin sem médico ligado escolhe qual PEP abrir; quem é só Médico e não está ligado vê o aviso
     let medicos = if u.admin() { Medico::objects().all(&db).await? } else { vec![] };
-    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, em_triagem: false, atual: None, usuario: u, prontuario: None, triagem: None, receitas: vec![], com_receita: vec![] }.render()?).into_response()
+    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, em_triagem: false, atual: None, usuario: u, prontuario: None, triagem: None, receitas: vec![], com_receita: vec![], e_o_medico_do_pep: false }.render()?).into_response()
 }
 
 // GET /medico/{codigo}/  → PEP desse médico, com a fila de hoje
@@ -88,7 +89,8 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
             com_receita.push(a.codigo.clone());
         }
     }
-    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, em_triagem, atual, usuario: u, prontuario, triagem, receitas, com_receita }.render()?).into_response()
+    let e_o_medico_do_pep = super::medico_logado(&u, &db).await?.is_some_and(|ml| ml.id == medico.id);
+    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, em_triagem, atual, usuario: u, prontuario, triagem, receitas, com_receita, e_o_medico_do_pep }.render()?).into_response()
 }
 
 // ≈ Prontuario.objects.filter(agendamento__codigo=codigo).first()
@@ -246,8 +248,8 @@ pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<Stri
     ) else {
         return Err(NotFound::with_message("Paciente ou médico não encontrado").into());
     };
-    // o médico reimprime só dos pacientes dele (receitas de qualquer médico desses pacientes)
-    if !super::atende(&db, &medico_logado, &paciente).await? {
+    // só o médico que gerou a receita (médico daquela consulta) pode imprimir/reimprimir
+    if agendamento.medico.primary_key() != &medico_logado.id {
         return super::negado(&u);
     }
 

@@ -1,7 +1,7 @@
 use cot::auth::Auth;
 use cot::db::{Database, query};
 use cot::response::{IntoResponse, Redirect, Response};
-use crate::models::{Agendamento, Funcao, Medico, Paciente, Perfil};
+use crate::models::{Agendamento, Funcao, Medico, Perfil};
 pub mod auth;
 pub mod controle;
 pub mod recepcao;
@@ -105,12 +105,6 @@ pub async fn medico_logado(u: &Usuario, db: &Database) -> cot::Result<Option<Med
     }
     let nome = Some(u.nome.clone());
     Ok(query!(Medico, $usuario == nome).get(db).await?)
-}
-
-// "paciente seu": tem algum agendamento não cancelado com esse médico (≈ ManyToMany through=Agendamento)
-pub async fn atende(db: &Database, medico: &Medico, paciente: &Paciente) -> cot::Result<bool> {
-    let dele = query!(Agendamento, $paciente == paciente && $medico == medico).all(db).await?;
-    Ok(dele.iter().any(|a| a.status != "Cancelado"))
 }
 
 // pode escrever SOAP/receita ou mudar o status desta consulta? só o médico dela
