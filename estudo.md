@@ -669,3 +669,7 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 11. ~~**Retirar "Atendendo como" do painel do médico**~~: feito em 2.40 (`templates/medico/painel.html`).
 12. ~~**Ordenar a pesquisa de atendimentos**~~: feito busca, filtro e ordenação no navegador em 2.40 (`templates/recepcao/agendamentos.html`). Se quiser ajustar para algum critério específico do `sistemasg_white`, basta informar o critério.
 13. **Paginação em `/recepcao/pacientes/`**: hoje carrega todos os pacientes numa única tabela HTML; se voltar a usar milhares de registros, paginar no servidor.
+14. **Cadastro da Clinica**: Criar nas configuracoes cadastro da clinica
+15. **Esconder Chamada**: Campo para desativar totalmente a chamada (Nao remove da recepcao)
+16. **Chat dentro do sistema**: Um chat para conversa do medico com a recepcao
+17. **Adicionar Tempo de atendimento**: assim deo paciente muda para o status em atendimento um timer é iniciado e salvo historico do paciente
