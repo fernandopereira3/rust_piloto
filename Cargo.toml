@@ -7,3 +7,9 @@ edition = "2024"
 chrono = "0.4.46"
 cot = { version = "0.8.0", features = ["full"] }
 uuid = { version = "1", features = ["v4"] }
+
+# As dependências (cot, sqlx, o próprio SQLite...) são compiladas otimizadas também no `cargo run`/`bacon`:
+# o servidor responde ~4–5× mais rápido (ficha do paciente: 0,6 s → 0,13 s). O código do projeto continua
+# sem otimização, então recompilar depois de mexer nele segue rápido; só a 1ª compilação depois disso demora mais.
+[profile.dev.package."*"]
+opt-level = 3

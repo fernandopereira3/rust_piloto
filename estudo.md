@@ -523,6 +523,63 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - Também na **Fila do Dia do PEP** (`templates/medico/painel.html`). Para não repetir o código, o filtro virou uma função só no `base_painel.html`, `ligarBusca(idCampo, seletorItens, idAviso)` (≈ um template tag/`include` reutilizado no Django), chamada no `initView()` de cada página.
 - Limpeza: apagados `data/convenios-teste.xml` (gera de novo com o script acima) e as imagens sem uso `static/img/*-grande.png`.
 
+### 2.46 Fim do status "Aguardando na recepção" (20/12/2026)
+
+- Era igual a "Confirmado": nenhum botão levava a ele e as telas mostravam os mesmos botões. Ficam 9 status: Agendado → Confirmado → Na recepção (Check-in) → Em triagem (opcional) → Solicitado à Recepção → Em Atendimento → Atendido, mais Faltou e Cancelado.
+- Saiu dos templates (`recepcao/painel.html`, `recepcao/_status.html`, `base_painel.html`) e do `scripts/popular.py`; as 9 consultas do banco com esse status viraram "Confirmado" (`UPDATE` direto no SQLite, sem migração: o status é texto, não é coluna nova).
+- **Passo seu no Rust**: apagar a linha em `STATUS` (`src/models.rs`) e trocar `[&str; 10]` por `[&str; 9]`. Em Rust o tamanho faz parte do tipo do array (≈ uma tupla de tamanho fixo no Python), então o compilador recusa se o número não bater com os itens.
+- Feito. O primeiro build ainda falhou com `expected an array with a size of 10, found one with a size of 9`: o campo `status_opcoes: [&'static str; 10]` da struct do template de agendamentos (`src/views/recepcao.rs`) também tinha o tamanho escrito. Lição: ao mudar o tamanho de um array, procurar `; 10]` no projeto todo (ou usar fatia `&'static [&'static str]`, que aceita qualquer tamanho).
+
+### 2.47 Botão "Novo agendamento" na Agenda do Dia (20/12/2026)
+
+- Botões **Novo agendamento** e **Ver todos os agendamentos** (este era o link "Ver todos / agendar") no título da tabela "Consultas de hoje" (`templates/recepcao/painel.html`).
+- O "Novo agendamento" abre o **modal na própria Agenda do Dia**. Para isso:
+  - O modal saiu de `agendamentos.html` para o include `templates/recepcao/_modal_agendamento.html` (≈ `{% include %}`), usado nas duas páginas.
+  - Bloco novo `{% block fora_conteudo %}` no `base_painel.html`, **fora** do `<div id="conteudo">`: a atualização automática (`vigiarAgenda`) troca o `#conteudo` a cada mudança, e um modal lá dentro perderia o JS do autocomplete (HTML trocado não roda `<script>` de novo).
+  - Rust (`src/views/recepcao.rs`): `RecepcaoTemplate` ganhou `medicos` (o `<select>` do modal) e `editando: None` (o include pede). O `agendamentos_submit` redireciona para `destino(dados.voltar.as_deref())` em vez de sempre `/recepcao/agendamentos/` (≈ `redirect(request.POST.get("next"))` com lista do que é aceito: um endereço externo cai na lista de agendamentos). O campo `voltar` já existia no `AgendamentoForm` (usado na edição); o JS do modal preenche com `location.pathname`.
+  - Se der erro (horário ocupado etc.), a mensagem aparece na página de Agendamentos, como antes.
+
+### 2.48 Modais centralizados e login mais alto (20/12/2026)
+
+- **Modal no topo**: o "Novo paciente" (e outros dentro de um `space-y-*`) abria grudado no topo. O `space-y-5` do Tailwind põe `margin-top` em todo filho, inclusive no `<dialog>`, e o navegador centraliza o modal justamente com `margin: auto`. Correção de uma linha para todos, no `<style>` do `base_painel.html`: `dialog:modal { margin: 2.5rem auto auto !important; }` (`:modal` = só o dialog aberto com `showModal()`). Primeiro ficou `margin: auto` (centro da tela), mas o dono preferiu todos **perto do topo**: 2.5rem (40px) em cima, `auto` dos lados (centraliza na horizontal) e embaixo.
+- **Login**: o `<body>` do `base_auth.html` (vale para login e cadastro) trocou `items-center` (centro da tela) por `items-start pt-10`: a marca começa a 40px do topo, igual aos modais.
+
+### 2.49 Modais padronizados (20/12/2026)
+
+- Todos os modais seguem o mesmo molde: `<dialog>` com borda, `p-5 space-y-4`; **cabeçalho** = título `font-bold text-base` + botão X, com linha embaixo (`pb-3 border-b`); **rodapé** = botões à direita com linha em cima (`pt-3 border-t`); **Cancelar** e botão principal no mesmo tamanho (`px-4 py-2.5 text-sm`). As cores do botão principal continuam por contexto: verde na recepção/receita, azul (`brand`) em senha/usuários/SOAP, vermelho em Sair.
+- O "Editar paciente" ganhou **Cancelar**. O form é um include usado também na página de erro (`paciente_editar.html`), então o botão faz `this.closest('dialog')`: no modal fecha, na página volta (`history.back()`).
+- Pegadinha do `space-y-*`: ele dá margem a todo irmão que não tem o atributo `hidden`, e `<input type="hidden">` **não** tem esse atributo. Como 1º filho do form do agendamento, ele empurrava o título 16px para baixo; foi para depois do cabeçalho.
+
+### 2.50 Calendário do médico no "Novo agendamento" (20/12/2026)
+
+- Ao escolher o médico no modal aparece um calendário do mês: cada dia mostra quantas consultas ele já tem (`•3`); clicar no dia lista os horários de 08:00 a 18:00 de 30 em 30 min (ocupado = riscado; passado = apagado); clicar num livre preenche "Data e hora". Digitar a data à mão leva o calendário para aquele dia. Dias e meses passados ficam desativados.
+- **Rust** (escrito pelo Claude a pedido do dono): `views::recepcao::agenda_medico` + rota `GET /recepcao/agenda-medico/?medico={codigo}&mes=2026-12` em `main.rs`. Mesma receita do `buscar_pacientes`: checa a área `AGENDA`, lê a query string com `UrlQuery<HashMap<String, String>>` (≈ `request.GET`), devolve `Json` de `Vec<BTreeMap>` (≈ `JsonResponse(list_of_dicts, safe=False)`). Só manda `inicio` e `fim` de cada consulta não cancelada: o nome do paciente não sai do servidor.
+- Novidades de Rust ali:
+  - `use chrono::Datelike;` dentro da função: o método `.with_day(1)` só existe com o trait importado (em Python o método está sempre no objeto; em Rust, métodos de trait precisam do `use`).
+  - `inicio + chrono::Months::new(1)` ≈ `relativedelta(months=1)`: soma um mês certo (dezembro → janeiro do ano seguinte).
+  - `let Some(medico) = ... else { return ... };` ≈ `if medico is None: return ...`, já desembrulhando o valor.
+- O expediente 08:00–18:00 é fixo no JS (`PRIMEIRO`/`ULTIMO`/`PASSO`, hoje no `_calendario_medico.html`, com comentário `shortcut:`): o sistema ainda não guarda o horário de trabalho de cada médico. Quando guardar, é trocar essas constantes por dados do servidor.
+- Depois foi também para a tela de **editar agendamento**: o HTML + JS saiu do modal para o include `templates/recepcao/_calendario_medico.html` (≈ `{% include %}` do Django), usado nos dois lugares. O JS acha o médico e a data pelo `<form>` em volta (`caixa.closest('form')`), então serve para qualquer um dos dois forms.
+- Editando, a própria consulta não pode aparecer como ocupada: o include usa a variável `editando` (a mesma do `_campos_agendamento.html`) para pôr `data-ignorar` (data/hora original) e `data-medico` no calendário, e o JS tira essa consulta da lista (só se o médico ainda for o mesmo). Ao abrir a tela, o calendário já mostra o dia da consulta com o horário dela marcado. Nada mudou no Rust.
+- Agendamento **não acontece no passado** (regra do dono, 20/12): o calendário desativa dias e horários que já passaram, também na edição. Editando uma consulta que já está no passado (ex.: "Faltou" em agosto), o calendário abre no mês atual, para remarcar; antes abria em agosto com tudo desativado e parecia travado.
+
+### 2.51 Data no passado barrada no servidor + lista de agendamentos paginada (20/12/2026)
+
+- **Checagem no servidor** (escrita pelo Claude a pedido do dono): o calendário só ajuda, a data ainda pode ser digitada no campo. Em `src/views/recepcao.rs`:
+  - `agendamentos_submit`: `if dados.data_hora < chrono::Local::now().naive_local()` → volta para a tela com a mensagem `NO_PASSADO` (≈ `clean_data_hora()` levantando `ValidationError`).
+  - `editar_agendamento_submit`: a mesma conta, mas **só se a data mudou** (`dados.data_hora != agendamento.data_hora`): corrigir a observação de uma consulta antiga continua valendo. Mudar status (Faltou, Atendido...) é outra rota e não muda.
+  - Testado com POST: novo no passado → erro; novo no futuro → grava; editar consulta antiga sem mexer na data → grava; mudar para outro dia passado → erro.
+- **Lentidão na página Agendamentos**: ela mandava os 4.556 agendamentos de uma vez (4,6 MB de HTML, 1.593 `<select>` de status com 14 mil `<option>`). Medido no Firefox: ~2,2 s até o `DOMContentLoaded` e ~0,3 s travado a cada letra da busca (o JS reordenava e recolocava as 4,5 mil linhas). O servidor não era o problema (0,17 s); era o tamanho da página.
+- Correção (≈ `Paginator` + `django-filter` no Django): o filtro foi para o servidor e a página manda **50 linhas** (~140 KB; abre em ~0,6 s).
+  - A barra de filtros virou um `<form method="get">` com `name=` nos campos: `?q=&de=&status=&ordem=&pagina=`. O Rust lê com o mesmo `UrlQuery<HashMap<String, String>>` (≈ `request.GET`) e monta um `FiltroAgenda`.
+  - "Data" virou **"A partir de"** (escolha do dono): sem o parâmetro na URL (acabou de abrir) = hoje; com ele vazio (a pessoa apagou a data) = todo o histórico. Essa data filtra no banco (`query!(Agendamento, $data_hora >= desde)`); busca e status filtram em memória, porque o nome do paciente/médico está em outra tabela (o `query!` do Cot 0.8 não faz join). Comentário `shortcut:` no código: com dezenas de milhares de agendamentos, filtrar no SQL.
+  - Busca sem acento e sem maiúscula: `models::sem_acento()` (≈ `Lower(Unaccent())` do Postgres), com teste (`cargo test tira_acento`).
+  - Ordem: `sort_by_cached_key(|l| (chave, l.data_hora))` (≈ `.order_by(campo, "data_hora")`); `cached` porque a chave (`sem_acento` do nome) é calculada uma vez por linha, não a cada comparação. As 8 opções do "Ordenar por" ficam na constante `ORDENS: &[(&str, &str)]` — **slice** em vez de array `[_; 8]`: não precisa contar quantos são (a lição do `[&str; 9]` do `STATUS`). No template, `o.0` e `o.1` acessam os campos da tupla.
+  - Paginação: `total.div_ceil(50)` páginas, `.clamp(1, paginas)` (página 999 vira a última), `.skip(inicio).take(50)` (≈ `[inicio:inicio+50]`).
+  - JS (`agendamentos.html`): digitar espera 300 ms parado e chama `buscarAgenda()`, que faz `fetch` da mesma URL com os filtros, pega só o `#resultadoAgenda` da resposta (`DOMParser`, como o `vigiarAgenda`) e troca na tela, sem recarregar (o campo de busca não perde o foco nem as letras digitadas). `history.replaceState` põe os filtros na URL: o F5 mantém. Resposta velha que chega depois de uma nova é descartada (contador `pedidoAgenda`). O cabeçalho da tabela e os botões Anterior/Próxima ficam dentro do bloco trocado, então o clique é tratado por **delegação** (um listener só no `document` + `e.target.closest(...)`).
+  - "Limpar" volta para como a página abre (a partir de hoje).
+- **O resto do sistema** (medido no servidor, debug): ficha do paciente com mais consultas 0,62 s; Agenda do Dia 0,07 s. Boa parte era o `cargo run` em modo debug: sem otimização também nas **dependências** — inclusive o SQLite, que é C compilado junto. No `Cargo.toml`, `[profile.dev.package."*"] opt-level = 3` compila só as dependências otimizadas (o código do projeto continua sem otimização, então recompilar depois de mexer num `.rs` segue levando ~2 s). Resultado: ficha 0,62 → 0,13 s, Agenda do Dia 0,07 → 0,02 s, Agendamentos 0,036 → 0,009 s. Só a 1ª compilação depois da mudança demorou mais (~2 min), porque recompila todas as dependências uma vez. A ficha ainda faz várias consultas por consulta do histórico (≈ o problema N+1 do Django sem `select_related`/`prefetch_related`), e não há índice em `agendamento.codigo` nem nas chaves estrangeiras; dá para melhorar se ela voltar a pesar.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |

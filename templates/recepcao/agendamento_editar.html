@@ -24,6 +24,8 @@
       <form method="post" action="/recepcao/agendamentos/{{ e.codigo }}/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {# os mesmos campos da tela de agendar, já preenchidos #}
         {% include "recepcao/_campos_agendamento.html" %}
+        {# calendário do médico (o mesmo do modal "Novo agendamento"); metade da largura no desktop #}
+        <div class="sm:col-span-2">{% include "recepcao/_calendario_medico.html" %}</div>
         {# preenchido pelo JS: volta para a Agenda do Dia se veio de lá #}
         <input type="hidden" name="voltar" id="voltar">
 

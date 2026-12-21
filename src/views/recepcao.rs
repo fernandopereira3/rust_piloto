@@ -9,7 +9,7 @@ use cot::error::NotFound;
 use cot::request::extractors::{Path, UrlQuery};
 use cot::json::Json;
 use std::collections::{BTreeMap, HashMap};
-use crate::models::{normalizar_cpf, normalizar_telefone, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
+use crate::models::{normalizar_cpf, normalizar_telefone, sem_acento, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
 use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
@@ -23,6 +23,8 @@ struct RecepcaoTemplate {
     atendidos: usize,
     faltas: usize,
     triagens: HashMap<String, String>, // codigo do agendamento → risco (ou "" se sem classificação)
+    medicos: Vec<Medico>,          // para o <select> do modal "Novo agendamento"
+    editando: Option<LinhaAgenda>, // o _campos_agendamento.html pede; aqui sempre None (novo)
     usuario: super::Usuario,
 }
 
@@ -55,7 +57,7 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
     let total = agenda.len() - conta("Cancelado");
 
-    Html::new(RecepcaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, triagens, usuario: u }.render()?).into_response()
+    Html::new(RecepcaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, triagens, medicos, editando: None, usuario: u }.render()?).into_response()
 }
 
 // GET /recepcao/estado-do-dia/: status das consultas de hoje, em JSON (≈ JsonResponse).
@@ -300,7 +302,7 @@ pub struct AgendamentoForm {
     pub medico: String,
     pub data_hora: chrono::NaiveDateTime, // <input type="datetime-local">
     pub observacao: Option<String>,
-    pub voltar: Option<String>, // só na edição: "/recepcao/" quando veio da Agenda do Dia
+    pub voltar: Option<String>, // "/recepcao/" quando veio da Agenda do Dia (editar ou novo pelo modal)
 }
 
 // uma linha da agenda já com paciente e médico completos (≈ select_related no Django)
@@ -334,26 +336,107 @@ pub fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], med
 #[derive(Template)]
 #[template(path = "recepcao/agendamentos.html")]
 struct AgendamentosTemplate {
-    agendamentos: Vec<LinhaAgenda>,
+    agendamentos: Vec<LinhaAgenda>, // só as linhas da página atual
+    total: usize,                   // quantas passaram nos filtros (todas as páginas)
+    inicio: usize,                  // quantas ficaram nas páginas anteriores (para o "51–100 de 312")
+    pagina: usize,
+    paginas: usize,
+    filtro: FiltroAgenda,           // devolve os filtros para os campos continuarem preenchidos
+    ordens: &'static [(&'static str, &'static str)],
     medicos: Vec<Medico>,     // para o <select> de médico
-    status_opcoes: [&'static str; 10], // as <option> do status (≈ choices)
+    status_opcoes: [&'static str; 9], // as <option> do status (≈ choices)
     editando: Option<LinhaAgenda>,    // usado pelo _campos_agendamento.html; aqui sempre None (novo)
     paciente_pre: Option<Paciente>,   // vindo de ?paciente=<codigo> (atalho "Agendar" / "Cadastrar e agendar")
     erro: Option<String>,
     usuario: super::Usuario,
 }
 
-// monta a tela (usada pelo GET e pelo POST com erro)
-async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
-    tela_agendamentos_com_paciente(auth, db, erro, None).await
+// filtros da lista, vindos da URL: ?q=&de=&status=&ordem=&pagina= (≈ request.GET de um FilterSet do django-filter)
+struct FiltroAgenda {
+    q: String,
+    de: String,     // "A partir de" (AAAA-MM-DD); vazio = todo o histórico
+    status: String, // vazio = todos
+    ordem: String,  // "campo:asc" ou "campo:desc", um dos valores de ORDENS
 }
 
-async fn tela_agendamentos_com_paciente(auth: &Auth, db: &Database, erro: Option<String>, paciente_pre: Option<Paciente>) -> cot::Result<Response> {
+// as opções do "Ordenar por": (valor que vai na URL, texto da tela). Slice (&[...]) e não array: não precisa contar quantos são
+const ORDENS: &[(&str, &str)] = &[
+    ("datahora:asc", "Data/hora (mais cedo primeiro)"),
+    ("datahora:desc", "Data/hora (mais tarde primeiro)"),
+    ("paciente:asc", "Paciente (A → Z)"),
+    ("paciente:desc", "Paciente (Z → A)"),
+    ("medico:asc", "Médico (A → Z)"),
+    ("medico:desc", "Médico (Z → A)"),
+    ("status:asc", "Status (A → Z)"),
+    ("status:desc", "Status (Z → A)"),
+];
+
+const POR_PAGINA: usize = 50;
+
+// monta a tela (usada pelo GET e pelo POST com erro; sem filtros na URL = a partir de hoje)
+async fn tela_agendamentos(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    tela_agendamentos_com_paciente(auth, db, erro, None, &HashMap::new()).await
+}
+
+async fn tela_agendamentos_com_paciente(auth: &Auth, db: &Database, erro: Option<String>, paciente_pre: Option<Paciente>, params: &HashMap<String, String>) -> cot::Result<Response> {
+    let texto = |nome: &str| params.get(nome).map(|v| v.trim().to_string()).unwrap_or_default();
+    let filtro = FiltroAgenda {
+        q: texto("q"),
+        // sem o parâmetro (acabou de abrir a página) = hoje; com ele vazio (a pessoa apagou a data) = todo o histórico
+        de: params.get("de").map(|v| v.trim().to_string()).unwrap_or_else(|| chrono::Local::now().date_naive().format("%Y-%m-%d").to_string()),
+        status: texto("status"),
+        ordem: params.get("ordem").filter(|o| ORDENS.iter().any(|(valor, _)| valor == o)).cloned().unwrap_or_else(|| ORDENS[0].0.to_string()),
+    };
+
+    // a data filtra no banco (≈ .filter(data_hora__gte=de)); busca e status, em memória, porque o nome está no Paciente/Medico
+    let agendamentos = match chrono::NaiveDate::parse_from_str(&filtro.de, "%Y-%m-%d") {
+        Ok(dia) => {
+            let desde = dia.and_time(chrono::NaiveTime::MIN);
+            query!(Agendamento, $data_hora >= desde).all(db).await?
+        }
+        Err(_) => Agendamento::objects().all(db).await?,
+    };
     let pacientes = Paciente::objects().all(db).await?;
     let medicos = Medico::objects().all(db).await?;
-    let agendamentos = montar_linhas(Agendamento::objects().all(db).await?, &pacientes, &medicos);
+    let busca = sem_acento(&filtro.q);
+    // shortcut: busca e status filtram em memória todo o período carregado; com dezenas de milhares de agendamentos, filtrar no SQL
+    let mut linhas: Vec<LinhaAgenda> = montar_linhas(agendamentos, &pacientes, &medicos)
+        .into_iter()
+        .filter(|l| filtro.status.is_empty() || l.status == filtro.status)
+        .filter(|l| {
+            let observacao = l.observacao.as_deref().unwrap_or_default();
+            let quando = l.data_hora.format("%d/%m/%Y %H:%M");
+            busca.is_empty() || sem_acento(&format!("{} {} {} {} {}", l.paciente.nome, l.medico.nome, observacao, l.status, quando)).contains(&busca)
+        })
+        .collect();
 
-    Html::new(AgendamentosTemplate { agendamentos, medicos, status_opcoes: STATUS, editando: None, paciente_pre, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
+    // ordena pelo campo escolhido e, no empate, pelo horário (≈ .order_by(campo, "data_hora"))
+    let (campo, direcao) = filtro.ordem.split_once(':').unwrap_or(("datahora", "asc"));
+    linhas.sort_by_cached_key(|l| {
+        let chave = match campo {
+            "paciente" => sem_acento(&l.paciente.nome),
+            "medico" => sem_acento(&l.medico.nome),
+            "status" => l.status.clone(),
+            _ => String::new(), // datahora: só o horário decide
+        };
+        (chave, l.data_hora)
+    });
+    if direcao == "desc" {
+        linhas.reverse();
+    }
+
+    // ≈ Paginator(linhas, 50).get_page(pagina): página fora do intervalo vira a primeira/última
+    let total = linhas.len();
+    let paginas = total.div_ceil(POR_PAGINA).max(1);
+    let pagina = params.get("pagina").and_then(|p| p.parse::<usize>().ok()).unwrap_or(1).clamp(1, paginas);
+    let inicio = (pagina - 1) * POR_PAGINA;
+    let agendamentos: Vec<LinhaAgenda> = linhas.into_iter().skip(inicio).take(POR_PAGINA).collect();
+
+    Html::new(
+        AgendamentosTemplate { agendamentos, total, inicio, pagina, paginas, filtro, ordens: ORDENS, medicos, status_opcoes: STATUS, editando: None, paciente_pre, erro, usuario: super::usuario(auth, db).await? }
+            .render()?,
+    )
+    .into_response()
 }
 
 // GET /recepcao/agendamentos/
@@ -366,7 +449,7 @@ pub async fn agendamentos_page(auth: Auth, db: Database, UrlQuery(params): UrlQu
         Some(codigo) => query!(Paciente, $codigo == codigo.clone()).get(&db).await?,
         None => None,
     };
-    tela_agendamentos_com_paciente(&auth, &db, None, paciente_pre).await
+    tela_agendamentos_com_paciente(&auth, &db, None, paciente_pre, &params).await
 }
 
 // POST /recepcao/agendamentos/
@@ -379,6 +462,10 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_agendamentos(&auth, &db, Some("Preencha paciente, médico, data e hora.".into())).await,
     };
+    // ≈ clean_data_hora(): o calendário já não deixa escolher o passado, mas a data pode ser digitada no campo
+    if dados.data_hora < chrono::Local::now().naive_local() {
+        return tela_agendamentos(&auth, &db, Some(NO_PASSADO.into())).await;
+    }
 
     // ≈ get_object_or_404, mas mostrando o erro na tela (o id vem do navegador)
     let Some(paciente) = query!(Paciente, $codigo == dados.paciente.clone()).get(&db).await? else {
@@ -405,7 +492,8 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
     };
     agendamento.save(&db).await?;
 
-    Redirect::new("/recepcao/agendamentos/").into_response()
+    // volta para quem abriu o modal (Agenda do Dia ou lista); destino() só aceita caminhos conhecidos
+    Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
 
 // ≈ clean(): o mesmo médico não pode ter duas consultas (não canceladas) que se sobreponham.
@@ -439,6 +527,9 @@ pub struct StatusForm {
 
 // consulta atendida fica como está: não edita nem muda status (regra do dono, 18/12)
 const ATENDIDO_FIXO: &str = "Consulta já atendida não pode ser modificada.";
+
+// agendamento não acontece no passado (regra do dono, 20/12)
+const NO_PASSADO: &str = "Não dá para agendar no passado: escolha uma data e hora a partir de agora.";
 
 // POST /recepcao/agendamentos/{codigo}/status/  (cancelar agora é só mudar o status: o histórico fica)
 pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<StatusForm>) -> cot::Result<Response> {
@@ -535,6 +626,10 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_editar_agendamento(&auth, &db, agendamento, Some("Preencha paciente, médico, data e hora.".into())).await,
     };
+    // só barra se a data mudou: corrigir a observação de uma consulta antiga (que já está no passado) continua valendo
+    if dados.data_hora != agendamento.data_hora && dados.data_hora < chrono::Local::now().naive_local() {
+        return tela_editar_agendamento(&auth, &db, agendamento, Some(NO_PASSADO.into())).await;
+    }
     let Some(paciente) = query!(Paciente, $codigo == dados.paciente.clone()).get(&db).await? else {
         return tela_editar_agendamento(&auth, &db, agendamento, Some("Paciente não encontrado.".into())).await;
     };
@@ -597,6 +692,41 @@ pub async fn buscar_pacientes(auth: Auth, db: Database, UrlQuery(params): UrlQue
         })
         .collect();
     Json(pacientes).into_response()
+}
+
+// GET /recepcao/agenda-medico/?medico={codigo}&mes=2026-12: horários já ocupados do médico naquele mês, para o
+// calendário do modal "Novo agendamento". Só início e fim: o nome do paciente não precisa sair do servidor.
+pub async fn agenda_medico(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
+    use chrono::Datelike; // traz o .with_day() para as datas (em Rust o método só existe com o trait importado)
+    let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
+    }
+    let codigo = params.get("medico").cloned().unwrap_or_default();
+    let Some(medico) = query!(Medico, $codigo == codigo).get(&db).await? else {
+        return Json(Vec::<BTreeMap<&str, String>>::new()).into_response(); // médico que não existe: nada ocupado
+    };
+    // "2026-12" vira o dia 1º do mês; vazio ou inválido = mês atual
+    let primeiro = params
+        .get("mes")
+        .and_then(|m| chrono::NaiveDate::parse_from_str(&format!("{m}-01"), "%Y-%m-%d").ok())
+        .unwrap_or_else(|| chrono::Local::now().date_naive().with_day(1).unwrap());
+    let inicio = primeiro.and_time(chrono::NaiveTime::MIN);
+    let fim = inicio + chrono::Months::new(1); // ≈ relativedelta(months=1)
+    let dele = &medico; // o query! não aceita &medico no meio de um &&
+    let ocupados: Vec<BTreeMap<&str, String>> = query!(Agendamento, $medico == dele && $data_hora >= inicio && $data_hora < fim)
+        .all(&db)
+        .await?
+        .into_iter()
+        .filter(|a| a.status != "Cancelado") // cancelado libera o horário (igual ao horario_ocupado)
+        .map(|a| {
+            BTreeMap::from([
+                ("inicio", a.data_hora.format("%Y-%m-%dT%H:%M").to_string()),
+                ("fim", a.fim().format("%Y-%m-%dT%H:%M").to_string()),
+            ])
+        })
+        .collect();
+    Json(ocupados).into_response()
 }
 
 // ================= TRIAGEM =================

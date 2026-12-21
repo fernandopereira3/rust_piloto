@@ -49,11 +49,11 @@
       </div>
 
       {% if usuario.recepcao() %}
-      <dialog id="modalEditar" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xl backdrop:bg-slate-900/50">
-        <div class="flex items-center justify-between gap-2 px-5 pt-5">
+      <dialog id="modalEditar" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <div class="px-5 pt-5"><div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
           <h3 class="font-bold text-base">Editar paciente</h3>
           <button type="button" onclick="document.getElementById('modalEditar').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
+        </div></div>
 {% include "recepcao/_form_paciente_editar.html" %}
       </dialog>
       {% endif %}

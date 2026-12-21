@@ -94,9 +94,32 @@ pub fn idade_em(nascimento: chrono::NaiveDate, hoje: chrono::NaiveDate) -> (i32,
     (anos, meses, dias)
 }
 
+// texto para comparar na busca: minúsculo e sem acento ("João" → "joao"), ≈ Lower(Unaccent()) do Postgres no Django
+pub fn sem_acento(texto: &str) -> String {
+    texto
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            outro => outro,
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod testes {
-    use super::{idade_em, normalizar_cpf, normalizar_telefone};
+    use super::{idade_em, normalizar_cpf, normalizar_telefone, sem_acento};
+
+    #[test]
+    fn tira_acento() {
+        assert_eq!(sem_acento("João da Conceição"), "joao da conceicao");
+        assert_eq!(sem_acento("ÂNGELA Lúcia"), "angela lucia");
+    }
 
     #[test]
     fn padroniza_telefone() {
@@ -176,10 +199,9 @@ impl Agendamento {
 }
 
 // ≈ choices=[...] do Django. O Cot 0.8 não guarda enum no banco, então é texto validado na view
-pub const STATUS: [&str; 10] = [
+pub const STATUS: [&str; 9] = [
     "Agendado",
     "Confirmado",
-    "Aguardando na recepção",
     "Na recepção",
     "Em triagem",
     "Solicitado à Recepção",

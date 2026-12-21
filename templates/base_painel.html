@@ -47,6 +47,10 @@
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <style>
+    /* todo modal abre perto do topo (centralizado na horizontal), do mesmo jeito em qualquer página:
+       o !important vence o margin-top que o space-y-* do Tailwind põe num <dialog> dentro dele */
+    dialog:modal { margin: 2.5rem auto auto !important; }
+
     /* Contenção global rigorosa para evitar qualquer transbordamento */
     *, *::before, *::after {
       box-sizing: border-box;
@@ -329,6 +333,8 @@
     <main class="flex-1 min-w-0 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col overflow-x-clip">
       <div class="w-full max-w-7xl mx-auto flex-1 flex flex-col min-w-0">
         <div id="conteudo" class="contents">{% block conteudo %}{% endblock %}</div>
+        {# modais que não podem ser trocados pela atualização automática do #conteudo #}
+        {% block fora_conteudo %}{% endblock %}
       </div>
     </main>
   </div>
@@ -336,7 +342,7 @@
   <!-- Trocar minha senha: posta em /senha/, que volta para esta página com ?senha=<código> -->
   <dialog id="modalSenha" class="w-[min(24rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
     <form method="post" action="/senha/" class="p-5 space-y-4">
-      <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
         <h3 class="font-bold text-base">Trocar minha senha</h3>
         <button type="button" onclick="document.getElementById('modalSenha').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
       </div>
@@ -349,9 +355,9 @@
         <input type="password" name="senha" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
       <label class="block space-y-1 text-xs font-semibold"><span>Confirmar nova senha</span>
         <input type="password" name="confirmar_senha" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button type="button" onclick="document.getElementById('modalSenha').close()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
-        <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+      <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="document.getElementById('modalSenha').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+        <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
           <i data-lucide="save" class="w-4 h-4"></i> Salvar nova senha
         </button>
       </div>
@@ -366,14 +372,14 @@
           <i data-lucide="log-out" class="w-4 h-4"></i>
         </span>
         <div class="min-w-0">
-          <h3 class="font-bold text-sm">Sair da conta?</h3>
+          <h3 class="font-bold text-base">Sair da conta?</h3>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Você precisará fazer login novamente para acessar o sistema.</p>
         </div>
       </div>
-      <div class="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-        <button type="button" onclick="document.getElementById('modalSair').close()" class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
-        <a href="/sair/" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm transition">
-          Sair
+      <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button type="button" onclick="document.getElementById('modalSair').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+        <a href="/sair/" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold shadow-sm transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i> Sair
         </a>
       </div>
     </div>
@@ -635,7 +641,6 @@
     function getStatusBadgeClass(status) {
       const map = {
         'Confirmado': 'bg-brand-100 dark:bg-brand-900/40 text-brand-800 dark:text-brand-300',
-        'Aguardando na recepção': 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300',
         'Em Atendimento': 'bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300',
         'Finalizado': 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300',
         'Cancelado': 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'

@@ -59,6 +59,7 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/recepcao/chamados/", views::recepcao::chamados, "chamados"),
         Route::with_handler_and_name("/recepcao/estado-do-dia/", views::recepcao::estado_do_dia, "estado_do_dia"),
         Route::with_handler_and_name("/recepcao/buscar-pacientes/", views::recepcao::buscar_pacientes, "buscar_pacientes"),
+        Route::with_handler_and_name("/recepcao/agenda-medico/", views::recepcao::agenda_medico, "agenda_medico"),
         Route::with_handler_and_name("/recepcao/pacientes/", get(views::recepcao::pacientes_page).post(views::recepcao::pacientes_submit), "pacientes"),
         Route::with_handler_and_name("/recepcao/pacientes/{codigo}/", get(views::recepcao::editar_paciente).post(views::recepcao::editar_submit), "editar_paciente"),
         Route::with_handler_and_name("/recepcao/pacientes/{codigo}/ficha/", views::recepcao::ficha_paciente, "ficha_paciente"),

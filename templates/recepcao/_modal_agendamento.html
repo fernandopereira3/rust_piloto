@@ -1,0 +1,53 @@
+{# Modal "Novo agendamento": usado em agendamentos.html e na Agenda do Dia (painel.html).
+   Fica no bloco fora_conteudo do base_painel.html: a atualização automática troca o #conteudo e,
+   se o modal estivesse lá dentro, o autocomplete do paciente perderia os listeners.
+   Precisa das variáveis medicos e editando (None) na página. #}
+      <style>
+        #modalAgendamento .campos-agendamento {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1rem;
+        }
+        @media (min-width: 640px) {
+          #modalAgendamento .campos-agendamento {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+        /* sobrescreve o lg:col-span-4 do include compartilhado para não criar colunas extras no modal 2×2 */
+        #modalAgendamento .campos-agendamento > #paciente_info,
+        #modalAgendamento .campos-agendamento > #paciente_nao_achado {
+          grid-column: 1 / -1 !important;
+        }
+      </style>
+      <dialog id="modalAgendamento" class="overflow-visible w-[min(36rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <form method="post" action="/recepcao/agendamentos/" class="p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-base">Novo agendamento</h3>
+            <button type="button" onclick="document.getElementById('modalAgendamento').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          {# depois do cabeçalho (como 1º filho do space-y-4 empurrava o título para baixo). Para onde voltar depois de agendar: preenchido pelo JS com a página atual (o destino() só aceita caminhos conhecidos) #}
+          <input type="hidden" name="voltar">
+          <div class="campos-agendamento">
+            {# campos compartilhados com a tela de edição (≈ {% include %} do Django) #}
+            {% include "recepcao/_campos_agendamento.html" %}
+          </div>
+          {# calendário do médico (mesmo include da tela de editar) #}
+          {% include "recepcao/_calendario_medico.html" %}
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalAgendamento').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="calendar-plus" class="w-4 h-4"></i> Agendar
+            </button>
+          </div>
+        </form>
+      </dialog>
+<script>
+  // abre o modal (botão "Novo agendamento"); voltar = página atual, para o servidor redirecionar de volta
+  function abrirModalAgendamento() {
+    const modal = document.getElementById('modalAgendamento');
+    if (!modal) return;
+    modal.querySelector('input[name="voltar"]').value = location.pathname;
+    modal.showModal();
+    document.getElementById('paciente_busca')?.focus();
+  }
+</script>

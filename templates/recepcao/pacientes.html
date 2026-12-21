@@ -30,9 +30,9 @@
 
       {% if usuario.recepcao() %}
       {# modal de cadastro: abre pelo botão "Novo paciente"; os name="..." precisam ser iguais aos campos do PacienteForm #}
-      <dialog id="modalPaciente" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-xl backdrop:bg-slate-900/50">
+      <dialog id="modalPaciente" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
       <form method="post" action="/recepcao/pacientes/" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="sm:col-span-2 flex items-center justify-between gap-2">
+        <div class="sm:col-span-2 flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
           <h3 class="font-bold text-base">Novo paciente</h3>
           <button type="button" onclick="document.getElementById('modalPaciente').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
@@ -60,8 +60,8 @@
           <span>CPF</span>
           <input name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
         </label>
-        <div class="sm:col-span-2 flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-          <button type="button" onclick="document.getElementById('modalPaciente').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold hover:bg-slate-100 dark:hover:bg-slate-800">Cancelar</button>
+        <div class="sm:col-span-2 flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="document.getElementById('modalPaciente').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
           {% if usuario.ve_agenda() %}
           <button type="submit" name="acao" value="agendar" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-sm font-bold transition">
             <i data-lucide="calendar-plus" class="w-4 h-4"></i> Cadastrar e agendar

@@ -72,7 +72,12 @@
             </div>
             <div class="flex items-center gap-3">
               <input id="buscaDia" type="search" placeholder="Buscar paciente, médico, status..." autocomplete="off" aria-label="Buscar na agenda do dia" class="w-56 max-w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
-              <a href="/recepcao/agendamentos/" class="text-xs font-bold text-emerald-600 hover:underline whitespace-nowrap">Ver todos / agendar</a>
+              <a href="/recepcao/agendamentos/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
+                <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Ver todos os agendamentos
+              </a>
+              <button type="button" onclick="abrirModalAgendamento()" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Novo agendamento
+              </button>
             </div>
           </div>
 
@@ -114,12 +119,12 @@
                        À vista fica só a próxima ação; o resto vai no menu "⋯" #}
                     <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/" class="inline-flex items-center justify-end gap-1.5">
                       <input type="hidden" name="voltar" value="/recepcao/">
-                      {% if usuario.recepcao() && (a.status == "Confirmado" || a.status == "Aguardando na recepção" || a.status == "Na recepção" || a.status == "Em triagem") %}
+                      {% if usuario.recepcao() && (a.status == "Confirmado" || a.status == "Na recepção" || a.status == "Em triagem") %}
                       <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 font-bold transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> {% if triagens.contains_key(a.codigo.as_str()) %}Editar triagem{% else %}Triagem{% endif %}</a>
                       {% endif %}
                       {% if a.status == "Agendado" %}
                       <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
-                      {% else if a.status == "Confirmado" || a.status == "Aguardando na recepção" %}
+                      {% else if a.status == "Confirmado" %}
                       <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="log-in" class="w-3.5 h-3.5"></i> Check-in</button>
                       {% else if a.status == "Em triagem" %}
                       <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Liberar p/ médico</button>
@@ -138,7 +143,7 @@
                       </button>
                       <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
                         {# antes do médico chamar: dá para marcar falta ou liberar a vaga #}
-                        {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Aguardando na recepção" || a.status == "Na recepção" || a.status == "Em triagem" %}
+                        {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Na recepção" || a.status == "Em triagem" %}
                         {% if a.status != "Em triagem" %}
                         <button name="status" value="Em triagem" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-purple-600"></i> Colocar em triagem</button>
                         {% endif %}
@@ -174,6 +179,8 @@
 
     </section>
 {% endblock %}
+
+{% block fora_conteudo %}{% include "recepcao/_modal_agendamento.html" %}{% endblock %}
 
 {% block scripts %}
     // =========================================================

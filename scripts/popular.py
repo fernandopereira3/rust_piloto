@@ -173,7 +173,7 @@ for d in range(-120, 31):
 
 # hoje: o dia "andando", cada médico com login tem uma fila em todas as etapas
 ORDEM_HOJE = ["Atendido", "Atendido", "Faltou", "Atendido", "Em Atendimento", "Solicitado à Recepção", "Em triagem",
-              "Na recepção", "Aguardando na recepção", "Confirmado", "Confirmado", "Agendado", "Cancelado"]
+              "Na recepção", "Confirmado", "Confirmado", "Agendado", "Cancelado"]
 for medico in medicos_login + [m for m in todos_medicos if m not in medicos_login]:
     for status, quando in zip(ORDEM_HOJE, [datetime.combine(HOJE, time(7, 30)) + timedelta(minutes=30 * i) for i in range(len(ORDEM_HOJE))]):
         if medico not in medicos_login and status in ("Em Atendimento", "Solicitado à Recepção"):

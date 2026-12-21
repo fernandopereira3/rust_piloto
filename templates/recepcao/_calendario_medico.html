@@ -1,0 +1,130 @@
+{# Calendário do médico: usado no modal "Novo agendamento" (_modal_agendamento.html) e em agendamento_editar.html.
+   Tem que ficar dentro do <form> que tem os campos medico e data_hora (_campos_agendamento.html).
+   Editando, data-ignorar/data-medico dizem qual consulta é a própria: o horário dela não conta como ocupado. #}
+{# aparece ao escolher o médico; o JS lá embaixo preenche (dados de /recepcao/agenda-medico/) #}
+<div id="calMedico" hidden{% if let Some(e) = editando %} data-ignorar="{{ e.data_hora.format("%Y-%m-%dT%H:%M") }}" data-medico="{{ e.medico.codigo }}"{% endif %} class="grid sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+  <div>
+    <div class="flex items-center justify-between mb-2">
+      <button type="button" id="calAnterior" aria-label="Mês anterior" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+      <span id="calTitulo" class="text-sm font-bold"></span>
+      <button type="button" id="calProximo" aria-label="Próximo mês" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+    </div>
+    <div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-400 mb-1">
+      <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+    </div>
+    <div id="calDias" class="grid grid-cols-7 gap-0.5"></div>
+  </div>
+  <div class="min-w-0">
+    <p id="calDia" class="text-xs font-bold mb-2">Escolha um dia</p>
+    <div id="calHorarios" class="grid grid-cols-4 gap-1 max-h-56 overflow-y-auto pr-1"></div>
+  </div>
+</div>
+<script>
+  // calendário do médico: mês com quantas consultas ele tem por dia; clicar no dia mostra os horários, clicar num livre preenche "Data e hora"
+  (() => {
+    const caixa = document.getElementById('calMedico');
+    const form = caixa.closest('form'); // o form em volta: o do modal ou o da tela de editar
+    const medico = form.querySelector('select[name="medico"]');
+    const campoData = form.querySelector('input[name="data_hora"]');
+    const anterior = document.getElementById('calAnterior');
+    // shortcut: expediente fixo 08:00–18:00 de 30 em 30 min para todo médico; trocar quando o médico tiver horário de trabalho no banco
+    const PRIMEIRO = 8 * 60, ULTIMO = 18 * 60, PASSO = 30;
+    const p2 = n => String(n).padStart(2, '0');
+    const maiuscula = t => t[0].toUpperCase() + t.slice(1); // "dezembro de 2026" → "Dezembro de 2026" (o capitalize do CSS faria "De")
+    const isoDia = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    const hojeMes = () => { const h = new Date(); return new Date(h.getFullYear(), h.getMonth(), 1); };
+    let mes = hojeMes(), dia = null, ocupados = [], pedido = 0;
+
+    async function carregar() {
+      caixa.hidden = !medico.value;
+      if (!medico.value) return;
+      const meu = ++pedido;
+      const r = await fetch(`/recepcao/agenda-medico/?medico=${encodeURIComponent(medico.value)}&mes=${mes.getFullYear()}-${p2(mes.getMonth() + 1)}`).catch(() => null);
+      const lista = r?.ok ? await r.json() : [];
+      if (meu !== pedido) return; // trocou de médico/mês antes de a resposta chegar
+      // "2026-12-21T08:00" sem fuso: o navegador lê como hora local, igual ao NaiveDateTime do servidor
+      ocupados = lista
+        .filter(o => !(medico.value === caixa.dataset.medico && o.inicio === caixa.dataset.ignorar)) // editando: a própria consulta não ocupa
+        .map(o => ({ inicio: new Date(o.inicio), fim: new Date(o.fim) }));
+      desenharMes();
+      desenharDia();
+    }
+
+    function desenharMes() {
+      document.getElementById('calTitulo').textContent = maiuscula(mes.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+      anterior.disabled = mes <= hojeMes(); // agendamento não acontece no passado (regra do dono, 20/12)
+      const hoje = isoDia(new Date());
+      const dias = document.getElementById('calDias');
+      dias.replaceChildren();
+      for (let i = 0; i < mes.getDay(); i++) dias.append(document.createElement('span')); // casas vazias antes do dia 1
+      const total = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
+      for (let n = 1; n <= total; n++) {
+        const iso = isoDia(new Date(mes.getFullYear(), mes.getMonth(), n));
+        const qtd = ocupados.filter(o => isoDia(o.inicio) === iso).length;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = iso < hoje;
+        b.setAttribute('aria-pressed', iso === dia);
+        b.setAttribute('aria-label', `${n}, ${qtd} consulta${qtd === 1 ? '' : 's'}`);
+        b.className = 'h-9 rounded-lg text-xs flex flex-col items-center justify-center leading-none transition disabled:opacity-30 '
+          + (iso === dia ? 'bg-emerald-600 text-white font-bold' : 'hover:bg-emerald-50 dark:hover:bg-slate-800')
+          + (iso === hoje && iso !== dia ? ' ring-1 ring-emerald-500 font-bold' : '');
+        const num = document.createElement('span');
+        num.textContent = n;
+        const marca = document.createElement('span');
+        marca.className = 'text-[9px] mt-0.5 ' + (iso === dia ? 'text-emerald-100' : 'text-slate-400');
+        marca.textContent = qtd ? '•' + qtd : '';
+        b.append(num, marca);
+        b.addEventListener('click', () => { dia = iso; desenharMes(); desenharDia(); });
+        dias.append(b);
+      }
+    }
+
+    function desenharDia() {
+      const titulo = document.getElementById('calDia');
+      const horarios = document.getElementById('calHorarios');
+      horarios.replaceChildren();
+      if (!dia || !dia.startsWith(isoDia(mes).slice(0, 7))) { titulo.textContent = 'Escolha um dia'; return; }
+      const [a, m, d] = dia.split('-').map(Number);
+      titulo.textContent = maiuscula(new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }));
+      const agora = new Date();
+      for (let t = PRIMEIRO; t < ULTIMO; t += PASSO) {
+        const ini = new Date(a, m - 1, d, 0, t), fim = new Date(a, m - 1, d, 0, t + PASSO);
+        const hora = `${p2(ini.getHours())}:${p2(ini.getMinutes())}`;
+        // ocupado se alguma consulta cruza este horário (mesma regra do horario_ocupado no servidor)
+        const ocupado = ocupados.some(o => o.inicio < fim && ini < o.fim);
+        const escolhido = campoData.value === `${dia}T${hora}`;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.disabled = ocupado || ini < agora;
+        b.textContent = hora;
+        b.title = ocupado ? 'Ocupado' : ini < agora ? 'Já passou' : 'Livre';
+        b.className = 'py-1.5 rounded-lg text-xs font-semibold border transition '
+          + (escolhido ? 'bg-emerald-600 border-emerald-600 text-white'
+            : ocupado ? 'border-transparent bg-slate-100 dark:bg-slate-800 text-slate-400 line-through'
+            : b.disabled ? 'border-transparent text-slate-300 dark:text-slate-600'
+            : 'border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40');
+        b.addEventListener('click', () => { campoData.value = `${dia}T${hora}`; desenharDia(); });
+        horarios.append(b);
+      }
+    }
+
+    // digitou a data à mão: o calendário vai para aquele dia
+    campoData.addEventListener('change', () => {
+      const v = campoData.value.slice(0, 10);
+      if (!v) return;
+      const [a, m] = v.split('-').map(Number);
+      dia = v;
+      const outroMes = a !== mes.getFullYear() || m - 1 !== mes.getMonth();
+      mes = new Date(a, m - 1, 1);
+      if (outroMes) carregar(); else { desenharMes(); desenharDia(); }
+    });
+    medico.addEventListener('change', carregar);
+    // tela de editar: médico e data já vêm preenchidos, então o calendário já abre no dia da consulta
+    // (consulta já no passado: abre no mês atual, onde dá para remarcar)
+    if (campoData.value && new Date(campoData.value) >= new Date(new Date().toDateString())) campoData.dispatchEvent(new Event('change'));
+    carregar();
+    anterior.addEventListener('click', () => { mes = new Date(mes.getFullYear(), mes.getMonth() - 1, 1); carregar(); });
+    document.getElementById('calProximo').addEventListener('click', () => { mes = new Date(mes.getFullYear(), mes.getMonth() + 1, 1); carregar(); });
+  })();
+</script>
