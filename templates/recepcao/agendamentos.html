@@ -4,24 +4,35 @@
 
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="space-y-1">
-          <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+      <!-- Barra Superior de Agendamentos (Identidade MedFlow Deep Abyss → Petrol) -->
+      <div class="relative overflow-hidden w-full rounded-2xl bg-gradient-to-r from-med-abyss via-[#0B2E3E] to-[#155C72] text-white border border-med-petrol/40 p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div class="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-med-mint/15 blur-2xl"></div>
+        <div class="relative space-y-1.5 min-w-0">
+          <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-med-mint/90 hover:text-white transition">
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Recepção
           </a>
-          <h1 class="font-extrabold text-lg sm:text-xl">Agendamentos</h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Marque consultas e pesquise na agenda</p>
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 shrink-0 rounded-xl bg-med-mint/15 border border-med-mint/35 text-med-mint flex items-center justify-center shadow-inner">
+              <i data-lucide="calendar-days" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="font-display font-extrabold text-lg sm:text-xl leading-tight text-white truncate">Agendamentos</h1>
+              <p class="text-xs text-slate-300 truncate">Marque consultas, filtre o histórico e acompanhe os status.</p>
+            </div>
+          </div>
         </div>
-        <button type="button" onclick="abrirModalAgendamento()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+        <button type="button" onclick="abrirModalAgendamento()" class="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-med-mint hover:bg-[#49ebd4] text-med-abyss text-xs sm:text-sm font-extrabold shadow-sm transition shrink-0">
           <i data-lucide="calendar-plus" class="w-4 h-4"></i> Novo agendamento
         </button>
       </div>
 
       {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
       {% if let Some(texto) = erro %}
-        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+        <div class="flex items-center gap-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-4 py-3 text-sm font-semibold">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          <span>{{ texto }}</span>
+        </div>
       {% endif %}
-
 
       {# Agenda: busca, filtro por data/status e ordenação no navegador #}
       {# se veio de ?paciente=<codigo> (Cadastrar e agendar / Agendar rápido), guarda os dados para pré-preencher o modal #}
@@ -38,86 +49,160 @@
 
       {# os filtros vão para o servidor (?q=&de=&status=&ordem=), que devolve só 50 linhas por página;
          o JS lá embaixo busca sem recarregar a página (sem JS, o Enter envia o form normalmente) #}
-      <form id="filtrosAgenda" method="get" action="/recepcao/agendamentos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-end gap-3">
-        <label class="flex-1 min-w-[200px] space-y-1 text-xs font-semibold">
-          <span class="text-slate-500 dark:text-slate-400">Buscar atendimento</span>
-          <input id="buscaAgenda" name="q" type="search" value="{{ filtro.q }}" placeholder="Paciente, médico ou observação..." autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-normal">
+      <form id="filtrosAgenda" method="get" action="/recepcao/agendamentos/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-med-petrol p-4 shadow-sm flex flex-wrap items-end gap-3">
+        <label class="flex-1 min-w-[210px] space-y-1 text-xs font-semibold">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">Buscar atendimento</span>
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none w-3.5 h-3.5 text-med-slate dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="buscaAgenda" name="q" type="search" value="{{ filtro.q }}" placeholder="Paciente, médico ou observação..." autocomplete="off" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 pl-8 pr-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
+          </div>
         </label>
         <div class="space-y-1 text-xs font-semibold">
           {# abre com hoje (vem do servidor); apagar a data mostra todo o histórico #}
-          <label for="filtroData" class="block text-slate-500 dark:text-slate-400">A partir de</label>
+          <label for="filtroData" class="block text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">A partir de</label>
           <div class="flex items-center gap-1.5">
-            <input id="filtroData" name="de" type="date" value="{{ filtro.de }}" class="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
-            <button type="button" onclick="filtrarHoje()" class="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold transition">Hoje</button>
+            <input id="filtroData" name="de" type="date" value="{{ filtro.de }}" class="rounded-xl border border-slate-300/90 dark:border-white/15 bg-white dark:bg-med-abyss/70 px-3 py-2 text-sm font-mono font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
+            <button type="button" onclick="filtrarHoje()" class="px-3 py-2 rounded-xl border border-med-ocean/40 dark:border-med-mint/30 bg-med-ice dark:bg-med-petrol/25 text-med-petrol dark:text-med-mint hover:bg-med-petrol/15 dark:hover:bg-med-petrol/40 text-xs font-bold transition">Hoje</button>
           </div>
         </div>
-        <label class="min-w-[160px] space-y-1 text-xs font-semibold">
-          <span class="text-slate-500 dark:text-slate-400">Status</span>
-          <select id="filtroStatus" name="status" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+        <label class="min-w-[165px] space-y-1 text-xs font-semibold">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">Status</span>
+          <select id="filtroStatus" name="status" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-white dark:bg-med-abyss/70 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
             <option value="">Todos os status</option>
             {% for s in status_opcoes %}<option value="{{ s }}"{% if filtro.status.as_str() == *s %} selected{% endif %}>{{ s }}</option>{% endfor %}
           </select>
         </label>
         <label class="min-w-[200px] space-y-1 text-xs font-semibold">
-          <span class="text-slate-500 dark:text-slate-400">Ordenar por</span>
-          <select id="ordemAgenda" name="ordem" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">Ordenar por</span>
+          <select id="ordemAgenda" name="ordem" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-white dark:bg-med-abyss/70 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
             {# ordens = (valor, texto), a constante ORDENS do recepcao.rs #}
             {% for o in ordens %}<option value="{{ o.0 }}"{% if filtro.ordem.as_str() == o.0 %} selected{% endif %}>{{ o.1 }}</option>{% endfor %}
           </select>
         </label>
         <div class="flex items-center gap-2 pb-1.5 ml-auto">
-          <button type="button" id="btnLimparFiltros" onclick="limparFiltrosAgenda()" hidden class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">Limpar</button>
-          <span id="contadorAgenda" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+          <button type="button" id="btnLimparFiltros" onclick="limparFiltrosAgenda()" hidden class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i> Limpar
+          </button>
+          <span id="contadorAgenda" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-med-ice dark:bg-med-abyss/70 text-med-petrol dark:text-med-mint border border-med-ocean/30 dark:border-white/10 whitespace-nowrap empty:hidden"></span>
         </div>
       </form>
 
       {# a parte que muda com os filtros: o JS troca só este bloco pelo da resposta do servidor #}
-      <div id="resultadoAgenda" data-contador="{% if total > 0 %}{{ inicio + 1 }}–{{ inicio + agendamentos.len() }} de {{ total }}{% endif %}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div id="resultadoAgenda" data-contador="{% if total > 0 %}{{ inicio + 1 }}–{{ inicio + agendamentos.len() }} de {{ total }}{% endif %}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
        <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th class="py-3 px-4"><button type="button" data-sort="datahora" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Data e hora <span class="sort-ind"></span></button></th>
-              <th class="py-3 px-4"><button type="button" data-sort="paciente" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Paciente <span class="sort-ind"></span></button></th>
-              <th class="py-3 px-4"><button type="button" data-sort="medico" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Médico <span class="sort-ind"></span></button></th>
-              <th class="py-3 px-4">Observação</th>
-              <th class="py-3 px-4"><button type="button" data-sort="status" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Status <span class="sort-ind"></span></button></th>
-              <th class="py-3 px-4"><span class="sr-only">Ações</span></th>
+        <table class="w-full text-left border-collapse min-w-[760px]">
+          <thead>
+            <tr class="text-[11px] font-mono font-bold uppercase tracking-wider divide-x divide-slate-200/80 dark:divide-white/10">
+              <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-petrol dark:text-med-mint border-b-2 border-med-petrol whitespace-nowrap">
+                <button type="button" data-sort="datahora" class="sort-btn inline-flex items-center gap-1.5 hover:text-med-abyss dark:hover:text-white font-bold transition">
+                  <i data-lucide="clock" class="w-3.5 h-3.5"></i> Data e hora <span class="sort-ind"></span>
+                </button>
+              </th>
+              <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-med-abyss dark:text-slate-100 border-b-2 border-med-ocean">
+                <button type="button" data-sort="paciente" class="sort-btn inline-flex items-center gap-1.5 hover:text-med-petrol dark:hover:text-med-mint font-bold transition">
+                  <i data-lucide="user-round" class="w-3.5 h-3.5 text-med-ocean"></i> Paciente <span class="sort-ind"></span>
+                </button>
+              </th>
+              <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-[#145A6E] dark:text-[#8AD4E2] border-b-2 border-med-mintMid">
+                <button type="button" data-sort="medico" class="sort-btn inline-flex items-center gap-1.5 hover:text-med-abyss dark:hover:text-white font-bold transition">
+                  <i data-lucide="stethoscope" class="w-3.5 h-3.5 text-med-mintMid"></i> Médico <span class="sort-ind"></span>
+                </button>
+              </th>
+              <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-[#0F6E65] dark:text-med-mint border-b-2 border-med-mint">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="file-text" class="w-3.5 h-3.5 text-med-mintDeep"></i> Observação</span>
+              </th>
+              <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-med-petrol dark:text-[#7FD1E3] border-b-2 border-med-petrol">
+                <button type="button" data-sort="status" class="sort-btn inline-flex items-center gap-1.5 hover:text-med-abyss dark:hover:text-white font-bold transition">
+                  <i data-lucide="activity" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Status <span class="sort-ind"></span>
+                </button>
+              </th>
+              <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-abyss dark:text-slate-200 border-b-2 border-med-abyss/60 dark:border-med-ocean text-right">
+                <span class="inline-flex items-center justify-end gap-1.5"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Ações</span>
+              </th>
             </tr>
           </thead>
-          <tbody id="corpoAgenda" class="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody id="corpoAgenda" class="divide-y divide-slate-200/80 dark:divide-white/10 text-xs">
             {% for a in agendamentos %}
             {# cancelado fica apagado e riscado, mas continua na lista (histórico) #}
-            <tr{% if a.status == "Cancelado" %} class="opacity-50 line-through"{% endif %}>
-              <td class="py-3 px-4 font-semibold whitespace-nowrap">{{ a.data_hora.format("%d/%m/%Y %H:%M") }}</td>
-              <td class="py-3 px-4">{{ a.paciente.nome }}</td>
-              <td class="py-3 px-4">{{ a.medico.nome }}</td>
-              <td class="py-3 px-4">{% if let Some(v) = a.observacao %}{{ v }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4">
+            <tr class="group border-l-4 transition-colors divide-x divide-slate-200/50 dark:divide-white/[0.06] {% match a.status.as_str() %}{% when "Solicitado à Recepção" %}border-l-amber-400 bg-amber-50/40 dark:bg-amber-950/20{% when "Na recepção" %}border-l-med-mint{% when "Aguardando na recepção" %}border-l-med-ocean{% when "Confirmado" %}border-l-med-petrol{% when "Em triagem" %}border-l-purple-500{% when "Em Atendimento" %}border-l-violet-500{% when "Atendido" %}border-l-emerald-500{% when "Faltou" %}border-l-amber-500{% when "Cancelado" %}border-l-rose-400 opacity-55 line-through{% else %}border-l-slate-300 dark:border-l-slate-700{% endmatch %}">
+
+              <!-- Coluna 1: Data e hora (Petrol tint + pílulas mono) -->
+              <td class="py-3.5 px-4 whitespace-nowrap bg-med-ice/60 dark:bg-med-abyss/45 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors">
+                <div class="inline-flex items-center gap-1.5">
+                  <span class="font-mono font-semibold text-med-slate dark:text-slate-300">{{ a.data_hora.format("%d/%m/%Y") }}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white dark:bg-med-deep border border-med-petrol/25 dark:border-med-mint/25 font-mono font-bold text-med-petrol dark:text-med-mint shadow-sm">{{ a.data_hora.format("%H:%M") }}</span>
+                </div>
+              </td>
+
+              <!-- Coluna 2: Paciente (Superfície clara com link para ficha e convênio/telefone) -->
+              <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors">
+                <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/ficha/" class="font-display font-bold text-[13px] text-med-abyss dark:text-white hover:text-med-petrol dark:hover:text-med-mint hover:underline transition">{{ a.paciente.nome }}</a>
+                <div class="mt-0.5 text-[11px] text-med-slate dark:text-slate-400">
+                  {{ a.paciente.telefone }}{% if let Some(c) = a.paciente.convenio %} • <span class="font-semibold text-med-petrol/90 dark:text-med-ocean">{{ c }}</span>{% endif %}
+                </div>
+              </td>
+
+              <!-- Coluna 3: Médico (Tonalidade Ocean suave + selo de especialidade) -->
+              <td class="py-3.5 px-4 bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors">
+                <span class="inline-block px-2 py-0.5 rounded-md bg-med-ocean/20 dark:bg-med-ocean/25 text-[#145A6E] dark:text-[#96DCE9] font-bold text-[11px] tracking-tight">
+                  {{ a.medico.especialidade }}
+                </span>
+                <div class="mt-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                  {{ a.medico.nome }} <span class="font-mono text-[10px] font-normal text-med-slate dark:text-slate-400">({{ a.medico.crm }})</span>
+                </div>
+              </td>
+
+              <!-- Coluna 4: Observação (Superfície limpa) -->
+              <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors max-w-xs">
+                {% if let Some(v) = a.observacao %}
+                  <p class="text-slate-600 dark:text-slate-300 leading-relaxed">{{ v }}</p>
+                {% else %}
+                  <span class="text-slate-400 dark:text-slate-500 font-mono">—</span>
+                {% endif %}
+              </td>
+
+              <!-- Coluna 5: Status (Tonalidade suave + select colorido por estado ou selo fixo Atendido) -->
+              <td class="py-3.5 px-4 bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors whitespace-nowrap">
                 {# mudar o status é um POST (muda dados); o onchange envia sozinho, sem botão. Atendido não muda mais #}
-                {% if a.status == "Atendido" %}<span class="text-xs font-semibold">Atendido</span>{% else %}
+                {% if a.status == "Atendido" %}
+                  {% include "recepcao/_status.html" %}
+                {% else %}
                 <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
-                  <select name="status" onchange="this.form.requestSubmit()" aria-label="Status do agendamento" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold">
-                    <option selected>{{ a.status }}</option>
-                    {% for s in a.proximos_status() %}<option>{{ s }}</option>{% endfor %}
+                  <select name="status" onchange="this.form.requestSubmit()" aria-label="Status do agendamento" class="rounded-lg border px-2.5 py-1.5 text-xs font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition cursor-pointer {% match a.status.as_str() %}{% when "Confirmado" %}border-med-petrol/40 bg-med-petrol/10 dark:bg-med-petrol/25 text-med-petrol dark:text-[#7FD1E3]{% when "Na recepção" %}border-med-mintMid/60 bg-med-mint/15 dark:bg-med-mint/20 text-[#0F6E65] dark:text-med-mint{% when "Aguardando na recepção" %}border-med-ocean/50 bg-med-ocean/15 dark:bg-med-ocean/25 text-[#145A6E] dark:text-[#98D7E4]{% when "Em triagem" %}border-purple-300 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/50 text-purple-800 dark:text-purple-300{% when "Solicitado à Recepção" %}border-amber-500 bg-amber-400 text-med-abyss{% when "Em Atendimento" %}border-violet-300 dark:border-violet-700 bg-violet-50 dark:bg-violet-950/50 text-violet-800 dark:text-violet-300{% when "Faltou" %}border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300{% when "Cancelado" %}border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300{% else %}border-slate-300 dark:border-white/15 bg-white dark:bg-med-deep text-med-abyss dark:text-slate-200{% endmatch %}">
+                    <option selected class="bg-white dark:bg-med-deep text-med-abyss dark:text-slate-100">{{ a.status }}</option>
+                    {% for s in a.proximos_status() %}<option class="bg-white dark:bg-med-deep text-med-abyss dark:text-slate-100">{{ s }}</option>{% endfor %}
                   </select>
                 </form>
                 {% endif %}
               </td>
-              <td class="py-3 px-4 text-right no-underline">{% if a.status != "Atendido" %}<a href="/recepcao/agendamentos/{{ a.codigo }}/" class="font-bold text-emerald-600 hover:underline">Editar</a>{% endif %}</td>
+
+              <!-- Coluna 6: Ações (Fundo destacado + botão Editar) -->
+              <td class="py-3.5 px-4 text-right no-underline bg-med-ice/45 dark:bg-med-abyss/35 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors whitespace-nowrap">
+                {% if a.status != "Atendido" %}
+                <a href="/recepcao/agendamentos/{{ a.codigo }}/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-med-petrol/35 dark:border-med-mint/35 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss text-xs font-bold shadow-sm transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar
+                </a>
+                {% else %}
+                <span class="inline-flex items-center gap-1 text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                  <i data-lucide="lock" class="w-3 h-3"></i> Fixo
+                </span>
+                {% endif %}
+              </td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="py-6 px-4 text-center text-slate-500">Nenhum agendamento encontrado.</td></tr>
+            <tr><td colspan="6" class="py-10 px-4 text-center text-med-slate dark:text-slate-400">Nenhum agendamento encontrado.</td></tr>
             {% endfor %}
           </tbody>
         </table>
        </div>
         {# ≈ page_obj.has_previous / has_next do Paginator do Django #}
         {% if paginas > 1 %}
-        <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs font-semibold">
-          <button type="button" data-pagina="{{ pagina - 1 }}"{% if pagina == 1 %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">‹ Anterior</button>
-          <span class="text-slate-500 dark:text-slate-400">Página {{ pagina }} de {{ paginas }}</span>
-          <button type="button" data-pagina="{{ pagina + 1 }}"{% if pagina == paginas %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">Próxima ›</button>
+        <div class="flex items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-med-ice/50 dark:bg-med-abyss/40 text-xs font-semibold">
+          <span class="font-mono text-med-slate dark:text-slate-400">Página <strong class="text-med-abyss dark:text-white">{{ pagina }}</strong> de <strong class="text-med-abyss dark:text-white">{{ paginas }}</strong></span>
+          <div class="flex items-center gap-2">
+            <button type="button" data-pagina="{{ pagina - 1 }}"{% if pagina == 1 %} disabled{% endif %} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-med-ocean/40 dark:border-white/15 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss disabled:opacity-40 disabled:pointer-events-none font-bold transition">‹ Anterior</button>
+            <button type="button" data-pagina="{{ pagina + 1 }}"{% if pagina == paginas %} disabled{% endif %} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-med-ocean/40 dark:border-white/15 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss disabled:opacity-40 disabled:pointer-events-none font-bold transition">Próxima ›</button>
+          </div>
         </div>
         {% endif %}
       </div>
@@ -144,6 +229,7 @@
       document.getElementById('resultadoAgenda').replaceWith(novo);
       history.replaceState(null, '', url); // F5 e o "voltar" do navegador mantêm os filtros
       atualizarControles();
+      lucide.createIcons();
       return true;
     }
 

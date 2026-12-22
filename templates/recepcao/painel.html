@@ -1,13 +1,13 @@
 {% extends "base_painel.html" %}
 
-{# macro ≈ {% include %} com parâmetros: um cartão por número #}
-{% macro kpi(rotulo, valor, icone, cor) %}
-<div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-  <div class="flex items-center justify-between mb-2">
-    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">{{ rotulo }}</span>
-    <div class="p-2 rounded-xl {{ cor }}"><i data-lucide="{{ icone }}" class="w-4 h-4"></i></div>
+{# macro ≈ {% include %} com parâmetros: um cartão por número, com faixa superior na paleta MedFlow #}
+{% macro kpi(rotulo, valor, icone, cor, borda, destaque) %}
+<div class="relative overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] {{ borda }} p-4 shadow-sm hover:shadow-md transition">
+  <div class="flex items-center justify-between gap-2 mb-2.5">
+    <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">{{ rotulo }}</span>
+    <div class="w-9 h-9 rounded-xl {{ cor }} flex items-center justify-center shrink-0"><i data-lucide="{{ icone }}" class="w-4 h-4"></i></div>
   </div>
-  <p class="font-extrabold text-2xl">{{ valor }}</p>
+  <p class="font-display font-extrabold text-3xl leading-none {{ destaque }}">{{ valor }}</p>
 </div>
 {% endmacro %}
 
@@ -19,21 +19,33 @@
     <!-- =============================================================== -->
     <section id="view-admin" class="w-full space-y-5 min-w-0">
 
-      <!-- Barra Superior da Recepção -->
-      <div class="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 shrink-0 rounded-xl bg-emerald-50 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+      <!-- Barra Superior da Recepção (Identidade MedFlow Deep Abyss → Petrol) -->
+      <div class="relative overflow-hidden w-full rounded-2xl bg-gradient-to-r from-med-abyss via-[#0B2E3E] to-[#155C72] text-white border border-med-petrol/40 p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div class="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-med-mint/15 blur-2xl"></div>
+        <div class="relative flex items-center gap-3 min-w-0">
+          <div class="w-11 h-11 shrink-0 rounded-xl bg-med-mint/15 border border-med-mint/35 text-med-mint flex items-center justify-center shadow-inner">
             <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <h2 class="font-extrabold text-sm sm:text-base leading-tight truncate">Recepção</h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Agenda em Tempo Real</p>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="font-display font-extrabold text-base sm:text-lg leading-tight tracking-tight text-white truncate">Recepção &amp; Agenda do Dia</h2>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-med-mint/20 border border-med-mint/35 text-med-mint font-mono text-[10px] font-bold uppercase tracking-wider">
+                <span class="w-1.5 h-1.5 rounded-full bg-med-mint animate-pulse"></span> Tempo real
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 truncate mt-0.5">Acompanhe chegadas, triagem e encaminhamentos aos consultórios.</p>
+          </div>
+        </div>
+        <div class="relative flex items-center gap-2 shrink-0">
+          <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 backdrop-blur-sm">
+            <i data-lucide="calendar" class="w-4 h-4 text-med-mint shrink-0"></i>
+            <span class="font-mono text-xs font-bold text-white">{{ hoje.format("%d/%m/%Y") }}</span>
           </div>
         </div>
       </div>
 
       <!-- ================= RECEPÇÃO ================= -->
-      <div id="admin-mode-desktop" class="w-full space-y-6 min-w-0">
+      <div id="admin-mode-desktop" class="w-full space-y-5 min-w-0">
         <!-- Chamados do médico: um alerta por consulta "Solicitado à Recepção" -->
         {% let voltar = "/recepcao/" %}
         {% for a in agenda %}{% if a.status == "Solicitado à Recepção" %}
@@ -42,10 +54,10 @@
 
         <!-- KPIs: números calculados na view (painel em src/views/recepcao.rs) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {% call kpi("Consultas hoje", total, "calendar-check", "text-brand-600 bg-brand-50 dark:bg-brand-900/30") %}{% endcall %}
-          {% call kpi("Confirmadas", confirmados, "check-circle", "text-sky-600 bg-sky-50 dark:bg-sky-900/30") %}{% endcall %}
-          {% call kpi("Atendidas", atendidos, "stethoscope", "text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30") %}{% endcall %}
-          {% call kpi("Faltas", faltas, "user-x", "text-amber-600 bg-amber-50 dark:bg-amber-900/30") %}{% endcall %}
+          {% call kpi("Consultas hoje", total, "calendar-check", "text-med-petrol dark:text-med-mint bg-med-petrol/15 dark:bg-med-petrol/30", "border-t-med-petrol", "text-med-abyss dark:text-white") %}{% endcall %}
+          {% call kpi("Confirmadas", confirmados, "check-circle", "text-[#197088] dark:text-med-ocean bg-med-ocean/20 dark:bg-med-ocean/25", "border-t-med-ocean", "text-med-petrol dark:text-[#7FD1E3]") %}{% endcall %}
+          {% call kpi("Atendidas", atendidos, "stethoscope", "text-[#0F766E] dark:text-med-mint bg-med-mint/20 dark:bg-med-mint/20", "border-t-med-mintDeep", "text-[#0F766E] dark:text-med-mint") %}{% endcall %}
+          {% call kpi("Faltas", faltas, "user-x", "text-amber-600 dark:text-amber-400 bg-amber-500/15 dark:bg-amber-500/20", "border-t-amber-500", "text-amber-600 dark:text-amber-400") %}{% endcall %}
         </div>
 
         {# DESATIVADO (2026-12-18): Automação de Lista de Espera (WhatsApp Oficial), fica para depois. Para reativar, apague esta linha e a linha de fechamento abaixo do cartão.
@@ -64,12 +76,18 @@
         </div>
         #}
 
-        <!-- Tabela / Grade Semanal de Agendamentos -->
-        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+        <!-- Tabela / Grade Semanal de Agendamentos (Colunas diferenciadas na paleta MedFlow) -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 shadow-sm space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3 min-w-0">
-              <h2 class="font-bold text-base whitespace-nowrap">Consultas de hoje: <span class="text-emerald-600 dark:text-emerald-400">{{ hoje.format("%d/%m/%Y") }}</span></h2>
-              <div role="tablist" aria-label="Visualização das consultas" class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-med-abyss border border-slate-200/80 dark:border-white/10">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-6 rounded-full bg-gradient-to-b from-med-petrol to-med-mint shrink-0"></span>
+                <h2 class="font-display font-extrabold text-base whitespace-nowrap text-med-abyss dark:text-white">
+                  Consultas de hoje
+                  <span class="ml-1.5 font-mono text-xs font-bold px-2 py-0.5 rounded-md bg-med-petrol/15 dark:bg-med-mint/15 text-med-petrol dark:text-med-mint">{{ hoje.format("%d/%m/%Y") }}</span>
+                </h2>
+              </div>
+              <div role="tablist" aria-label="Visualização das consultas" class="inline-flex items-center p-1 rounded-xl bg-med-ice dark:bg-med-abyss border border-med-ocean/30 dark:border-white/10">
                 <button type="button" role="tab" id="tabLista" aria-selected="true" aria-controls="painelLista" onclick="trocarAbaRecepcao('lista')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition">
                   <i data-lucide="list" class="w-3.5 h-3.5"></i> Lista
                 </button>
@@ -78,45 +96,94 @@
                 </button>
               </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-              <input id="buscaDia" type="search" placeholder="Buscar paciente, médico, status..." autocomplete="off" aria-label="Buscar na agenda do dia" class="w-56 max-w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
-              <a href="/recepcao/agendamentos/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+              <div class="relative">
+                <i data-lucide="search" class="pointer-events-none w-3.5 h-3.5 text-med-slate dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input id="buscaDia" type="search" placeholder="Buscar paciente, médico, status..." autocomplete="off" aria-label="Buscar na agenda do dia" class="w-60 max-w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-white dark:bg-med-abyss/70 pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
+              </div>
+              <a href="/recepcao/agendamentos/" class="inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-xl border border-med-ocean/40 dark:border-med-ocean/40 bg-med-ice dark:bg-med-petrol/20 text-med-petrol dark:text-[#8AD4E2] hover:bg-med-petrol/15 dark:hover:bg-med-petrol/35 text-xs font-bold transition">
                 <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Ver todos os agendamentos
               </a>
-              <button type="button" onclick="abrirModalAgendamento()" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
-                <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Novo agendamento
+              <button type="button" onclick="abrirModalAgendamento()" class="inline-flex items-center gap-1.5 whitespace-nowrap px-3.5 py-1.5 rounded-xl bg-med-petrol hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                <i data-lucide="calendar-plus" class="w-3.5 h-3.5 text-med-mint"></i> Novo agendamento
               </button>
             </div>
           </div>
 
           <!-- Aba 1: Lista de hoje -->
-          <div id="painelLista" role="tabpanel" aria-labelledby="tabLista" class="w-full overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[680px]">
+          <div id="painelLista" role="tabpanel" aria-labelledby="tabLista" class="w-full overflow-x-auto rounded-xl border border-slate-200/80 dark:border-white/10">
+            <table class="w-full text-left border-collapse min-w-[760px]">
               <thead>
-                <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th class="py-2.5 px-3">Horário</th>
-                  <th class="py-2.5 px-3">Paciente</th>
-                  <th class="py-2.5 px-3">Especialidade / Médico</th>
-                  <th class="py-2.5 px-3">Convênio</th>
-                  <th class="py-2.5 px-3">Status</th>
-                  <th class="py-2.5 px-3 text-right">Ações</th>
+                <tr class="text-[11px] font-mono font-bold uppercase tracking-wider divide-x divide-slate-200/80 dark:divide-white/10">
+                  <th class="py-3 px-3.5 bg-[#E7F3F6] dark:bg-[#07202C] text-med-petrol dark:text-med-mint border-b-2 border-med-petrol w-[92px]">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="clock" class="w-3.5 h-3.5"></i> Horário</span>
+                  </th>
+                  <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-med-abyss dark:text-slate-100 border-b-2 border-med-ocean">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="user-round" class="w-3.5 h-3.5 text-med-ocean"></i> Paciente</span>
+                  </th>
+                  <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-[#145A6E] dark:text-[#8AD4E2] border-b-2 border-med-mintMid">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="stethoscope" class="w-3.5 h-3.5 text-med-mintMid"></i> Especialidade / Médico</span>
+                  </th>
+                  <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-[#0F6E65] dark:text-med-mint border-b-2 border-med-mint">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-med-mintDeep"></i> Convênio</span>
+                  </th>
+                  <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-med-petrol dark:text-[#7FD1E3] border-b-2 border-med-petrol">
+                    <span class="inline-flex items-center gap-1.5"><i data-lucide="activity" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Status</span>
+                  </th>
+                  <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-abyss dark:text-slate-200 border-b-2 border-med-abyss/60 dark:border-med-ocean text-right">
+                    <span class="inline-flex items-center justify-end gap-1.5"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Ações</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <tbody class="divide-y divide-slate-200/80 dark:divide-white/10 text-xs">
                 {% for a in agenda %}
-                <tr class="linha-dia hover:bg-slate-50/80 dark:hover:bg-slate-800/40{% if a.status == "Cancelado" %} opacity-50{% endif %}">
-                  <td class="py-3 px-3 whitespace-nowrap"><div class="font-mono font-bold">{{ a.data_hora.format("%H:%M") }}</div></td>
-                  <td class="py-3 px-3">
-                    <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/" class="font-bold hover:underline">{{ a.paciente.nome }}</a>
-                    <div class="text-[11px] text-slate-500">{% if let Some(i) = a.paciente.idade() %}{{ i }} • {% endif %}{{ a.paciente.telefone }}</div>
+                <tr class="linha-dia group border-l-4 transition-colors divide-x divide-slate-200/50 dark:divide-white/[0.06] {% match a.status.as_str() %}{% when "Solicitado à Recepção" %}border-l-amber-400 bg-amber-50/40 dark:bg-amber-950/20{% when "Na recepção" %}border-l-med-mint{% when "Aguardando na recepção" %}border-l-med-ocean{% when "Confirmado" %}border-l-med-petrol{% when "Em triagem" %}border-l-purple-500{% when "Em Atendimento" %}border-l-violet-500{% when "Atendido" %}border-l-emerald-500{% when "Faltou" %}border-l-amber-500{% when "Cancelado" %}border-l-rose-400 opacity-55{% else %}border-l-slate-300 dark:border-l-slate-700{% endmatch %}">
+
+                  <!-- Coluna 1: Horário (Petrol tint + pílula mono) -->
+                  <td class="py-3.5 px-3.5 whitespace-nowrap bg-med-ice/60 dark:bg-med-abyss/45 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-med-deep border border-med-petrol/25 dark:border-med-mint/25 font-mono font-bold text-xs text-med-petrol dark:text-med-mint shadow-sm">
+                      {{ a.data_hora.format("%H:%M") }}
+                    </span>
                   </td>
-                  <td class="py-3 px-3">
-                    <div class="font-semibold">{{ a.medico.especialidade }}</div>
-                    <div class="text-[11px] text-slate-500">{{ a.medico.nome }} (CRM {{ a.medico.crm }})</div>
+
+                  <!-- Coluna 2: Paciente (Superfície clara limpa com nome em destaque) -->
+                  <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors">
+                    <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/" class="font-display font-bold text-[13px] text-med-abyss dark:text-white hover:text-med-petrol dark:hover:text-med-mint hover:underline transition">{{ a.paciente.nome }}</a>
+                    <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-med-slate dark:text-slate-400">
+                      <span>{% if let Some(i) = a.paciente.idade() %}{{ i }} • {% endif %}{{ a.paciente.telefone }}</span>
+                    </div>
                   </td>
-                  <td class="py-3 px-3 font-medium">{% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}—{% endif %}</td>
-                  <td class="py-3 px-3">
-                    <div class="flex flex-col items-start gap-1">
+
+                  <!-- Coluna 3: Especialidade / Médico (Tonalidade Ocean suave + selo de especialidade) -->
+                  <td class="py-3.5 px-4 bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors">
+                    <span class="inline-block px-2 py-0.5 rounded-md bg-med-ocean/20 dark:bg-med-ocean/25 text-[#145A6E] dark:text-[#96DCE9] font-bold text-[11px] tracking-tight">
+                      {{ a.medico.especialidade }}
+                    </span>
+                    <div class="mt-1 text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                      {{ a.medico.nome }} <span class="font-mono text-[10px] text-med-slate dark:text-slate-400">({{ a.medico.crm }})</span>
+                    </div>
+                  </td>
+
+                  <!-- Coluna 4: Convênio (Superfície limpa + pílula Particular/Convênio) -->
+                  <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors whitespace-nowrap">
+                    {% if let Some(c) = a.paciente.convenio %}
+                      {% if c == "Particular" %}
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-med-mint/20 dark:bg-med-mint/15 text-[#0F6E65] dark:text-med-mint border border-med-mintDeep/35">
+                        <i data-lucide="sparkles" class="w-3 h-3"></i> {{ c }}
+                      </span>
+                      {% else %}
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-med-ice dark:bg-white/[0.07] text-med-abyss dark:text-slate-200 border border-med-ocean/35 dark:border-white/15">
+                        <i data-lucide="building-2" class="w-3 h-3 text-med-petrol dark:text-med-ocean"></i> {{ c }}
+                      </span>
+                      {% endif %}
+                    {% else %}
+                      <span class="text-slate-400 dark:text-slate-500 font-mono">—</span>
+                    {% endif %}
+                  </td>
+
+                  <!-- Coluna 5: Status (Tonalidade suave + selos de status, timer e triagem) -->
+                  <td class="py-3.5 px-4 bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors">
+                    <div class="flex flex-col items-start gap-1.5">
                       {% include "recepcao/_status.html" %}
                       {% if a.status == "Em Atendimento" %}
                       {% if let Some(iso) = a.inicio_iso() %}
@@ -126,13 +193,13 @@
                       {% endif %}
                       {% else if a.status == "Atendido" %}
                       {% if let Some(dur) = a.tempo_atendimento() %}
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-med-ice dark:bg-white/10 text-med-slate dark:text-slate-300">
                         <i data-lucide="timer" class="w-3 h-3"></i> {{ dur }}
                       </span>
                       {% endif %}
                       {% endif %}
                       {% if let Some(r) = triagens.get(a.codigo.as_str()) %}
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap {% match r.as_str() %}{% when "Urgente" %}bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300{% when "Prioridade" %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% when "Normal" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% else %}bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300{% endmatch %}">Triagem{% if !r.is_empty() %}: {{ r }}{% endif %}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap {% match r.as_str() %}{% when "Urgente" %}bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300{% when "Prioridade" %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% when "Normal" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% else %}bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300{% endmatch %}">Triagem{% if !r.is_empty() %}: {{ r }}{% endif %}</span>
                       {% endif %}
                       {% if let Some(pg) = pagamentos.get(a.codigo.as_str()) %}
                       <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap {% if pg.status == "Pago" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% else %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% endif %}">
@@ -142,16 +209,18 @@
                       {% endif %}
                     </div>
                   </td>
-                  <td class="py-3 px-3 text-right">
+
+                  <!-- Coluna 6: Ações (Fundo suave destacado para os botões de fluxo) -->
+                  <td class="py-3.5 px-4 text-right bg-med-ice/45 dark:bg-med-abyss/35 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors">
                     {# um form só; cada botão manda o seu status (name="status" value="...").
                        À vista fica só a próxima ação; o resto vai no menu "⋯" #}
                     <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/" class="inline-flex items-center justify-end gap-1.5">
                       <input type="hidden" name="voltar" value="/recepcao/">
                       {% if usuario.recepcao() && (a.status == "Em triagem" || triagens.contains_key(a.codigo.as_str())) && a.status != "Atendido" && a.status != "Cancelado" && a.status != "Faltou" %}
-                      <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 hover:bg-violet-100 dark:hover:bg-violet-900/50 font-bold transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> Editar triagem</a>
+                      <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-purple-300/80 dark:border-purple-700 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 font-bold transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> Editar triagem</a>
                       {% endif %}
                       {% if a.status == "Agendado" %}
-                      <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
+                      <button name="status" value="Confirmado" class="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 rounded-lg bg-med-petrol hover:bg-brand-700 text-white font-bold shadow-sm transition"><i data-lucide="check" class="w-3.5 h-3.5"></i> Confirmar</button>
                       {% else if a.status == "Confirmado" %}
                       <button type="button"
                         data-codigo="{{ a.codigo }}"
@@ -167,51 +236,51 @@
                         data-valor="{{ a.medico.valor_consulta_input() }}"
                         data-observacao="{% if let Some(o) = a.observacao %}{{ o }}{% endif %}"
                         onclick="abrirCheckin(this.dataset)"
-                        class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="log-in" class="w-3.5 h-3.5"></i> Check-in</button>
+                        class="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 rounded-lg bg-med-mintDeep hover:bg-[#1fa890] text-med-abyss font-extrabold shadow-sm transition"><i data-lucide="log-in" class="w-3.5 h-3.5"></i> Check-in</button>
                       {% else if a.status == "Em triagem" %}
-                      <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold transition"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Liberar p/ médico</button>
+                      <button name="status" value="Na recepção" class="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 rounded-lg bg-med-mintDeep hover:bg-[#1fa890] text-med-abyss font-extrabold shadow-sm transition"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Liberar p/ médico</button>
                       {% else if a.status == "Solicitado à Recepção" %}
-                      <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold transition"><i data-lucide="user-check" class="w-3.5 h-3.5"></i> Encaminhar</button>
+                      <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-med-abyss font-extrabold shadow-sm transition"><i data-lucide="user-check" class="w-3.5 h-3.5"></i> Encaminhar</button>
                       {% else if a.status == "Em Atendimento" %}
-                      <button name="status" value="Atendido" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Atendido</button>
+                      <button name="status" value="Atendido" class="inline-flex items-center gap-1 whitespace-nowrap px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition"><i data-lucide="stethoscope" class="w-3.5 h-3.5"></i> Atendido</button>
                       {% endif %}
                       {# "Em triagem": médico NÃO pode chamar até clicar em "Liberar p/ médico" ("Na recepção") #}
 
                       {# menu nativo do navegador (atributo popover): abre por cima de tudo e fecha ao clicar fora.
                          Atendido não muda mais: sem menu #}
                       {% if a.status != "Atendido" %}
-                      <button type="button" popovertarget="acoes-{{ a.codigo }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                      <button type="button" popovertarget="acoes-{{ a.codigo }}" aria-label="Mais ações" title="Mais ações" class="p-1.5 rounded-lg border border-med-ocean/35 dark:border-white/15 bg-white dark:bg-med-deep text-med-petrol dark:text-slate-300 hover:border-med-petrol dark:hover:border-med-mint hover:bg-med-ice dark:hover:bg-white/10 transition">
                         <i data-lucide="more-horizontal" class="w-4 h-4"></i>
                       </button>
-                      <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-lg text-left text-xs">
+                      <div id="acoes-{{ a.codigo }}" popover class="menu-acoes inset-auto m-0 w-44 p-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep text-med-abyss dark:text-slate-200 shadow-xl text-left text-xs">
                         {# antes do médico chamar: dá para iniciar triagem (opcional), marcar falta ou liberar a vaga #}
                         {% if a.status == "Agendado" || a.status == "Confirmado" || a.status == "Na recepção" || a.status == "Em triagem" %}
                         {% if a.status != "Em triagem" %}
-                        <button name="status" value="Em triagem" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-purple-600"></i> Colocar em triagem</button>
+                        <button name="status" value="Em triagem" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-purple-600 dark:text-purple-400"></i> Colocar em triagem</button>
                         {% endif %}
-                        <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600"></i> Faltou</button>
-                        <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition text-red-600 dark:text-red-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
+                        <button name="status" value="Faltou" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="user-x" class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400"></i> Faltou</button>
+                        <button name="status" value="Cancelado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition text-rose-600 dark:text-rose-400"><i data-lucide="calendar-x" class="w-3.5 h-3.5"></i> Liberar vaga</button>
                         {% else if a.status == "Solicitado à Recepção" || a.status == "Em Atendimento" %}
                         {# chamado por engano: o paciente volta para a sala de espera #}
-                        <button name="status" value="Na recepção" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Voltar p/ recepção</button>
+                        <button name="status" value="Na recepção" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Voltar p/ recepção</button>
                         {% else %}
                         {# faltou ou cancelado: dá para desfazer (volta para Agendado) #}
-                        <button name="status" value="Agendado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i> Desfazer</button>
+                        <button name="status" value="Agendado" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="undo-2" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Desfazer</button>
                         {% endif %}
-                        <hr class="my-1 border-slate-200 dark:border-slate-700">
+                        <hr class="my-1 border-slate-200 dark:border-white/10">
                         {% if usuario.recepcao() && a.status != "Cancelado" && a.status != "Faltou" %}
-                        <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-violet-600"></i> Triagem</a>
+                        <a href="/recepcao/agendamentos/{{ a.codigo }}/triagem/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="clipboard-plus" class="w-3.5 h-3.5 text-violet-600 dark:text-violet-400"></i> Triagem</a>
                         {% endif %}
-                        <a href="/recepcao/agendamentos/{{ a.codigo }}/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Editar</a>
+                        <a href="/recepcao/agendamentos/{{ a.codigo }}/" class="flex w-full items-center gap-2 px-3 py-2 rounded-lg font-semibold hover:bg-med-ice dark:hover:bg-white/10 transition"><i data-lucide="pencil" class="w-3.5 h-3.5 text-med-petrol dark:text-med-ocean"></i> Editar</a>
                       </div>
                       {% endif %}
                     </form>
                   </td>
                 </tr>
                 {% else %}
-                <tr><td colspan="6" class="py-6 px-3 text-center text-slate-500">Nenhuma consulta marcada para hoje.</td></tr>
+                <tr><td colspan="6" class="py-10 px-4 text-center text-med-slate dark:text-slate-400">Nenhuma consulta marcada para hoje.</td></tr>
                 {% endfor %}
-                <tr id="semResultadoDia" hidden><td colspan="6" class="py-6 px-3 text-center text-slate-500">Nenhuma consulta bate com a busca.</td></tr>
+                <tr id="semResultadoDia" hidden><td colspan="6" class="py-10 px-4 text-center text-med-slate dark:text-slate-400">Nenhuma consulta bate com a busca.</td></tr>
               </tbody>
             </table>
           </div>

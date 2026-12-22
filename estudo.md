@@ -720,6 +720,12 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - [medico/painel.html](templates/medico/painel.html), [recepcao/painel.html](templates/recepcao/painel.html), [recepcao/chamados.html](templates/recepcao/chamados.html) e [agendamentos.html](templates/recepcao/agendamentos.html): botão **Solicitar Próximo**, alertas `_chamado.html`, tela `/recepcao/chamados/` e `<select>` de status funcionam normalmente mesmo com `chamada_ativa = 0`.
   - [controle/clinica.html](templates/controle/clinica.html): rótulo e descrição do checkbox atualizados (*"Exibir tela de Chamados no menu lateral"*).
 
+### 2.67 Diferenciação visual das tabelas da Recepção, Agendamentos e Pacientes (22/12/2026)
+
+- Refinamento visual apenas nos templates (sem alterar `src/*.rs`) de [recepcao/painel.html](templates/recepcao/painel.html) (preservando integralmente a nova aba **Calendário**, `#modalConsultaSemana` e `#modalCheckin`), [recepcao/_status.html](templates/recepcao/_status.html), [recepcao/agendamentos.html](templates/recepcao/agendamentos.html) e [recepcao/pacientes.html](templates/recepcao/pacientes.html):
+  - Cabeçalhos de tela em degradê **Deep Abyss → Petrol** com CTA principal em **Mint Pulse**; KPIs da Recepção com borda superior colorida na paleta da marca.
+  - Tabelas com cabeçalhos diferenciados (ícones individuais, divisórias sutis e `border-b-2` na paleta `Petrol` / `Ocean` / `Mint`), tonalidades alternadas por coluna, pílulas `JetBrains Mono` (horários/datas/CPF), tags de especialidade (`Ocean`) e convênio (`Particular` em Mint Pulse vs convênios em Ice/Ocean), faixa lateral por status (`border-l-4`) e `lucide.createIcons()` após a troca parcial de `#resultadoAgenda`.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |
