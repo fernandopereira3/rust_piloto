@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Receituário — {{ paciente.nome }}</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=5" />
-  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=5" />
-  <link rel="shortcut icon" href="/static/img/favicon.ico?v=5" />
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=6" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=6" />
+  <link rel="shortcut icon" href="/static/img/favicon.ico?v=6" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@700;800&display=swap" rel="stylesheet" />
@@ -317,14 +317,14 @@
 
   <main class="folha">
     <div class="faixa-topo"></div>
-    <img class="marca-dagua" src="/static/img/icon.svg?v=3" alt="" aria-hidden="true" />
+    <img class="marca-dagua" src="/static/img/icon.svg?v=6" alt="" aria-hidden="true" />
 
     <header class="cabecalho">
       <div class="marca-bloco">
-        <img class="logo" src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" />
+        <img class="logo" src="/static/img/medflow-logo.svg?v=6" alt="Eixo Clin" />
         <div>
           <p class="clinica">{{ clinica.nome }}</p>
-          <p class="subclinica">MedFlow • Receituário Clínico</p>
+          <p class="subclinica">Eixo Clin • Receituário Clínico</p>
         </div>
       </div>
       <div class="medico-topo">
@@ -360,7 +360,7 @@
       {% if clinica.endereco.is_some() || clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some() %}
       {% if let Some(e) = clinica.endereco %}{{ e }}{% endif %}{% if clinica.endereco.is_some() && (clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(t) = clinica.telefone %}Telefone {{ t }}{% endif %}{% if clinica.telefone.is_some() && (clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(c) = clinica.cnpj %}CNPJ {{ c }}{% endif %}{% if clinica.cnpj.is_some() && clinica.email.is_some() %} • {% endif %}{% if let Some(em) = clinica.email %}{{ em }}{% endif %}<br />
       {% endif %}
-      MedFlow • documento gerado automaticamente
+      Eixo Clin • documento gerado automaticamente
     </footer>
   </main>
 

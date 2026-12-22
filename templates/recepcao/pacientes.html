@@ -4,70 +4,86 @@
 
 {% block conteudo %}
     <section class="w-full space-y-5 min-w-0">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="space-y-1">
+      <!-- Barra Superior de Pacientes (Identidade MedFlow Deep Abyss → Petrol) -->
+      <div class="relative overflow-hidden w-full rounded-2xl bg-gradient-to-r from-med-abyss via-[#0B2E3E] to-[#155C72] text-white border border-med-petrol/40 p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-4">
+        <div class="pointer-events-none absolute -right-12 -top-12 w-48 h-48 rounded-full bg-med-mint/15 blur-2xl"></div>
+        <div class="relative space-y-1.5 min-w-0">
           {% if usuario.ve_agenda() %}
-          <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
-            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar
+          <a href="/recepcao/" class="inline-flex items-center gap-1.5 text-xs font-bold text-med-mint/90 hover:text-white transition">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Recepção
           </a>
           {% endif %}
-          <h1 class="font-extrabold text-lg sm:text-xl">Pacientes</h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Cadastro de pacientes da clínica.</p>
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 shrink-0 rounded-xl bg-med-mint/15 border border-med-mint/35 text-med-mint flex items-center justify-center shadow-inner">
+              <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <h1 class="font-display font-extrabold text-lg sm:text-xl leading-tight text-white truncate">Pacientes</h1>
+              <p class="text-xs text-slate-300 truncate">Cadastro, fichas clínicas e agendamento rápido.</p>
+            </div>
+          </div>
         </div>
-        <div class="flex items-center gap-3">
         {% if usuario.recepcao() %}
-        <button type="button" onclick="document.getElementById('modalPaciente').showModal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+        <button type="button" onclick="document.getElementById('modalPaciente').showModal()" class="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-med-mint hover:bg-[#49ebd4] text-med-abyss text-xs sm:text-sm font-extrabold shadow-sm transition shrink-0">
           <i data-lucide="user-plus" class="w-4 h-4"></i> Novo paciente
         </button>
         {% endif %}
-        </div>
       </div>
 
       {# ≈ form.errors do Django: a view manda o erro como Option<String> #}
       {% if let Some(texto) = erro %}
-        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+        <div class="flex items-center gap-2 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 px-4 py-3 text-sm font-semibold">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          <span>{{ texto }}</span>
+        </div>
       {% endif %}
 
       {% if usuario.recepcao() %}
       {# modal de cadastro: abre pelo botão "Novo paciente"; os name="..." precisam ser iguais aos campos do PacienteForm #}
-      <dialog id="modalPaciente" class="w-[min(40rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
-      <form method="post" action="/recepcao/pacientes/" class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="sm:col-span-2 flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-          <h3 class="font-bold text-base">Novo paciente</h3>
-          <button type="button" onclick="document.getElementById('modalPaciente').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      <dialog id="modalPaciente" class="w-[min(40rem,calc(100%-2rem))] rounded-3xl p-0 bg-white dark:bg-med-deep text-med-abyss dark:text-slate-100 border border-slate-200 dark:border-white/15 shadow-2xl backdrop:bg-med-abyss/60 overflow-hidden">
+      <div class="h-1.5 w-full bg-gradient-to-r from-med-petrol via-med-ocean to-med-mint"></div>
+      <form method="post" action="/recepcao/pacientes/" class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="sm:col-span-2 flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/10">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-med-petrol/15 dark:bg-med-mint/15 text-med-petrol dark:text-med-mint flex items-center justify-center">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+            </span>
+            <h3 class="font-display font-bold text-base">Novo paciente</h3>
+          </div>
+          <button type="button" onclick="document.getElementById('modalPaciente').close()" aria-label="Fechar" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10 transition"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <label class="text-xs font-semibold space-y-1">
-          <span>Nome *</span>
-          <input name="nome" required maxlength="150" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">Nome *</span>
+          <input name="nome" required maxlength="150" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
         <label class="text-xs font-semibold space-y-1">
-          <span>Telefone *</span>
-          <input name="telefone" type="tel" inputmode="numeric" required maxlength="15" placeholder="(11) 99999-9999" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">Telefone *</span>
+          <input name="telefone" type="tel" inputmode="numeric" required maxlength="15" placeholder="(11) 99999-9999" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
         <label class="text-xs font-semibold space-y-1">
-          <span>Data de nascimento</span>
-          <input name="nascimento" type="date" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">Data de nascimento</span>
+          <input name="nascimento" type="date" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
         <label class="text-xs font-semibold space-y-1">
-          <span>Convênio</span>
-          <input name="convenio" maxlength="100" placeholder="Particular, Unimed..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">Convênio</span>
+          <input name="convenio" maxlength="100" placeholder="Particular, Unimed..." class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
         <label class="text-xs font-semibold space-y-1">
-          <span>E-mail</span>
-          <input name="email" type="email" maxlength="150" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">E-mail</span>
+          <input name="email" type="email" maxlength="150" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
         <label class="text-xs font-semibold space-y-1">
-          <span>CPF</span>
-          <input name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm">
+          <span class="text-med-abyss dark:text-slate-200">CPF</span>
+          <input name="cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
         </label>
-        <div class="sm:col-span-2 flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
-          <button type="button" onclick="document.getElementById('modalPaciente').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+        <div class="sm:col-span-2 flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-white/10">
+          <button type="button" onclick="document.getElementById('modalPaciente').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition">Cancelar</button>
           {% if usuario.ve_agenda() %}
-          <button type="submit" name="acao" value="agendar" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-sm font-bold transition">
+          <button type="submit" name="acao" value="agendar" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-med-mintMid/60 bg-med-mint/20 dark:bg-med-mint/15 text-[#0F6E65] dark:text-med-mint hover:bg-med-mint/30 text-sm font-bold transition">
             <i data-lucide="calendar-plus" class="w-4 h-4"></i> Cadastrar e agendar
           </button>
           {% endif %}
-          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+          <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-med-petrol hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
             <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar
           </button>
         </div>
@@ -75,67 +91,133 @@
       </dialog>
       {% endif %}
 
-      <form id="filtrosPacientes" method="get" action="/recepcao/pacientes/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-end gap-3">
+      <!-- Barra de Filtros de Pacientes -->
+      <form id="filtrosPacientes" method="get" action="/recepcao/pacientes/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 border-t-[3px] border-t-med-petrol p-4 shadow-sm flex flex-wrap items-end gap-3">
         <label class="flex-1 min-w-[220px] space-y-1 text-xs font-semibold">
-          <span class="text-slate-500 dark:text-slate-400">Buscar paciente</span>
-          <input id="busca" name="q" type="search" value="{{ q }}" placeholder="Nome, telefone, CPF, e-mail ou convênio...  (atalho: /)" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-normal">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">Buscar paciente</span>
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none w-3.5 h-3.5 text-med-slate dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="busca" name="q" type="search" value="{{ q }}" placeholder="Nome, telefone, CPF, e-mail ou convênio...  (atalho: /)" autocomplete="off" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-med-ice/40 dark:bg-med-abyss/70 pl-8 pr-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
+          </div>
         </label>
-        <label class="min-w-[180px] space-y-1 text-xs font-semibold">
-          <span class="text-slate-500 dark:text-slate-400">Ordenar por</span>
-          <select id="ordemPacientes" name="ordem" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+        <label class="min-w-[190px] space-y-1 text-xs font-semibold">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-med-slate dark:text-slate-400">Ordenar por</span>
+          <select id="ordemPacientes" name="ordem" class="w-full rounded-xl border border-slate-300/90 dark:border-white/15 bg-white dark:bg-med-abyss/70 px-3 py-2 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-med-petrol dark:focus:ring-med-mint transition">
             {% for o in ordens %}<option value="{{ o.0 }}"{% if ordem.as_str() == o.0 %} selected{% endif %}>{{ o.1 }}</option>{% endfor %}
           </select>
         </label>
         <div class="flex items-center gap-2 pb-1.5 ml-auto">
-          <button type="button" id="btnLimparPacientes" onclick="limparFiltrosPacientes()" hidden class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">Limpar</button>
-          <span id="contadorPacientes" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+          <button type="button" id="btnLimparPacientes" onclick="limparFiltrosPacientes()" hidden class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i> Limpar
+          </button>
+          <span id="contadorPacientes" class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-med-ice dark:bg-med-abyss/70 text-med-petrol dark:text-med-mint border border-med-ocean/30 dark:border-white/10 whitespace-nowrap empty:hidden"></span>
         </div>
       </form>
 
       {# Lista de pacientes paginada no servidor (50 por página); o JS troca só o #resultadoPacientes #}
-      <div id="resultadoPacientes" data-contador="{% if total > 0 %}{{ inicio + 1 }}–{{ inicio + pacientes.len() }} de {{ total }}{% endif %}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+      <div id="resultadoPacientes" data-contador="{% if total > 0 %}{{ inicio + 1 }}–{{ inicio + pacientes.len() }} de {{ total }}{% endif %}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm overflow-hidden">
        <div class="overflow-x-auto">
-        <table class="w-full text-left text-sm">
-          <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
-            <tr>
-              <th class="py-3 px-4"><button type="button" data-sort="nome" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Nome <span class="sort-ind"></span></button></th>
-              <th class="py-3 px-4">Telefone</th>
-              <th class="py-3 px-4">Idade</th>
-              <th class="py-3 px-4">Convênio</th>
-              <th class="py-3 px-4">E-mail</th>
-              <th class="py-3 px-4">CPF</th>
-              {% if usuario.ve_agenda() %}<th class="py-3 px-4 text-right"><span class="sr-only">Ações</span></th>{% endif %}
+        <table class="w-full text-left border-collapse min-w-[780px]">
+          <thead>
+            <tr class="text-[11px] font-mono font-bold uppercase tracking-wider divide-x divide-slate-200/80 dark:divide-white/10">
+              <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-petrol dark:text-med-mint border-b-2 border-med-petrol">
+                <button type="button" data-sort="nome" class="sort-btn inline-flex items-center gap-1.5 hover:text-med-abyss dark:hover:text-white font-bold transition">
+                  <i data-lucide="user-round" class="w-3.5 h-3.5"></i> Nome <span class="sort-ind"></span>
+                </button>
+              </th>
+              <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-[#145A6E] dark:text-[#8AD4E2] border-b-2 border-med-ocean whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="phone" class="w-3.5 h-3.5 text-med-ocean"></i> Telefone</span>
+              </th>
+              <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-med-abyss dark:text-slate-100 border-b-2 border-med-mintMid whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="calendar-heart" class="w-3.5 h-3.5 text-med-mintMid"></i> Idade</span>
+              </th>
+              <th class="py-3 px-4 bg-[#F3F8FA] dark:bg-[#0A2533] text-[#0F6E65] dark:text-med-mint border-b-2 border-med-mint whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-med-mintDeep"></i> Convênio</span>
+              </th>
+              <th class="py-3 px-4 bg-[#EAF5F6] dark:bg-[#08222F] text-[#145A6E] dark:text-[#8AD4E2] border-b-2 border-med-ocean">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="mail" class="w-3.5 h-3.5 text-med-ocean"></i> E-mail</span>
+              </th>
+              <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-petrol dark:text-[#7FD1E3] border-b-2 border-med-petrol whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5"><i data-lucide="credit-card" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> CPF</span>
+              </th>
+              {% if usuario.ve_agenda() %}
+              <th class="py-3 px-4 bg-[#E7F3F6] dark:bg-[#07202C] text-med-abyss dark:text-slate-200 border-b-2 border-med-abyss/60 dark:border-med-ocean text-right whitespace-nowrap">
+                <span class="inline-flex items-center justify-end gap-1.5"><i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint"></i> Ações</span>
+              </th>
+              {% endif %}
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+          <tbody class="divide-y divide-slate-200/80 dark:divide-white/10 text-xs">
             {% for p in pacientes %}
-            <tr>
-              <td class="py-3 px-4 font-semibold"><a href="/recepcao/pacientes/{{ p.codigo }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
-              <td class="py-3 px-4 whitespace-nowrap">{{ p.telefone }}</td>
-              {# campos Option: mostra o valor se for Some, ou "—" se for None #}
-              <td class="py-3 px-4 whitespace-nowrap">{% if let Some(i) = p.idade() %}{{ i }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4">{% if let Some(v) = p.convenio %}{{ v }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4">{% if let Some(v) = p.email %}{{ v }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4 whitespace-nowrap">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
+            <tr class="group border-l-4 border-l-med-petrol/45 hover:border-l-med-mint transition-colors divide-x divide-slate-200/50 dark:divide-white/[0.06]">
+              <!-- Coluna 1: Nome (Destaque Outfit + link para ficha) -->
+              <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors">
+                <a href="/recepcao/pacientes/{{ p.codigo }}/ficha/" class="font-display font-bold text-[13px] text-med-abyss dark:text-white hover:text-med-petrol dark:hover:text-med-mint hover:underline transition">{{ p.nome }}</a>
+              </td>
+
+              <!-- Coluna 2: Telefone (Tonalidade Ocean suave + mono) -->
+              <td class="py-3.5 px-4 whitespace-nowrap bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors">
+                <span class="font-mono font-semibold text-med-petrol dark:text-[#8AD4E2]">{{ p.telefone }}</span>
+              </td>
+
+              <!-- Coluna 3: Idade (Superfície clara) -->
+              <td class="py-3.5 px-4 whitespace-nowrap bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors text-slate-700 dark:text-slate-200 font-medium">
+                {% if let Some(i) = p.idade() %}{{ i }}{% else %}<span class="text-slate-400 dark:text-slate-500 font-mono">—</span>{% endif %}
+              </td>
+
+              <!-- Coluna 4: Convênio (Tonalidade suave + pílula Particular/Convênio) -->
+              <td class="py-3.5 px-4 whitespace-nowrap bg-[#F6FBFD] dark:bg-[#081F2B]/75 group-hover:bg-med-ocean/15 dark:group-hover:bg-med-ocean/15 transition-colors">
+                {% if let Some(v) = p.convenio %}
+                  {% if v == "Particular" %}
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-med-mint/20 dark:bg-med-mint/15 text-[#0F6E65] dark:text-med-mint border border-med-mintDeep/35">
+                    <i data-lucide="sparkles" class="w-3 h-3"></i> {{ v }}
+                  </span>
+                  {% else %}
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white dark:bg-white/[0.07] text-med-abyss dark:text-slate-200 border border-med-ocean/35 dark:border-white/15">
+                    <i data-lucide="building-2" class="w-3 h-3 text-med-petrol dark:text-med-ocean"></i> {{ v }}
+                  </span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-slate-400 dark:text-slate-500 font-mono">—</span>
+                {% endif %}
+              </td>
+
+              <!-- Coluna 5: E-mail (Superfície clara) -->
+              <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors text-med-slate dark:text-slate-300">
+                {% if let Some(v) = p.email %}{{ v }}{% else %}<span class="text-slate-400 dark:text-slate-500 font-mono">—</span>{% endif %}
+              </td>
+
+              <!-- Coluna 6: CPF (Petrol tint + pílula mono) -->
+              <td class="py-3.5 px-4 whitespace-nowrap bg-med-ice/60 dark:bg-med-abyss/45 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors">
+                {% if let Some(v) = p.cpf %}
+                  <span class="inline-block px-2 py-0.5 rounded-md bg-white dark:bg-med-deep border border-med-petrol/20 dark:border-white/10 font-mono font-semibold text-[11px] text-med-abyss dark:text-slate-200 shadow-sm">{{ v }}</span>
+                {% else %}
+                  <span class="text-slate-400 dark:text-slate-500 font-mono">—</span>
+                {% endif %}
+              </td>
+
+              <!-- Coluna 7: Ações (Agendamento rápido) -->
               {% if usuario.ve_agenda() %}
-              <td class="py-3 px-4 text-right whitespace-nowrap">
-                <a href="/recepcao/agendamentos/?paciente={{ p.codigo }}" title="Agendamento rápido" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
+              <td class="py-3.5 px-4 text-right whitespace-nowrap bg-med-ice/45 dark:bg-med-abyss/35 group-hover:bg-med-petrol/[0.08] dark:group-hover:bg-med-petrol/20 transition-colors">
+                <a href="/recepcao/agendamentos/?paciente={{ p.codigo }}" title="Agendamento rápido" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-med-petrol/35 dark:border-med-mint/35 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss text-xs font-bold shadow-sm transition">
                   <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i> Agendar
                 </a>
               </td>
               {% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="{% if usuario.ve_agenda() %}7{% else %}6{% endif %}" class="py-6 px-4 text-center text-slate-500">Nenhum paciente encontrado.</td></tr>
+            <tr><td colspan="{% if usuario.ve_agenda() %}7{% else %}6{% endif %}" class="py-10 px-4 text-center text-med-slate dark:text-slate-400">Nenhum paciente encontrado.</td></tr>
             {% endfor %}
           </tbody>
         </table>
        </div>
         {% if paginas > 1 %}
-        <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs font-semibold">
-          <button type="button" data-pagina="{{ pagina - 1 }}"{% if pagina == 1 %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">‹ Anterior</button>
-          <span class="text-slate-500 dark:text-slate-400">Página {{ pagina }} de {{ paginas }}</span>
-          <button type="button" data-pagina="{{ pagina + 1 }}"{% if pagina == paginas %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">Próxima ›</button>
+        <div class="flex items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200/80 dark:border-white/10 bg-med-ice/50 dark:bg-med-abyss/40 text-xs font-semibold">
+          <span class="font-mono text-med-slate dark:text-slate-400">Página <strong class="text-med-abyss dark:text-white">{{ pagina }}</strong> de <strong class="text-med-abyss dark:text-white">{{ paginas }}</strong></span>
+          <div class="flex items-center gap-2">
+            <button type="button" data-pagina="{{ pagina - 1 }}"{% if pagina == 1 %} disabled{% endif %} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-med-ocean/40 dark:border-white/15 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss disabled:opacity-40 disabled:pointer-events-none font-bold transition">‹ Anterior</button>
+            <button type="button" data-pagina="{{ pagina + 1 }}"{% if pagina == paginas %} disabled{% endif %} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-med-ocean/40 dark:border-white/15 bg-white dark:bg-med-deep text-med-petrol dark:text-med-mint hover:bg-med-petrol hover:text-white dark:hover:bg-med-mint dark:hover:text-med-abyss disabled:opacity-40 disabled:pointer-events-none font-bold transition">Próxima ›</button>
+          </div>
         </div>
         {% endif %}
       </div>
