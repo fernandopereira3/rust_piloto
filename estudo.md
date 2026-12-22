@@ -726,6 +726,13 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - Cabeçalhos de tela em degradê **Deep Abyss → Petrol** com CTA principal em **Mint Pulse**; KPIs da Recepção com borda superior colorida na paleta da marca.
   - Tabelas com cabeçalhos diferenciados (ícones individuais, divisórias sutis e `border-b-2` na paleta `Petrol` / `Ocean` / `Mint`), tonalidades alternadas por coluna, pílulas `JetBrains Mono` (horários/datas/CPF), tags de especialidade (`Ocean`) e convênio (`Particular` em Mint Pulse vs convênios em Ice/Ocean), faixa lateral por status (`border-l-4`) e `lucide.createIcons()` após a troca parcial de `#resultadoAgenda`.
 
+### 2.68 Novo logotipo EIXO CLIN (SVG + favicons transparentes) (22/12/2026)
+
+- Substituição dos arquivos estáticos de marca em `static/img/` (mantendo os mesmos nomes registrados em `cot::static_files!` sem alterar `src/*.rs`):
+  - **Logotipo principal**: [medflow-logo.svg](static/img/medflow-logo.svg), [medflow-logo-dark.svg](static/img/medflow-logo-dark.svg), [medflow-logo.png](static/img/medflow-logo.png) e [medflow-logo-dark.png](static/img/medflow-logo-dark.png) atualizados com o novo vetor **EIXO CLIN** (`viewBox="0 0 384.18 248.66"`, PNG `1024×663` transparente).
+  - **Símbolo e favicons**: [icon.svg](static/img/icon.svg), [medflow-icon.svg](static/img/medflow-icon.svg), [favicon.svg](static/img/favicon.svg), [favicon.png](static/img/favicon.png) (`64×64`), [favicon.ico](static/img/favicon.ico) (`16/32/48px`) e [medflow-icon.png](static/img/medflow-icon.png) (`512×512`) regenerados com o novo símbolo centralizado e fundo transparente.
+- Atualização de cache-busting (`?v=6`), `alt="Eixo Clin"` e textos visíveis de marca (`<title>`, rodapés e cabeçalhos) de `"MedFlow"` para `"Eixo Clin"` nos templates [base_auth.html](templates/base_auth.html), [base_painel.html](templates/base_painel.html), [medico/receita_imprimir.html](templates/medico/receita_imprimir.html) e [paciente/painel.html](templates/paciente/painel.html) (mantendo chaves internas de `localStorage` e nomes dos arquivos em `static/img/`).
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |
