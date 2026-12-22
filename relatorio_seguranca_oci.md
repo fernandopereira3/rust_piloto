@@ -1,6 +1,6 @@
 # Relatório de Segurança e Prontidão para OCI — MedFlow (`rust_piloto`)
 
-**Data da auditoria:** 20/12/2026  
+**Data da auditoria:** 20/12/2026 (revisado em 21/12/2026 com as correções das seções `2.52–2.57` do `estudo.md`)  
 **Escopo:** código Rust (`src/`), templates (`templates/`), arquivos estáticos (`static/img/`), configurações (`config/`, `Cargo.toml`, `.gitignore`), scripts auxiliares (`scripts/`), banco local (`data/db.sqlite3`) e código-fonte do framework `cot-0.8.0`.
 
 > **Veredito:** o protótipo tem **boas bases** (Argon2id para senhas, queries parametrizadas, auto-escape do Askama, controle de acesso no servidor em todas as rotas), mas **ainda não está pronto para expor dados reais de pacientes na OCI** sem corrigir os bloqueadores **P0** e os ajustes **P1** abaixo.
@@ -11,7 +11,7 @@
 
 | Ataque / Risco | Situação | Evidência no código / `cot-0.8.0` |
 |---|---|---|
-| **SQL Injection** | **Protegido** | Todas as 58 ocorrências em `src/` usam `query!` parametrizado; nenhum SQL bruto (`raw`/`execute`) foi encontrado. |
+| **SQL Injection** | **Protegido** | As 56 ocorrências de `query!` em `src/` são parametrizadas. Os 4 usos de `db.raw_as_with` em [recepcao.rs](src/views/recepcao.rs#L215) (L215, L451, L471, L558) passam **todos** os valores do usuário por `?` + `escapar_like()` (contra `%`/`_`), usando apenas colunas/expressões fixas (`COLS_PACIENTE`, `COLS_TRIAGEM`, `sql_sem_acento`). Os únicos `ctx.db.raw` sem bind são DDL estático nas migrações `m_0013` e `m_0014`. |
 | **XSS (Refletido / Armazenado SSR)** | **Bom** | Askama escapa `{{ ... }}` por padrão; zero usos de `\|safe`; autocomplete monta o DOM com `textContent` ([_campos_agendamento.html](templates/recepcao/_campos_agendamento.html)). |
 | **DOM XSS (client-side)** | **Vulnerável (baixo hoje, alto se evoluir)** | Uso de `innerHTML` sem escape em [controle/painel.html](templates/controle/painel.html#L95) (`state.auditLogs`), [paciente/painel.html](templates/paciente/painel.html#L772) (10 pontos lendo `localStorage`: L553, L554, L769, L772, L787, L799, L815, L895, L932, L947, L1017, L1028, L1085) e [medico/painel.html](templates/medico/painel.html#L394) (`cidOptions`). |
 | **CSRF** | **Parcial / Insuficiente** | O Cot 0.8 **não tem middleware CSRF**; nenhum form `POST` (nem o `fetch()` de receita em [medico/painel.html](templates/medico/painel.html#L361)) envia token. A proteção atual depende só de `SameSite=Strict` padrão do cookie de sessão no Cot, que não cobre *login CSRF*, subdomínios *same-site*, navegadores antigos nem logout via `GET /sair/`. |
@@ -22,16 +22,16 @@
 | **Força bruta / Credential stuffing** | **Ausente** | Sem rate limit, sem backoff/bloqueio temporário e sem MFA em `POST /`, `POST /senha/` ou nos endpoints JSON. |
 | **Clickjacking** | **Ausente** | Cot 0.8 não envia `X-Frame-Options: DENY` nem `Content-Security-Policy: frame-ancestors 'none'`. |
 | **Cabeçalhos de segurança HTTP** | **Ausente** | Não há emissão de `Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` ou `Permissions-Policy`. |
-| **Open Redirect / CRLF** | **Bom (com endurecimento simples)** | `volta()` ([auth.rs](src/views/auth.rs#L176)) e `destino()` ([recepcao.rs](src/views/recepcao.rs#L640)) impedem redirecionamento para domínios externos. Recomendado validar `destino()` com formato `/medico/<uuid>/` (sem `..`/`?`/`#`) e rejeitar `#`/caracteres de controle em `volta()`. |
-| **Broken Access Control / IDOR** | **Bom (lacuna de transição + LGPD)** | Todas as rotas (exceto `/` e `/paciente/`) checam permissão no servidor e usam UUID `codigo`. Pontos de atenção: (1) `mudar_status` ([recepcao.rs](src/views/recepcao.rs#L519)) não impõe a máquina de estados completa (permite pular de `Agendado` direto para `Atendido`, ou voltar `Em triagem` → `Agendado` → `Solicitado à Recepção`); (2) médicos e recepcionistas acessam histórico de **todos** os pacientes (escolha atual do protótipo; revisar sob a ótica do mínimo privilégio da LGPD). |
+| **Open Redirect / CRLF** | **Bom (com endurecimento simples)** | `volta()` ([auth.rs](src/views/auth.rs#L212)) e `destino()` ([recepcao.rs](src/views/recepcao.rs#L1002)) impedem redirecionamento para domínios externos. Recomendado validar `destino()` com formato `/medico/<uuid>/` (sem `..`/`?`/`#`) e rejeitar `#`/caracteres de controle em `volta()`. |
+| **Broken Access Control / IDOR** | **Bom (revisar mínimo privilégio LGPD)** | Todas as rotas (exceto `/` e `/paciente/`) checam permissão no servidor e usam UUID `codigo`. **Atualizado em 21/12:** `mudar_status()` ([recepcao.rs](src/views/recepcao.rs#L832)) agora impõe a máquina de estados (`pode_ir_para_com_chamada`), bloqueia 2º chamado antes de `Atendido`, e `documento_receita()` exige autoria exata da consulta. Ponto restante: médicos e recepcionistas acessam histórico de **todos** os pacientes (escolha atual do protótipo; revisar sob a ótica do mínimo privilégio da LGPD). |
 | **Supply Chain (CDNs externos)** | **Vulnerável** | Templates base carregam `https://cdn.tailwindcss.com` (Play CDN, não recomendado em produção) e `https://unpkg.com/lucide@latest` (versão flutuante `@latest`) **sem `integrity` (SRI)**, além de `fonts.googleapis.com` (envia IP/Referer ao Google). |
-| **DoS / Esgotamento de recursos** | **Vulnerável** | (1) Cot 0.8 lê o corpo em `body.into_bytes()` (`cot-0.8.0/src/form.rs:371`) sem limite explícito no framework; (2) faltam limites máximos server-side nos campos de texto (`Prontuario`, `Receita`, `Triagem`, `Paciente`); (3) várias views — inclusive `/recepcao/estado-do-dia/` chamado a cada **5 s** por aba — carregam **todos** os `Paciente` e `Medico` em memória (`objects().all()`); (4) sem paginação em `/recepcao/pacientes/`, `/controle/medicos/` e `/controle/acessos/`. |
-| **Race Conditions / Integridade** | **Vulnerável** | (1) `cadastro_submit` ([auth.rs](src/views/auth.rs#L144-L150)) grava `Funcao` e `Perfil` **antes** de `DatabaseUser::create_user` sem transação — se `create_user` falhar, ficam registros órfãos (risco de herdar função se o login for criado depois); (2) `gravar_funcoes` ([controle.rs](src/views/controle.rs#L64-L83)) faz `delete` + `save` em loop sem transação; (3) `horario_ocupado` ([recepcao.rs](src/views/recepcao.rs#L477)) e `mudar_status` sofrem janela TOCTOU para *double-booking* ou transição concorrente. |
+| **DoS / Esgotamento de recursos** | **Parcialmente mitigado** | **Atualizado em 21/12:** polling de 5 s substituído por SSE (`/recepcao/eventos/`, evento sem PII + heartbeat 25 s), `pacientes_dos_agendamentos()`/`triagens_dos_agendamentos()` eliminaram `objects().all()` das telas do dia e `/recepcao/pacientes/` foi paginada no servidor (`LIMIT`/`OFFSET` sem busca). **Pendentes:** (1) Cot 0.8 lê o corpo em `body.into_bytes()` (`cot-0.8.0/src/form.rs:371`) sem limite explícito no framework (cobrir no Nginx); (2) faltam limites máximos server-side nos campos de texto (`Prontuario`, `Receita`, `Triagem`, `Paciente`); (3) falta paginação em `/controle/medicos/` e `/controle/acessos/` (e busca textual `?q=` em `pacientes/`/`agendamentos/` ainda varre os registros). |
+| **Race Conditions / Integridade** | **Vulnerável** | (1) `cadastro_submit` ([auth.rs](src/views/auth.rs#L126)) grava `Funcao` e `Perfil` **antes** de `DatabaseUser::create_user` sem transação — se `create_user` falhar, ficam registros órfãos (risco de herdar função se o login for criado depois); (2) `gravar_funcoes` ([controle.rs](src/views/controle.rs#L61)) faz `delete` + `save` em loop sem transação; (3) `horario_ocupado` ([recepcao.rs](src/views/recepcao.rs#L799)) e `mudar_status` sofrem janela TOCTOU para *double-booking* ou transição concorrente. |
 | **Cache de dados clínicos** | **Ausente** | Falta `Cache-Control: no-store` em respostas autenticadas, ficha, receita e JSONs (risco em computadores compartilhados ou proxies). |
 | **Path Traversal / Upload / SSRF / XXE / Deserialização** | **N/A hoje (limpo)** | Estáticos são embutidos no binário via `include_bytes!`; não há upload, chamadas HTTP de saída nem parser XML no servidor. Os 5 SVGs em `static/img/` não contêm `<script>` nem links externos. |
 | **Tabnabbing (`target="_blank"`)** | **Protegido** | Os 3 links `target="_blank"` já possuem `rel="noopener"` (pode reforçar com `noopener noreferrer`). |
 | **Auditoria / Rastreabilidade (LGPD & CFM)** | **Ausente** | A tabela *"Logs de Auditoria Imutáveis (LGPD & CFM)"* em [controle/painel.html](templates/controle/painel.html#L72) usa apenas `localStorage` no navegador; não há log de auditoria real no servidor. |
-| **Segredos e dados de teste** | **Crítico (pré-deploy)** | (1) `secret_key` está commitada em [config/dev.toml](config/dev.toml#L1) (nunca reutilizar na OCI); (2) [data/db.sqlite3](data/db.sqlite3) atual possui 12 contas de teste (`recepcao`, `recepcao2`, `gerente`, `tv`, `dr.*`, `chamado`, `gustavo`, `fernando`); (3) [data/backup-2026-12-19.sqlite3](data/backup-2026-12-19.sqlite3) está dentro da pasta do app; (4) `scripts/convenios_xml.py` exporta PII/PHI em texto puro. |
+| **Segredos e dados de teste** | **Crítico (pré-deploy)** | (1) `secret_key` está commitada em [config/dev.toml](config/dev.toml#L1) (nunca reutilizar na OCI); (2) [data/db.sqlite3](data/db.sqlite3) atual possui 8 usuários (incluindo contas de teste com `medflow123`: `recepcao`, `gerente`, `tv`, `dra.maria`, `dr.lucas`) e 20.000 pacientes sintéticos; (3) [data/backup-2026-12-19.sqlite3](data/backup-2026-12-19.sqlite3) está dentro da pasta do app; (4) `scripts/convenios_xml.py` exporta PII/PHI em texto puro. |
 
 ---
 
@@ -59,12 +59,12 @@
 
 1. **CSRF em profundidade:** adicionar middleware validando `Origin`/`Sec-Fetch-Site` + token CSRF por sessão em todo `POST` (incluindo o `fetch()` de receita em [medico/painel.html](templates/medico/painel.html#L361)). Trocar `GET /sair/` para `POST /sair/` ([src/main.rs](src/main.rs#L71), [auth.rs](src/views/auth.rs#L157), [base_painel.html](templates/base_painel.html#L381)).
 2. **Transações e ordem de gravação:**
-   - Em `cadastro_submit` ([auth.rs](src/views/auth.rs#L144-L150)): criar `DatabaseUser` **antes** de gravar `Funcao`/`Perfil`/`Medico`, tudo dentro de transação.
-   - Envolver `gravar_funcoes` e `acessos_submit` ([controle.rs](src/views/controle.rs#L64-L83)) em transação.
-   - Normalizar/validar `username` (sem espaços, caracteres inválidos ou ambíguos).
-   - Em `horario_ocupado` ([recepcao.rs](src/views/recepcao.rs#L477)) e `mudar_status`, usar verificação transacional / atômica para evitar *double-booking* e transições concorrentes.
+   - Em `cadastro_submit` ([auth.rs](src/views/auth.rs#L126)): criar `DatabaseUser` **antes** de gravar `Funcao`/`Perfil`/`Medico`, tudo dentro de transação.
+   - Envolver `gravar_funcoes` e `acessos_submit` ([controle.rs](src/views/controle.rs#L61)) em transação.
+   - ~~Normalizar/validar `username` (sem espaços, caracteres inválidos ou ambíguos).~~ **Resolvido em 21/12 (`validar_username()` em `auth.rs`).**
+   - Em `horario_ocupado` ([recepcao.rs](src/views/recepcao.rs#L799)) e `mudar_status`, usar verificação transacional / atômica para evitar *double-booking* e transições concorrentes.
 3. **Máquina de estados e validação de entrada no backend:**
-   - Definir explicitamente quais transições de `STATUS` são válidas em `mudar_status`.
+   - ~~Definir explicitamente quais transições de `STATUS` são válidas em `mudar_status`.~~ **Resolvido em 21/12 (`transicoes_de_com_chamada()` / `pode_ir_para_com_chamada()` em `models.rs`).**
    - Impor limites máximos de caracteres no servidor para todos os formulários (`nome`, `observacao`, `subjetivo`, `objetivo`, `avaliacao`, `plano`, `cid`, `medicamento`, `posologia`, campos de `Triagem`).
    - Endurecer política de senha (ex.: mínimo 10–12 caracteres ou bloqueio de senhas comuns).
 4. **Remover CDNs não fixados:**
@@ -72,11 +72,11 @@
    - Baixar e servir `lucide` localmente em `static/` (ou fixar versão exata com `integrity="sha384-..."`).
    - Avaliar hospedar a fonte `Inter` localmente para permitir CSP estrita sem `'unsafe-inline'`/`'unsafe-eval'` e sem tráfego para o Google.
 5. **Eliminar `innerHTML` arriscado:** migrar os pontos de [controle/painel.html](templates/controle/painel.html#L95), [paciente/painel.html](templates/paciente/painel.html) e [medico/painel.html](templates/medico/painel.html#L394) para `createElement` + `textContent`.
-6. **Corrigir `objects().all()` no polling e adicionar paginação:**
-   - Em [recepcao.rs](src/views/recepcao.rs#L76), `estado_do_dia()` e `painel()` não devem carregar todos os pacientes do banco a cada 5 s; buscar apenas os registros referenciados.
-   - Adicionar paginação em `/recepcao/pacientes/`, `/controle/medicos/` e `/controle/acessos/`.
-7. **Status HTTP adequados nas APIs JSON:** retornar `401`/`403` (em vez de redirect `303`) em `/recepcao/estado-do-dia/`, `/recepcao/buscar-pacientes/` e `/recepcao/agenda-medico/`.
-8. **Endurecer redirects internos:** em `volta()` ([auth.rs](src/views/auth.rs#L176)) rejeitar `#` e caracteres de controle; em `destino()` ([recepcao.rs](src/views/recepcao.rs#L640)) validar o formato `/medico/<uuid>/` (sem `..`, `?`, `#`, `\`).
+6. ~~**Corrigir `objects().all()` no polling e adicionar paginação:**~~ **Parcialmente resolvido em 21/12:**
+   - ~~Em [recepcao.rs](src/views/recepcao.rs#L59), `estado_do_dia()` e `painel()` não devem carregar todos os pacientes do banco; buscar apenas os registros referenciados.~~ **Feito (`pacientes_dos_agendamentos()`, `triagens_dos_agendamentos()` e SSE `/recepcao/eventos/`).**
+   - ~~Paginação em `/recepcao/pacientes/`.~~ **Feita (`POR_PAGINA = 50`, `LIMIT`/`OFFSET` sem busca).** Pendente apenas em `/controle/medicos/` e `/controle/acessos/`.
+7. **Status HTTP adequados nas APIs JSON:** retornar `401`/`403` (em vez de redirect `303`) em `/recepcao/estado-do-dia/`, `/recepcao/buscar-pacientes/` e `/recepcao/agenda-medico/`. (O endpoint SSE `/recepcao/eventos/` já retorna `403`.)
+8. **Endurecer redirects internos:** em `volta()` ([auth.rs](src/views/auth.rs#L212)) rejeitar `#` e caracteres de controle; em `destino()` ([recepcao.rs](src/views/recepcao.rs#L1002)) validar o formato `/medico/<uuid>/` (sem `..`, `?`, `#`, `\`).
 
 ### P2 — Média prioridade, LGPD e operação na OCI
 
@@ -91,7 +91,7 @@
    - Usar `sqlite3 data/db.sqlite3 ".backup '/caminho/backup.sqlite3'"` (não usar `cp` com o banco aberto).
    - Criptografar os backups (ex.: `age` ou `gpg`) antes de enviar para um bucket privado no **OCI Object Storage** com versionamento/retenção.
    - Se o volume ou a concorrência crescer, migrar de SQLite para PostgreSQL (já suportado pelo Cot 0.8).
-5. **Dados reais e conformidade clínica:** trocar endereço, telefone e CNPJ de exemplo em [receita_imprimir.html](templates/medico/receita_imprimir.html#L239) e validar exigências do CFM/LGPD (inclusive assinatura digital ICP-Brasil caso a clínica deixe de imprimir e assinar manualmente).
+5. **Dados reais e conformidade clínica:** ~~trocar endereço, telefone e CNPJ de exemplo em `receita_imprimir.html`~~ (**resolvido em 21/12 via `/controle/clinica/`**); validar exigências do CFM/LGPD (inclusive assinatura digital ICP-Brasil caso a clínica deixe de imprimir e assinar manualmente).
 
 ---
 
@@ -187,6 +187,19 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location /recepcao/eventos/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_cache off;
+        proxy_read_timeout 1h;
     }
 
     location /static/ {

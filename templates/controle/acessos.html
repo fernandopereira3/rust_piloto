@@ -37,7 +37,7 @@
               <td class="py-3 px-4">{% if let Some(n) = a.pessoa %}{{ n }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if a.funcoes.is_empty() %}<span class="text-red-600 font-semibold">sem função (não entra)</span>{% else %}{{ a.funcoes.join(", ") }}{% endif %}</td>
               <td class="py-3 px-4 text-right">
-                <button type="button" data-usuario="{{ a.nome }}" data-funcoes="{{ a.funcoes.join(",") }}" data-pessoa="{% if let Some(n) = a.pessoa %}{{ n }}{% endif %}"{% if let Some(m) = a.medico %} data-crm="{{ m.crm }}" data-especialidade="{{ m.especialidade }}"{% endif %} onclick="editarAcesso(this)" class="font-bold text-brand-600 hover:underline">Editar</button>
+                <button type="button" data-usuario="{{ a.nome }}" data-funcoes="{{ a.funcoes.join(",") }}" data-pessoa="{% if let Some(n) = a.pessoa %}{{ n }}{% endif %}"{% if let Some(m) = a.medico %} data-crm="{{ m.crm }}" data-especialidade="{{ m.especialidade }}" data-telefone="{{ m.telefone }}" data-telefone2="{% if let Some(t2) = m.telefone2 %}{{ t2 }}{% endif %}"{% endif %} onclick="editarAcesso(this)" class="font-bold text-brand-600 hover:underline">Editar</button>
               </td>
             </tr>
             {% endfor %}
@@ -80,7 +80,7 @@
 {% block scripts %}
     // abre o modal já com as funções atuais do login marcadas
     function editarAcesso(botao) {
-      const { usuario, funcoes, pessoa, crm, especialidade } = botao.dataset;
+      const { usuario, funcoes, pessoa, crm, especialidade, telefone, telefone2 } = botao.dataset;
       const atuais = funcoes ? funcoes.split(',') : [];
       document.getElementById('acessoUsername').value = usuario;
       document.getElementById('acessoLogin').textContent = usuario;
@@ -97,6 +97,8 @@
       eMedico.dispatchEvent(new Event('change'));
       modal.querySelector('input[name="crm"]').value = crm || '';
       modal.querySelector('input[name="especialidade"]').value = especialidade || '';
+      modal.querySelector('input[name="telefone"]').value = telefone || '';
+      modal.querySelector('input[name="telefone2"]').value = telefone2 || '';
       modal.showModal();
     }
     function renderView() {}

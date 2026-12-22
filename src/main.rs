@@ -48,6 +48,7 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/senha/", get(views::auth::senha_page).post(views::auth::senha_submit), "senha"),
         Route::with_handler_and_name("/financeiro/", views::financeiro::painel, "financeiro"),
         Route::with_handler_and_name("/controle/", views::controle::painel, "controle"),
+        Route::with_handler_and_name("/controle/clinica/", get(views::controle::clinica_page).post(views::controle::clinica_submit), "clinica"),
         Route::with_handler_and_name("/controle/acessos/", get(views::controle::acessos_page).post(views::controle::acessos_submit), "acessos"),
         Route::with_handler_and_name("/controle/medicos/", views::controle::medicos_page, "medicos"),
         Route::with_handler_and_name("/medico/{codigo}/", views::medico::pep, "pep"),
@@ -57,6 +58,7 @@ impl App for ProjetoPilotoApp {
         Route::with_handler_and_name("/recepcao/", views::recepcao::painel, "recepcao"),
         // fora de /recepcao/pacientes/ para não ser confundida com /recepcao/pacientes/{codigo}/
         Route::with_handler_and_name("/recepcao/chamados/", views::recepcao::chamados, "chamados"),
+        Route::with_handler_and_name("/recepcao/eventos/", views::recepcao::eventos_agenda, "eventos_agenda"),
         Route::with_handler_and_name("/recepcao/estado-do-dia/", views::recepcao::estado_do_dia, "estado_do_dia"),
         Route::with_handler_and_name("/recepcao/buscar-pacientes/", views::recepcao::buscar_pacientes, "buscar_pacientes"),
         Route::with_handler_and_name("/recepcao/agenda-medico/", views::recepcao::agenda_medico, "agenda_medico"),

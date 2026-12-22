@@ -525,7 +525,7 @@
     document.addEventListener('input', (e) => {
       const el = e.target;
       if (!el || el.tagName !== 'INPUT') return;
-      if (el.name === 'telefone' && el.type === 'tel') {
+      if ((el.name === 'telefone' || el.name === 'telefone2') && el.type === 'tel') {
         el.value = formatPhoneBR(el.value);
       } else if (el.name === 'cpf') {
         el.value = formatCpfBR(el.value);
@@ -657,7 +657,24 @@
         }
       }
       checar();
-      setInterval(checar, 5000);
+      // Tempo real via SSE (EventSource): o servidor só avisa quando a agenda muda, sem polling de 5 s.
+      if ('EventSource' in window) {
+        let timerDebounce = null;
+        const fonte = new EventSource('/recepcao/eventos/');
+        fonte.onmessage = () => {
+          clearTimeout(timerDebounce);
+          timerDebounce = setTimeout(checar, 120);
+        };
+        // ao reconectar depois de queda, sincroniza o estado que pode ter mudado offline
+        let conectouAntes = false;
+        fonte.onopen = () => {
+          if (conectouAntes) checar();
+          conectouAntes = true;
+        };
+        window.addEventListener('pagehide', () => fonte.close());
+      } else {
+        setInterval(checar, 5000);
+      }
     }
 
     function addAuditLog(role, desc) {
@@ -871,6 +888,26 @@
       }
     });
 
+    // Atualiza todo cronômetro ao vivo ([data-timer-inicio="AAAA-MM-DDTHH:MM:SS"]) a cada 1 s.
+    // Funciona automaticamente mesmo depois de vigiarAgenda() trocar o #conteudo.
+    function formatarTimerAtendimento(segundos) {
+      const s = Math.max(0, Math.floor(segundos));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const seg = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+    }
+
+    function atualizarTimersAtendimento() {
+      const agora = Date.now();
+      document.querySelectorAll('[data-timer-inicio]').forEach(el => {
+        const inicio = Date.parse(el.dataset.timerInicio);
+        if (Number.isNaN(inicio)) return;
+        el.textContent = formatarTimerAtendimento((agora - inicio) / 1000);
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       applyStoredTheme();
       loadSharedState();
@@ -880,6 +917,8 @@
       initView();
       renderAll();
       avisoSenha();
+      atualizarTimersAtendimento();
+      setInterval(atualizarTimersAtendimento, 1000);
     });
   </script>
 

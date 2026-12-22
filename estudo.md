@@ -313,7 +313,7 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 
 ### 2.20 Dia 18/12/2026: marca da clínica e banco zerado de novo
 
-- A marca virou só o logo + "Clínica Doutor João Mansano - MedFlow" (o "MedFlow" na cor da marca), no painel e no login/cadastro. Saíram o "2027", o selo "RBAC Ativo" e "Tempo Real • LGPD & CFM".
+- A marca virou só o logo + "MedFlow" (na cor da marca), no painel e no login/cadastro. Saíram o "2027", o selo "RBAC Ativo" e "Tempo Real • LGPD & CFM".
 - O banco foi zerado de novo: ficou só o login `fernando` (Admin, Gerente, Recepcionista e o nome no `Perfil`). Para criar a equipe: Configurações → Criar acesso.
 - Os `.md` chegaram a ir para uma pasta `claudio/`, mas voltaram para a raiz: o Claude Code só lê sozinho o `CLAUDE.md` da raiz do projeto.
 - **Botão "Imprimir receita"**: antes o botão só aparecia enquanto o paciente estava no consultório. Depois de "Finalizar", ele sumia do PEP, e na ficha era só um link pequeno "Documento". Agora a Fila do Dia mostra o botão em toda consulta com receita: a view monta `com_receita: Vec<String>` e o template testa `com_receita.contains(a.codigo)`, como um `{% if a.codigo in com_receita %}`. Na ficha, o link virou o mesmo botão verde.
@@ -674,20 +674,20 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. ~~**CPF do Carlos Alberto** (`123.456.789-00`)~~: não se aplica mais após o reset do banco em 2.43 (Carlos Alberto foi removido; os 200 pacientes atuais têm CPFs válidos).
+1. ~~**CPF do Carlos Alberto** (`123.456.789-00`)~~: não se aplica mais após o reset do banco em 2.43 (Carlos Alberto foi removido; o banco atual tem 20.000 pacientes com CPFs válidos).
 2. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
 3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
 4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
-5. Atualizar endereço, telefone e CNPJ de exemplo no cabeçalho de `templates/medico/receita_imprimir.html`.
-6. **Telefone do médico**: saiu das telas, mas `Medico.telefone` continua obrigatório no model (grava vazio). Tornar `Option<String>` ou apagar o campo quando for mexer no model.
+5. ~~Atualizar endereço, telefone e CNPJ de exemplo no cabeçalho de `templates/medico/receita_imprimir.html`~~: resolvido em 2.53 com o cadastro da clínica (`/controle/clinica/`).
+6. ~~**Telefone do médico**~~: resolvido em 2.54 (`Medico.telefone: String` obrigatório e `telefone2: Option<String>` opcional, de volta nas telas de cadastro/edição/lista, migrações `m_0013`/`m_0014`).
 7. **Financeiro**: rota, permissão e tela já existem (2.34); faltam os models (pagamento por consulta, despesas, repasse ao médico) e ligar os cartões a eles.
 8. **Adendo ao SOAP**: hoje, depois de "Atendido", SOAP e receita travam e não há como corrigir um erro; um adendo (texto novo com data, sem apagar o antigo) resolveria.
-9. **Tempo real de verdade**: trocar o polling de 5 s (`/recepcao/estado-do-dia/`) por SSE/WebSocket se o número de telas abertas crescer.
+9. ~~**Tempo real de verdade**~~: feito em 2.55 com SSE (`/recepcao/eventos/` via `tokio::sync::broadcast` + `EventSource`).
 10. ~~**Máscara no formulário**~~: feito em 2.40 (`base_painel.html`, `pacientes.html`, `_form_paciente_editar.html`).
 11. ~~**Retirar "Atendendo como" do painel do médico**~~: feito em 2.40 (`templates/medico/painel.html`).
 12. ~~**Ordenar a pesquisa de atendimentos**~~: feito busca, filtro e ordenação no navegador em 2.40 (`templates/recepcao/agendamentos.html`). Se quiser ajustar para algum critério específico do `sistemasg_white`, basta informar o critério.
-13. **Paginação em `/recepcao/pacientes/`**: hoje carrega todos os pacientes numa única tabela HTML; se voltar a usar milhares de registros, paginar no servidor.
-14. **Cadastro da Clinica**: Criar nas configuracoes cadastro da clinica
-15. **Esconder Chamada**: Campo para desativar totalmente a chamada (Nao remove da recepcao)
-16. **Chat dentro do sistema**: Um chat para conversa do medico com a recepcao
-17. **Adicionar Tempo de atendimento**: assim deo paciente muda para o status em atendimento um timer é iniciado e salvo historico do paciente
+13. ~~**Paginação em `/recepcao/pacientes/`**~~: feito em 2.56 (50 por página no servidor, busca `?q=`, ordem `?ordem=`, troca de `#resultadoPacientes` sem reload; medido com 20.000 pacientes em `~72–136 ms`, `~115 KB`).
+14. ~~**Cadastro da Clínica**~~: feito em 2.53 (`/controle/clinica/`).
+15. ~~**Esconder Chamada**~~: feito em 2.53 (checkbox em `/controle/clinica/`).
+16. **Chat dentro do sistema**: descartado por enquanto (decisão do dono em 21/12).
+17. ~~**Adicionar Tempo de atendimento**~~: feito em 2.53 (timer ao vivo + duração salva no histórico da ficha).
