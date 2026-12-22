@@ -589,7 +589,69 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - **Triagem opcional mais limpa**: `Confirmado`/`Na recepção` seguem direto sem exigir triagem; `triagem_submit()` ganhou `acao = "manter"`, e em `triagem.html` os botões ficaram em dois grupos: **Manter na Triagem** + **Liberar p/ médico** (secundários, à esquerda) e **Salvar** (principal, `acao="manter"`, à direita). Na Agenda do Dia, `Editar triagem` só aparece fora do menu `"⋯"` quando já existe triagem ou a consulta está `Em triagem`.
 - **Receita impressa só por quem a gerou**: `documento_receita()` agora exige `agendamento.medico.primary_key() == &medico_logado.id` (substituindo o antigo `atende()`, que liberava impressão para qualquer agendamento futuro ou `Faltou`). Em `recepcao.rs`, `pode_imprimir` foi movido para `ConsultaFicha` (por consulta); em `medico.rs`, `MedicoTemplate` ganhou `e_o_medico_do_pep`.
 
-### 2.53 Nova identidade visual do Brandbook MedFlow (21/12/2026)
+### 2.53 Cadastro da Clínica, chamada opcional, timer de atendimento e painel retrátil na ficha (21/12/2026)
+
+- **Painel retrátil na ficha** ([templates/recepcao/paciente_ficha.html](templates/recepcao/paciente_ficha.html)): detalhes (`Triagem`, `SOAP`, `Receita` e tempo de atendimento) começam recolhidos com botão **Detalhes** por consulta e **Expandir tudo / Recolher tudo** no topo (sem selos extras).
+- **Model `Clinica` + migração `m_0012`** (`src/models.rs`, `src/migrations/m_0012_auto_20261222_002557.rs` — bloco falso `remove_model(usuario)` removido): tabela de registro único com `nome`, `cnpj`, `telefone`, `email`, `endereco` e `chamada_ativa: bool`, mais `Clinica::padrao()` enquanto ninguém salva.
+- **Tela `/controle/clinica/`** (`src/views/controle.rs`, `templates/controle/clinica.html`, cartão em `controle/painel.html`, área `CONFIGURACOES`): salva os dados reais exibidos no cabeçalho de `templates/medico/receita_imprimir.html` (substituindo o endereço/CNPJ de exemplo) e controla o checkbox **Ativar chamada de pacientes**. Quando há nome salvo (diferente de `"MedFlow"`), `nome_exibicao_clinica()` exibe `{nome} - MedFlow` logo após o logo em `base_painel.html` (cabeçalho e gaveta mobile) e `base_auth.html` (login/cadastro).
+- **Esconder chamada (`chamada_ativa = false`)**: `views::clinica_atual()` preenche `Usuario.chamada_ativa` (disponível em todos os templates sem duplicar campo nas structs). Desativada, oculta o link `Chamados` na barra lateral e o alerta em `/recepcao/`, exibe aviso em `/recepcao/chamados/` (sem loop de redirect para usuário só `Chamados`), retorna `{}` em `estado_do_dia` para `CHAMADOS`, e libera na máquina de estados (`transicoes_de_com_chamada`) ir direto de `Na recepção` → `Em Atendimento` (botão **Iniciar Atendimento** no PEP).
+- **Tempo de atendimento** (`atendimento_inicio` / `atendimento_fim: Option<NaiveDateTime>` em `Agendamento`): `mudar_status` grava o início ao entrar em `Em Atendimento`, fecha ao marcar `Atendido` e zera se voltar para `Na recepção`. O timer ao vivo (`[data-timer-inicio]`) é atualizado a cada 1 s por `base_painel.html` (sobrevive ao refresh do `vigiarAgenda`); a duração final (`models::formatar_duracao` / `tempo_entre`) aparece na Agenda do Dia, na Fila do PEP e na ficha do paciente (com horários de início e fim nos detalhes).
+
+### 2.54 Telefone obrigatório (`Medico.telefone`) + `telefone2` opcional nas telas (21/12/2026)
+
+- **`Medico.telefone: String` (obrigatório)** e **`Medico.telefone2: Option<String>` (opcional)** (`src/models.rs`, `src/views/auth.rs`, `src/views/controle.rs`): após passar por `m_0013` (`Option<String>`), o dono definiu que o telefone principal do médico é obrigatório e voltou para as telas.
+- **Migrações manuais `m_0013` e `m_0014`** (`src/migrations/`):
+  - `cot migration make` deu `panic: not yet implemented` ao mudar nulabilidade, e `remove_field` + `add_field` bateu num bug do Cot 0.8 no SQLite (`no such column: ""telefone""`).
+  - Solução que funcionou (inclusive em banco novo do zero): `Operation::custom` com **uma única** chamada `ctx.db.raw(...)` contendo os 4 passos (`ADD COLUMN telefone_novo`, `UPDATE ... COALESCE/NULLIF`, `DROP COLUMN telefone`, `RENAME COLUMN telefone_novo TO telefone`). Separar em 4 `raw()` falhava com `duplicate column name` por causa do cache de schema no SQLite/`sqlx`.
+- **Telas**: campos **Telefone \*** e **Telefone 2** (com máscara BR e `normalizar_telefone`) adicionados em `templates/controle/_medico.html` (usado em `/cadastro/` e `/controle/acessos/`), populados em `acessos.html` e exibidos em `templates/controle/medicos.html`. `base_painel.html` passou a aplicar máscara também em `input[name="telefone2"]`.
+
+### 2.55 Tempo real com SSE (`GET /recepcao/eventos/`) (21/12/2026)
+
+- **No lugar do polling de 5 s**, o sistema agora empurra atualizações em tempo real via **Server-Sent Events (SSE)** usando apenas o que já estava no `Cargo.lock` (`tokio` com `sync`/`time` e `futures-util` com `alloc`).
+- **Comparando com o Django**: em vez de subir Redis + Django Channels, para um servidor de processo único basta um canal `tokio::sync::broadcast` em `src/views.rs` (`OnceLock`, `avisar_agenda()` e `ouvir_agenda()`).
+- **Segurança/privacidade**: o evento SSE envia só `data: atualizar` (zero dados de paciente). Quando a aba recebe o aviso, ela consulta `GET /recepcao/estado-do-dia/` com a própria sessão e permissões. O endpoint `/recepcao/eventos/` também exige autenticação (`AGENDA`, `CHAMADOS` ou médico ligado; senão responde `403`).
+- **Backend** (`src/views/recepcao.rs`, `src/views/controle.rs`, `src/main.rs`): `eventos_agenda()` usa `cot::Body::streaming` + `futures_util::stream::unfold`, com heartbeat `: ping` a cada 25 s e headers `Content-Type: text/event-stream`, `Cache-Control: no-cache, no-store` e `X-Accel-Buffering: no`. `avisar_agenda()` é chamado ao salvar/editar agendamento, mudar status, salvar triagem, editar paciente ou salvar clínica.
+- **Frontend** (`templates/base_painel.html`): `vigiarAgenda()` abre `new EventSource('/recepcao/eventos/')` com debounce de 120 ms, ressincroniza ao reconectar e fecha em `pagehide` (mantendo fallback `setInterval(checar, 5000)` se o navegador não suportar `EventSource`).
+- **Medido em `127.0.0.1:8888`**: cabeçalhos em `2,9 ms` e push entregue imediatamente ao concluir o `POST` (`26,7 ms` total).
+
+### 2.56 Paginação de `/recepcao/pacientes/` e medição com 20.000 pacientes (21/12/2026)
+
+- **Paginação no servidor** ([src/views/recepcao.rs](src/views/recepcao.rs), [templates/recepcao/pacientes.html](templates/recepcao/pacientes.html)): mesmo padrão de `/recepcao/agendamentos/` (`POR_PAGINA = 50`).
+  - `tela_pacientes_com_filtro()` lê `UrlQuery` (`?q=&ordem=&pagina=`), filtra sem acento por nome, telefone, CPF, convênio e e-mail (e também por CPF/telefone normalizados ou sequência de ≥ 4 dígitos), ordena por `ORDENS_PACIENTES` (`nome:asc`, `nome:desc`, `recentes:desc`), limita `pagina` entre `1` e `paginas` e manda só as 50 linhas da página.
+  - No template, `#filtrosPacientes` (`#busca`, `#ordemPacientes`, `Limpar`, `#contadorPacientes`) fica acima e fora da troca (para não perder o foco ao digitar), e a tabela + botões `‹ Anterior` / `Próxima ›` ficam dentro de `#resultadoPacientes` (`data-contador`). `buscarPacientes()` faz `fetch` da mesma URL (debounce de 300 ms na busca), troca só o `#resultadoPacientes` via `DOMParser`, protege contra resposta fora de ordem (`pedidoPacientes`), atualiza a URL com `history.replaceState` e usa delegação de clique para `.sort-btn` e `[data-pagina]`.
+- **Medido em `127.0.0.1:8888` (perfil dev, 20.000 pacientes e 4.154 agendamentos)**:
+  - `GET /recepcao/pacientes/` (pág. 1 / pág. 2 / clamp pág. 400): `136,5 ms` / `136,4 ms` / `125,2 ms`, `~115 KB` (50 linhas).
+  - `?ordem=nome:desc`: `106,3 ms`; `?ordem=recentes:desc`: `72,0 ms` (sem rodar `sem_acento` em todos os nomes).
+  - Buscas `?q=` (nome sem acento, CPF sem pontos, dígitos do telefone, e-mail, convênio `Unimed` com 1.968 resultados, inexistente): `105,0 ms` a `123,4 ms`, `53,9–115,1 KB`.
+  - Outras telas no mesmo cenário: `GET /recepcao/` `95,1 ms` (`99,2 KB`); `GET /recepcao/agendamentos/` `79,3 ms` (`83,9 KB`, 11 linhas de hoje); `GET /recepcao/agendamentos/?de=` (histórico completo, 4.154 consultas) `353,9 ms` (`104,8 KB`, 50 linhas); `GET /recepcao/estado-do-dia/` `60,0 ms` (`1,2 KB`); `GET /recepcao/buscar-pacientes/?q=joao` `12,8 ms` (voltou `[]` porque o `icontains` do SQLite não ignora acento em `João`).
+  - Pontos claros para otimizar se o volume crescer mais: resolvidos em 2.57.
+
+### 2.57 Otimização de queries (sem carregar 20.000 pacientes) e busca sem acento no autocomplete (21/12/2026)
+
+- **Helpers em [src/views/recepcao.rs](src/views/recepcao.rs)**:
+  - `pacientes_dos_agendamentos()`: carrega só os pacientes referenciados pelos agendamentos recebidos (`SELECT ... WHERE id IN (?, ...)`, em lotes de 900 para respeitar o limite do SQLite), substituindo `Paciente::objects().all()` em `painel()`, `estado_do_dia()`, `chamados()`, `tela_agendamentos_com_paciente()`, `tela_editar_agendamento()`, `tela_triagem()` e `medico::pep()`.
+  - `triagens_dos_agendamentos()`: substitui o `Triagem::objects().all()` e o N+1 de `query!(Agendamento, ...)` em `painel()` por uma única query `WHERE agendamento IN (...)`.
+  - `montar_linhas()`: agora usa `HashMap<i64, &Paciente>` / `HashMap<i64, &Medico>` (`O(N)` em vez de `O(N×M)`).
+  - **Caminho rápido com `LIMIT`/`OFFSET` no SQLite**: `tela_pacientes_com_filtro()` sem `?q=` (`ORDER BY nome COLLATE NOCASE` ou `id DESC`, `LIMIT 50 OFFSET ?`) e `tela_agendamentos_com_paciente()` sem `?q=`/`?status=` e ordenado por `data_hora`.
+  - `sql_sem_acento()` + `escapar_like()` + `buscar_pacientes_sql()`: busca parametrizada via `db.raw_as_with::<Paciente>` que ignora acentos em `nome`/`convenio`, maiúsculas, e pontuação em CPF/telefone (com `ESCAPE '\'` contra `%` e `_`). Só roda os `replace()` de acento quando `q` contém letras (`tem_letra`), e no autocomplete (`LIMIT 10`) omite `ORDER BY` para o SQLite parar nos 10 primeiros resultados.
+- **Descoberta importante do Cot 0.8**: `raw_as_with::<T>()` lê as colunas **por posição** (mesma ordem dos campos da `struct` no `models.rs`), e não pelo nome. Por isso `SELECT *` deu erro 500 em `Paciente` (`codigo` foi adicionado depois no fim da tabela SQLite, mas é o 2º campo na struct). Solução: constantes explícitas `COLS_PACIENTE` e `COLS_TRIAGEM`.
+- **Antes → depois (20.000 pacientes, 4.154 agendamentos, `127.0.0.1:8888`, perfil dev)**:
+  - `GET /recepcao/pacientes/` (pág. 1): `136,5 ms` → `14,2 ms` (**9,6×**)
+  - `GET /recepcao/pacientes/?pagina=2`: `136,4 ms` → `13,8 ms` (**9,9×**)
+  - `GET /recepcao/pacientes/?ordem=nome:desc`: `106,3 ms` → `12,5 ms` (**8,5×**)
+  - `GET /recepcao/pacientes/?ordem=recentes:desc`: `72,0 ms` → `6,5 ms` (**11×**)
+  - `GET /recepcao/pacientes/?q=cpf_sem_pontos`: `123,4 ms` → `14,1 ms` (**8,8×**)
+  - `GET /recepcao/pacientes/?q=telefone_digitos`: `122,0 ms` → `14,0 ms` (**8,7×**)
+  - `GET /recepcao/pacientes/?q=nome_sem_acento` / `email`: `106–114 ms` (sem alocar 20.000 structs em Rust)
+  - `GET /recepcao/`: `95,1 ms` → `2,8 ms` (**34×**)
+  - `GET /recepcao/agendamentos/` (hoje): `79,3 ms` → `3,5 ms` (**22,7×**)
+  - `GET /recepcao/agendamentos/?de=` (histórico completo, 4.154 consultas): `353,9 ms` → `5,2 ms` (**68×**)
+  - `GET /recepcao/estado-do-dia/`: `60,0 ms` → `3,2 ms` (**18,8×**)
+  - `GET /recepcao/buscar-pacientes/?q=joao`: `[]` → **10 resultados com `João`** em `11,4 ms`
+  - `GET /recepcao/buscar-pacientes/?q=cpf_dig` / `tel_dig`: `20,6 ms` / `14,5 ms`
+  - `GET /recepcao/chamados/` `1,9 ms`, `/recepcao/agendamentos/{cod}/` `3,0 ms`, `triagem/` `3,6 ms`, `/medico/` `6,9 ms`.
+
+### 2.58 Nova identidade visual do Brandbook MedFlow (21/12/2026)
 
 - Aplicado o layout e a paleta oficial do **Brandbook MedFlow** apenas em assets SVG/PNG/ICO e templates (sem alterar `src/*.rs`, preservando todas as rotas, formulários, modais e scripts):
   - **Logotipos e favicons em `static/img/`**: `medflow-logo.svg` e `medflow-logo-dark.svg` trocados pelo vetor oficial enviado; `icon.svg`, `medflow-icon.svg` e `favicon.svg` atualizados com o símbolo isolado da dupla hélice (centralizado em `viewBox` quadrado, fundo transparente); gerados também `favicon.ico` (16/32/48px), `favicon.png` (64px), `medflow-icon.png` (512px) e `medflow-logo.png`/`medflow-logo-dark.png` (1024×572px) com fundo transparente a partir do SVG oficial.

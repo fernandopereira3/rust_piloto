@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedFlow — Clínica Dr. João Mansano</title>
+  <title>MedFlow{% if let Some(cn) = clinica_nome %} — {{ cn }}{% endif %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=5" />
   <link rel="icon" type="image/png" href="/static/img/favicon.png?v=5" />
   <link rel="shortcut icon" href="/static/img/favicon.ico?v=5" />
@@ -99,9 +99,9 @@
         <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-12 w-auto object-contain" />
       </div>
       <div class="text-center space-y-1">
-        <span class="block font-display font-extrabold text-xl tracking-tight text-med-abyss dark:text-white">
-          Clínica Dr. João Mansano
-        </span>
+        {% if let Some(cn) = clinica_nome %}
+        <span class="block font-display font-extrabold text-xl tracking-tight text-med-abyss dark:text-white">{{ cn }}</span>
+        {% endif %}
         <p class="text-xs font-medium text-med-slate dark:text-slate-300">{% block subtitulo %}{% endblock %}</p>
       </div>
     </div>

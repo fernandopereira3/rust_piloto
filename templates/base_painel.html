@@ -169,8 +169,10 @@
         <!-- Marca Oficial: volta para o início do usuário -->
         <a href="{{ usuario.inicio() }}" aria-label="Ir para o início" class="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
           <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-7 sm:h-8 w-auto shrink-0 object-contain" />
+          {% if let Some(cn) = usuario.clinica_nome %}
           <span class="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-white/15 shrink-0"></span>
-          <span class="min-w-0 truncate font-display font-bold text-sm sm:text-[15px] tracking-tight text-med-abyss dark:text-white group-hover:text-med-petrol dark:group-hover:text-med-mint transition">Clínica Dr. João Mansano</span>
+          <span class="min-w-0 truncate font-display font-bold text-sm sm:text-[15px] tracking-tight text-med-abyss dark:text-white group-hover:text-med-petrol dark:group-hover:text-med-mint transition">{{ cn }}</span>
+          {% endif %}
         </a>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -207,7 +209,9 @@
       <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
         <div class="flex items-center gap-2.5 min-w-0">
           <img src="/static/img/medflow-logo-dark.svg?v=3" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain" />
-          <span class="min-w-0 truncate font-display font-bold text-xs text-slate-200">Clínica Dr. João Mansano</span>
+          {% if let Some(cn) = usuario.clinica_nome %}
+          <span class="min-w-0 truncate font-display font-bold text-xs text-slate-200">{{ cn }}</span>
+          {% endif %}
         </div>
         <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -256,7 +260,7 @@
 
             {% endif %}
 
-            {% if usuario.ve_chamados() %}
+            {% if usuario.ve_chamados() && usuario.chamada_ativa %}
             <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
               <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
               <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">

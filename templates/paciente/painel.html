@@ -109,7 +109,7 @@
         <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-8 w-auto shrink-0 object-contain" />
         <div class="min-w-0 border-l border-slate-200 dark:border-white/15 pl-3">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-display font-bold text-sm sm:text-base tracking-tight text-med-abyss dark:text-white">Clínica Dr. João Mansano</span>
+            <span class="font-display font-bold text-sm sm:text-base tracking-tight text-med-abyss dark:text-white">{% if let Some(cn) = clinica_nome %}{{ cn }}{% else %}MedFlow{% endif %}</span>
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-med-ice dark:bg-med-petrol/30 text-med-petrol dark:text-med-mint border border-med-ocean/30 dark:border-med-mint/30">
               App Paciente
             </span>

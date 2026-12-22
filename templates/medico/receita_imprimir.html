@@ -323,7 +323,7 @@
       <div class="marca-bloco">
         <img class="logo" src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" />
         <div>
-          <p class="clinica">Clínica Dr. João Mansano</p>
+          <p class="clinica">{{ clinica.nome }}</p>
           <p class="subclinica">MedFlow • Receituário Clínico</p>
         </div>
       </div>
@@ -357,7 +357,9 @@
     </section>
 
     <footer class="rodape">
-      Rua Exemplo, 123 — Centro — São Paulo/SP — CEP 00000-000 • Telefone (11) 0000-0000 • CNPJ 00.000.000/0001-00<br />
+      {% if clinica.endereco.is_some() || clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some() %}
+      {% if let Some(e) = clinica.endereco %}{{ e }}{% endif %}{% if clinica.endereco.is_some() && (clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(t) = clinica.telefone %}Telefone {{ t }}{% endif %}{% if clinica.telefone.is_some() && (clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(c) = clinica.cnpj %}CNPJ {{ c }}{% endif %}{% if clinica.cnpj.is_some() && clinica.email.is_some() %} • {% endif %}{% if let Some(em) = clinica.email %}{{ em }}{% endif %}<br />
+      {% endif %}
       MedFlow • documento gerado automaticamente
     </footer>
   </main>
