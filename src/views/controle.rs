@@ -7,7 +7,7 @@ use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::auth::db::DatabaseUser;
 use cot::common_types::Password;
-use crate::models::{normalizar_telefone, Clinica, Funcao, Medico, Perfil};
+use crate::models::{normalizar_telefone, parse_valor_reais, Clinica, Funcao, Medico, Perfil};
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
@@ -23,14 +23,33 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
 }
 
 // ================= MÉDICOS =================
-// Só a lista do corpo clínico: o médico é cadastrado junto com o login, em Criar acesso
-// (todo médico que atende precisa de login, inclusive por causa do financeiro futuro).
+// Lista e edição exclusiva dos dados do médico (CRM, especialidade, telefones e valor da consulta).
+// O cadastro inicial é feito junto com o login, em Criar acesso (/cadastro/).
+
+#[derive(Form)]
+pub struct MedicoEditarForm {
+    pub codigo: String,
+    pub nome: String,
+    pub crm: String,
+    pub especialidade: String,
+    pub telefone: String,
+    pub telefone2: Option<String>,
+    pub valor_consulta: Option<String>,
+}
 
 #[derive(Template)]
 #[template(path = "controle/medicos.html")]
 struct MedicosTemplate {
     medicos: Vec<Medico>, // ≈ {"medicos": Medico.objects.all()}
+    salvo: bool,
+    erro: Option<String>,
     usuario: super::Usuario,
+}
+
+async fn tela_medicos(auth: &Auth, db: &Database, salvo: bool, erro: Option<String>) -> cot::Result<Response> {
+    let medicos = Medico::objects().all(db).await?;
+    let usuario = super::usuario(auth, db).await?;
+    Html::new(MedicosTemplate { medicos, salvo, erro, usuario }.render()?).into_response()
 }
 
 // GET /controle/medicos/
@@ -39,8 +58,61 @@ pub async fn medicos_page(auth: Auth, db: Database) -> cot::Result<Response> {
     if !u.pode(super::CONFIGURACOES) {
         return super::negado(&u);
     }
-    let medicos = Medico::objects().all(&db).await?;
-    Html::new(MedicosTemplate { medicos, usuario: u }.render()?).into_response()
+    tela_medicos(&auth, &db, false, None).await
+}
+
+// POST /controle/medicos/ — única rota que edita os dados do médico (inclusive valor da consulta)
+pub async fn medicos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<MedicoEditarForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_medicos(&auth, &db, false, Some("Preencha nome, CRM, especialidade e telefone.".into())).await;
+    };
+    let Some(mut medico) = query!(Medico, $codigo == dados.codigo.clone()).get(&db).await? else {
+        return tela_medicos(&auth, &db, false, Some("Médico não encontrado.".into())).await;
+    };
+    let nome = dados.nome.trim().to_string();
+    let crm = dados.crm.trim().to_string();
+    let especialidade = dados.especialidade.trim().to_string();
+    let telefone = normalizar_telefone(&dados.telefone);
+    if nome.is_empty() || crm.is_empty() || especialidade.is_empty() || telefone.is_empty() {
+        return tela_medicos(&auth, &db, false, Some("Preencha nome, CRM, especialidade e telefone.".into())).await;
+    }
+    let telefone2 = dados.telefone2.map(|t| normalizar_telefone(&t)).filter(|t| !t.is_empty());
+    let valor_consulta_centavos = match dados
+        .valor_consulta
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(parse_valor_reais)
+        .transpose()
+    {
+        Ok(v) => v,
+        Err(msg) => return tela_medicos(&auth, &db, false, Some(msg.into())).await,
+    };
+    // CRM é único: recusa se já pertence a outro médico
+    if query!(Medico, $crm == crm.clone()).get(&db).await?.is_some_and(|outro| outro.codigo != medico.codigo) {
+        return tela_medicos(&auth, &db, false, Some(format!("Já existe outro médico com o CRM {crm}."))).await;
+    }
+
+    medico.nome = nome.clone();
+    medico.crm = crm;
+    medico.especialidade = especialidade;
+    medico.telefone = telefone;
+    medico.telefone2 = telefone2;
+    medico.valor_consulta_centavos = valor_consulta_centavos;
+    medico.save(&db).await?;
+    // mantém o nome de exibição do Perfil sincronizado se o médico tiver login ligado
+    if let Some(login) = medico.usuario {
+        if let Some(mut perfil) = query!(Perfil, $usuario == login).get(&db).await? {
+            perfil.nome = nome;
+            perfil.save(&db).await?;
+        }
+    }
+    super::avisar_agenda();
+    tela_medicos(&auth, &db, true, None).await
 }
 
 // ================= ACESSOS (funções de cada login) =================
@@ -118,11 +190,6 @@ pub struct AcessoForm {
     gerente: Option<String>,
     recepcionista: Option<String>,
     chamados: Option<String>,
-    medico: Option<String>, // checkbox "Médico"
-    crm: Option<String>,
-    especialidade: Option<String>,
-    telefone: Option<String>,
-    telefone2: Option<String>,
     senha: Option<Password>, // vazio = não troca a senha
     confirmar_senha: Option<Password>,
 }
@@ -136,7 +203,7 @@ pub async fn acessos_page(auth: Auth, db: Database) -> cot::Result<Response> {
     tela_acessos(&auth, &db, None).await
 }
 
-// POST /controle/acessos/  → troca as funções de um login que já existe
+// POST /controle/acessos/  → troca funções, nome e senha do login (dados do médico só em /controle/medicos/)
 pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<AcessoForm>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::CONFIGURACOES) {
@@ -163,58 +230,8 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
         return tela_acessos(&auth, &db, Some("Você não pode tirar a função Admin de si mesmo.".into())).await;
     }
     let login = dados.username.clone();
-    let dele = Some(login.clone());
-    let atual = query!(Medico, $usuario == dele).get(&db).await?;
-
-    let medico = if dados.medico.is_some() {
-        let (Some(crm), Some(especialidade), Some(telefone)) = (dados.crm, dados.especialidade, dados.telefone) else {
-            return tela_acessos(&auth, &db, Some("Médico: preencha CRM, especialidade e telefone.".into())).await;
-        };
-        let telefone = normalizar_telefone(&telefone);
-        if telefone.is_empty() {
-            return tela_acessos(&auth, &db, Some("Médico: preencha o telefone.".into())).await;
-        }
-        let telefone2 = dados.telefone2.map(|t| normalizar_telefone(&t)).filter(|t| !t.is_empty());
-        // ≈ clean_crm(): o CRM é unique
-        let do_crm = query!(Medico, $crm == crm.clone()).get(&db).await?;
-        let mut m = match (atual, do_crm) {
-            (Some(a), Some(c)) if a.codigo != c.codigo => {
-                return tela_acessos(&auth, &db, Some(format!("Já existe outro médico com o CRM {crm}."))).await;
-            }
-            (Some(a), _) => a, // já era médico: só atualiza
-            (None, Some(c)) if c.usuario.is_some() => {
-                return tela_acessos(&auth, &db, Some(format!("O CRM {crm} já é de outro login."))).await;
-            }
-            (None, Some(c)) => c, // médico antigo sem login (desmarcado antes): religa, mantém o histórico
-            (None, None) => Medico {
-                id: Auto::auto(),
-                codigo: uuid::Uuid::new_v4().to_string(),
-                nome: String::new(),
-                telefone: String::new(),
-                telefone2: None,
-                especialidade: String::new(),
-                crm: String::new(),
-                usuario: None,
-            },
-        };
-        m.crm = crm;
-        m.especialidade = especialidade;
-        m.telefone = telefone;
-        m.telefone2 = telefone2;
-        m.nome = dados.nome.clone(); // agenda e PEP mostram o mesmo nome do perfil
-        Some(m)
-    } else {
-        if escolhidas.is_empty() {
-            return tela_acessos(&auth, &db, Some("Escolha pelo menos uma função.".into())).await;
-        }
-        // deixou de ser médico: só desliga o login; o Medico fica por causa das consultas antigas
-        if let Some(mut a) = atual {
-            a.usuario = None;
-            a.save(&db).await?;
-        }
-        None
-    };
-    if let Err(erro) = gravar_funcoes(&db, &login, escolhidas, medico).await? {
+    // gravar_funcoes mantém automaticamente a função "Médico" se houver um Medico ligado a este login
+    if let Err(erro) = gravar_funcoes(&db, &login, escolhidas, None).await? {
         return tela_acessos(&auth, &db, Some(erro)).await;
     }
     // ≈ Profile.objects.update_or_create(user=..., defaults={"nome": ...})
@@ -300,4 +317,82 @@ pub async fn clinica_submit(auth: Auth, db: Database, RequestForm(form): Request
     clinica.save(&db).await?;
     super::avisar_agenda();
     tela_clinica(&auth, &db, true, None).await
+}
+
+// ================= CONFIGURAÇÃO DA AGENDA (página própria em /controle/agenda/) =================
+
+#[derive(Form)]
+pub struct AgendaConfigForm {
+    pub duracao_padrao: Option<i32>, // tempo padrão da consulta (minutos)
+    pub dia_1: Option<String>,       // Seg
+    pub dia_2: Option<String>,       // Ter
+    pub dia_3: Option<String>,       // Qua
+    pub dia_4: Option<String>,       // Qui
+    pub dia_5: Option<String>,       // Sex
+    pub dia_6: Option<String>,       // Sáb
+    pub dia_7: Option<String>,       // Dom
+}
+
+#[derive(Template)]
+#[template(path = "controle/agenda.html")]
+struct AgendaConfigTemplate {
+    clinica: Clinica,
+    salvo: bool,
+    erro: Option<String>,
+    usuario: super::Usuario,
+}
+
+async fn tela_agenda_config(auth: &Auth, db: &Database, salvo: bool, erro: Option<String>) -> cot::Result<Response> {
+    let clinica = super::clinica_atual(db).await?;
+    let usuario = super::usuario(auth, db).await?;
+    Html::new(AgendaConfigTemplate { clinica, salvo, erro, usuario }.render()?).into_response()
+}
+
+// GET /controle/agenda/
+pub async fn agenda_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    tela_agenda_config(&auth, &db, false, None).await
+}
+
+// POST /controle/agenda/
+pub async fn agenda_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<AgendaConfigForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_agenda_config(&auth, &db, false, Some("Dados inválidos para a configuração da agenda.".into())).await;
+    };
+    let duracao_padrao = dados.duracao_padrao.unwrap_or(crate::models::DURACAO_PADRAO);
+    if !(5..=240).contains(&duracao_padrao) {
+        return tela_agenda_config(&auth, &db, false, Some("O tempo de atendimento deve ficar entre 5 e 240 minutos.".into())).await;
+    }
+    let dias: Vec<&str> = [
+        (dados.dia_1.is_some(), "1"),
+        (dados.dia_2.is_some(), "2"),
+        (dados.dia_3.is_some(), "3"),
+        (dados.dia_4.is_some(), "4"),
+        (dados.dia_5.is_some(), "5"),
+        (dados.dia_6.is_some(), "6"),
+        (dados.dia_7.is_some(), "7"),
+    ]
+    .into_iter()
+    .filter_map(|(marcado, num)| marcado.then_some(num))
+    .collect();
+    if dias.is_empty() {
+        return tela_agenda_config(&auth, &db, false, Some("Selecione pelo menos um dia de atendimento.".into())).await;
+    }
+    let mut clinica = Clinica::objects().all(&db).await?.into_iter().next().unwrap_or_else(|| {
+        let mut c = Clinica::padrao();
+        c.codigo = uuid::Uuid::new_v4().to_string();
+        c
+    });
+    clinica.duracao_padrao = Some(duracao_padrao);
+    clinica.dias_atendimento = Some(dias.join(","));
+    clinica.save(&db).await?;
+    super::avisar_agenda();
+    tela_agenda_config(&auth, &db, true, None).await
 }

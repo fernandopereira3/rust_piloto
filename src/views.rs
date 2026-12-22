@@ -30,6 +30,8 @@ pub struct Usuario {
     pub pessoa: Option<String>, // nome da pessoa (Perfil), só para mostrar
     pub chamada_ativa: bool,    // vem de Clinica.chamada_ativa (esconde/desativa o fluxo de Chamados)
     pub clinica_nome: Option<String>, // nome salvo da clínica (aparece após a logo; None = só "MedFlow")
+    pub duracao_padrao: i32,    // tempo padrão da consulta em minutos (ex.: 30)
+    pub dias_atendimento: String, // CSV ISO 1..7 (ex.: "1,2,3,4,5")
 }
 
 impl Usuario {
@@ -99,17 +101,20 @@ pub fn nome_exibicao_clinica(clinica: Option<&Clinica>) -> Option<String> {
 // o usuário logado e as funções dele (sem login = sem funções, então não pode nada)
 pub async fn usuario(auth: &Auth, db: &Database) -> cot::Result<Usuario> {
     let salva = clinica_salva(db).await?;
-    let chamada_ativa = salva.as_ref().map(|c| c.chamada_ativa).unwrap_or(true);
+    let clinica_cfg = salva.clone().unwrap_or_else(Clinica::padrao);
+    let chamada_ativa = clinica_cfg.chamada_ativa;
     let clinica_nome = nome_exibicao_clinica(salva.as_ref());
+    let duracao_padrao = clinica_cfg.tempo_atendimento_min();
+    let dias_atendimento = clinica_cfg.dias_ativos_csv();
     let user = auth.user();
     if !user.is_authenticated() {
-        return Ok(Usuario { nome: String::new(), funcoes: vec![], pessoa: None, chamada_ativa, clinica_nome });
+        return Ok(Usuario { nome: String::new(), funcoes: vec![], pessoa: None, chamada_ativa, clinica_nome, duracao_padrao, dias_atendimento });
     }
     let nome = user.username().unwrap_or_default().to_string();
     let funcoes = funcoes_de(db, &nome).await?;
     let login = nome.clone();
     let pessoa = query!(Perfil, $usuario == login).get(db).await?.map(|p| p.nome);
-    Ok(Usuario { nome, funcoes, pessoa, chamada_ativa, clinica_nome })
+    Ok(Usuario { nome, funcoes, pessoa, chamada_ativa, clinica_nome, duracao_padrao, dias_atendimento })
 }
 
 pub async fn funcoes_de(db: &Database, nome: &str) -> cot::Result<Vec<String>> {

@@ -66,13 +66,21 @@
         </div>
         #}
 
-        <!-- Tabela de Agendamentos do Dia -->
+        <!-- Tabela / Grade Semanal de Agendamentos -->
         <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="font-bold text-base">Consultas de hoje: <span class="text-emerald-600 dark:text-emerald-400">{{ hoje.format("%d/%m/%Y") }}</span></h2>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3 min-w-0">
+              <h2 class="font-bold text-base whitespace-nowrap">Consultas de hoje: <span class="text-emerald-600 dark:text-emerald-400">{{ hoje.format("%d/%m/%Y") }}</span></h2>
+              <div role="tablist" aria-label="Visualização das consultas" class="inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-med-abyss border border-slate-200/80 dark:border-white/10">
+                <button type="button" role="tab" id="tabLista" aria-selected="true" aria-controls="painelLista" onclick="trocarAbaRecepcao('lista')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition">
+                  <i data-lucide="list" class="w-3.5 h-3.5"></i> Lista
+                </button>
+                <button type="button" role="tab" id="tabSemana" aria-selected="false" aria-controls="painelSemana" onclick="trocarAbaRecepcao('semana')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition">
+                  <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Calendário
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
               <input id="buscaDia" type="search" placeholder="Buscar paciente, médico, status..." autocomplete="off" aria-label="Buscar na agenda do dia" class="w-56 max-w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-1.5 text-xs">
               <a href="/recepcao/agendamentos/" class="inline-flex items-center gap-1 whitespace-nowrap px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
                 <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i> Ver todos os agendamentos
@@ -83,7 +91,8 @@
             </div>
           </div>
 
-          <div class="w-full overflow-x-auto">
+          <!-- Aba 1: Lista de hoje -->
+          <div id="painelLista" role="tabpanel" aria-labelledby="tabLista" class="w-full overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[680px]">
               <thead>
                 <tr class="border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -188,13 +197,66 @@
               </tbody>
             </table>
           </div>
+
+          <!-- Aba 2: Calendário (Dia / Semana / Mês — estilo sistemasg_white adaptado ao MedFlow) -->
+          <div id="painelSemana" role="tabpanel" aria-labelledby="tabSemana" hidden data-hoje="{{ hoje.format("%Y-%m-%d") }}" data-dias="{{ usuario.dias_atendimento }}" data-passo="{{ usuario.duracao_padrao }}" data-pode-triagem="{% if usuario.recepcao() %}1{% else %}0{% endif %}" class="space-y-3">
+            <div class="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-med-deep overflow-hidden">
+              <!-- Cabeçalho do calendário -->
+              <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-med-abyss/40">
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
+                  <button type="button" onclick="irHojeCal()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep hover:border-med-petrol dark:hover:border-med-mint text-xs font-bold text-med-abyss dark:text-slate-100 shadow-sm transition">Hoje</button>
+                  <div class="flex items-center gap-0.5">
+                    <button type="button" onclick="navegarCal(-1)" aria-label="Período anterior" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+                      <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                    </button>
+                    <button type="button" onclick="navegarCal(1)" aria-label="Próximo período" class="w-8 h-8 rounded-lg hover:bg-slate-200/70 dark:hover:bg-white/10 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+                      <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                  <h3 id="tituloSemana" class="text-sm sm:text-base font-bold text-med-abyss dark:text-white truncate"></h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <select id="filtroMedicoSemana" aria-label="Filtrar por médico" onchange="filtrarMedicoSemana(this.value)" class="rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep px-3 py-1.5 text-xs font-medium text-med-abyss dark:text-slate-100">
+                    <option value="">Todos os médicos</option>
+                    {% for m in medicos %}<option value="{{ m.codigo }}">{{ m.nome }}</option>{% endfor %}
+                  </select>
+                  <div role="group" aria-label="Modo do calendário" class="inline-flex items-center p-0.5 rounded-xl bg-slate-200/70 dark:bg-med-abyss border border-slate-200 dark:border-white/10">
+                    <button type="button" data-cal-modo="dia" onclick="trocarModoCal('dia')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Dia</button>
+                    <button type="button" data-cal-modo="semana" onclick="trocarModoCal('semana')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Semana</button>
+                    <button type="button" data-cal-modo="mes" onclick="trocarModoCal('mes')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Mês</button>
+                  </div>
+                  <span id="statusSemana" class="text-[11px] text-slate-500 dark:text-slate-400"></span>
+                </div>
+              </div>
+
+              <!-- Área rolável do calendário -->
+              <div id="gradeSemanaWrap" class="w-full max-h-[620px] overflow-auto bg-white dark:bg-med-deep">
+                <div id="gradeSemana"></div>
+              </div>
+            </div>
+            <div id="legendaMedicosSemana" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600 dark:text-slate-300 px-1"></div>
+          </div>
         </div>
       </div>
 
     </section>
 {% endblock %}
 
-{% block fora_conteudo %}{% include "recepcao/_modal_agendamento.html" %}{% endblock %}
+{% block fora_conteudo %}
+{% include "recepcao/_modal_agendamento.html" %}
+<dialog id="modalConsultaSemana" class="w-[min(26rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+  <div class="p-5 space-y-4">
+    <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+      <h3 id="modalConsultaSemanaTitulo" class="font-bold text-base">Consulta</h3>
+      <button type="button" onclick="document.getElementById('modalConsultaSemana').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </div>
+    <div id="modalConsultaSemanaCorpo" class="space-y-2.5 max-h-[60vh] overflow-y-auto text-xs"></div>
+    <div class="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
+      <button type="button" onclick="document.getElementById('modalConsultaSemana').close()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Fechar</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
 
 {% block scripts %}
     // =========================================================
@@ -226,6 +288,658 @@
     }
     #}
 
+    // =========================================================
+    // ABA CALENDÁRIO (Dia / Semana / Mês — estilo sistemasg_white
+    // adaptado ao Brandbook MedFlow). Estado fora do #conteudo
+    // para sobreviver às atualizações em tempo real via SSE.
+    // =========================================================
+    const CORES_MEDICOS_SEMANA = [
+      '#208aa6', // med-petrol
+      '#d97706', // âmbar
+      '#7c3aed', // violeta
+      '#2563eb', // azul
+      '#db2777', // rosa
+      '#0d9488', // teal
+      '#dc2626', // coral
+      '#4f46e5', // índigo
+    ];
+    const DIAS_SEMANA_UPPER = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+    const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+    const PX_HORA = 60; // 1 px por minuto (igual ao sistemasg_white)
+    const PX_POR_MIN = PX_HORA / 60;
+    const ORDEM_MEDICOS_SEMANA = [];
+    const NOMES_MEDICOS_SEMANA = {};
+    function carregarMapaMedicosSemana() {
+      const sel = document.getElementById('filtroMedicoSemana');
+      if (!sel || ORDEM_MEDICOS_SEMANA.length) return;
+      for (const opt of sel.options) {
+        if (!opt.value) continue;
+        ORDEM_MEDICOS_SEMANA.push(opt.value);
+        NOMES_MEDICOS_SEMANA[opt.value] = opt.textContent;
+      }
+    }
+
+    let abaRecepcao = 'lista';
+    let modoCal = 'semana'; // 'dia' | 'semana' | 'mes'
+    try {
+      if (sessionStorage.getItem('recepcao_aba') === 'semana') abaRecepcao = 'semana';
+      const ms = sessionStorage.getItem('recepcao_cal_modo');
+      if (ms === 'dia' || ms === 'semana' || ms === 'mes') modoCal = ms;
+    } catch (e) {}
+    let dataRefCal = null; // 'AAAA-MM-DD'
+    let dadosSemana = [];
+    let medicoSemana = '';
+    let scrollSemanaTop = null;
+    let timerLinhaAgora = null;
+    let pedidoSemana = 0;
+
+    const p2 = n => String(n).padStart(2, '0');
+    const maiuscula = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+    function parseDataISO(s) {
+      const [a, m, d] = s.split('-').map(Number);
+      return new Date(a, m - 1, d);
+    }
+    function formatarDataISO(dt) {
+      return `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
+    }
+    function somarDias(iso, dias) {
+      const dt = parseDataISO(iso);
+      dt.setDate(dt.getDate() + dias);
+      return formatarDataISO(dt);
+    }
+    function segundaDaSemana(iso) {
+      const dt = parseDataISO(iso);
+      dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+      return formatarDataISO(dt);
+    }
+    function minutosDaHora(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+    function corDoMedico(codigo) {
+      const idx = ORDEM_MEDICOS_SEMANA.indexOf(codigo);
+      if (idx >= 0) return CORES_MEDICOS_SEMANA[idx % CORES_MEDICOS_SEMANA.length];
+      let hash = 0;
+      for (const ch of String(codigo)) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+      return CORES_MEDICOS_SEMANA[Math.abs(hash) % CORES_MEDICOS_SEMANA.length];
+    }
+    function hexParaRgba(hex, alpha) {
+      const n = parseInt(hex.slice(1), 16);
+      return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+    }
+    function intervaloDoModo(refIso) {
+      if (modoCal === 'dia') {
+        return { ini: refIso, fim: somarDias(refIso, 1) };
+      }
+      if (modoCal === 'mes') {
+        const dt = parseDataISO(refIso);
+        const primeiro = new Date(dt.getFullYear(), dt.getMonth(), 1);
+        const ini = segundaDaSemana(formatarDataISO(primeiro));
+        const ultimo = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
+        const segUlt = segundaDaSemana(formatarDataISO(ultimo));
+        return { ini, fim: somarDias(segUlt, 7) };
+      }
+      const seg = segundaDaSemana(refIso);
+      return { ini: seg, fim: somarDias(seg, 7) };
+    }
+    function proximaAcaoStatus(status) {
+      switch (status) {
+        case 'Agendado': return ['Confirmado', 'Confirmar', 'bg-sky-600 hover:bg-sky-700 text-white'];
+        case 'Confirmado': return ['Na recepção', 'Check-in', 'bg-teal-600 hover:bg-teal-700 text-white'];
+        case 'Em triagem': return ['Na recepção', 'Liberar p/ médico', 'bg-teal-600 hover:bg-teal-700 text-white'];
+        case 'Solicitado à Recepção': return ['Em Atendimento', 'Encaminhar', 'bg-amber-500 hover:bg-amber-600 text-slate-950'];
+        case 'Em Atendimento': return ['Atendido', 'Atendido', 'bg-emerald-600 hover:bg-emerald-700 text-white'];
+        default: return null;
+      }
+    }
+
+    function aplicarEstiloAbas() {
+      const tabLista = document.getElementById('tabLista');
+      const tabSemana = document.getElementById('tabSemana');
+      const pLista = document.getElementById('painelLista');
+      const pSemana = document.getElementById('painelSemana');
+      const busca = document.getElementById('buscaDia');
+      if (!tabLista || !tabSemana || !pLista || !pSemana) return;
+      const ehCal = abaRecepcao === 'semana';
+      pLista.hidden = ehCal;
+      pSemana.hidden = !ehCal;
+      if (busca) busca.hidden = ehCal;
+      tabLista.setAttribute('aria-selected', String(!ehCal));
+      tabSemana.setAttribute('aria-selected', String(ehCal));
+      const ativo = ['bg-white', 'dark:bg-med-deep', 'text-med-petrol', 'dark:text-med-mint', 'shadow-sm'];
+      const inativo = ['text-slate-500', 'dark:text-slate-400', 'hover:text-slate-800', 'dark:hover:text-white'];
+      for (const [el, sim] of [[tabLista, !ehCal], [tabSemana, ehCal]]) {
+        el.classList.remove(...ativo, ...inativo);
+        el.classList.add(...(sim ? ativo : inativo));
+      }
+      document.querySelectorAll('[data-cal-modo]').forEach(btn => {
+        const sim = btn.dataset.calModo === modoCal;
+        btn.classList.remove(...ativo, ...inativo);
+        btn.classList.add(...(sim ? ativo : inativo));
+        btn.setAttribute('aria-pressed', String(sim));
+      });
+      const selMed = document.getElementById('filtroMedicoSemana');
+      if (selMed) selMed.value = medicoSemana;
+    }
+
+    function trocarAbaRecepcao(aba) {
+      abaRecepcao = aba;
+      try { sessionStorage.setItem('recepcao_aba', aba); } catch (e) {}
+      aplicarEstiloAbas();
+      if (aba === 'semana') {
+        const hoje = document.getElementById('painelSemana').dataset.hoje;
+        if (!dataRefCal) dataRefCal = hoje;
+        carregarCalendario(scrollSemanaTop === null);
+      }
+    }
+
+    function trocarModoCal(modo) {
+      if (modo === modoCal) return;
+      modoCal = modo;
+      try { sessionStorage.setItem('recepcao_cal_modo', modo); } catch (e) {}
+      scrollSemanaTop = null;
+      aplicarEstiloAbas();
+      carregarCalendario(true);
+    }
+
+    function navegarCal(direcao) {
+      const hoje = document.getElementById('painelSemana').dataset.hoje;
+      const base = dataRefCal || hoje;
+      if (modoCal === 'dia') {
+        dataRefCal = somarDias(base, direcao);
+      } else if (modoCal === 'mes') {
+        const dt = parseDataISO(base);
+        dataRefCal = formatarDataISO(new Date(dt.getFullYear(), dt.getMonth() + direcao, 1));
+      } else {
+        dataRefCal = somarDias(base, direcao * 7);
+      }
+      carregarCalendario(false);
+    }
+
+    function irHojeCal() {
+      dataRefCal = document.getElementById('painelSemana').dataset.hoje;
+      carregarCalendario(true);
+    }
+
+    function abrirDiaNoCal(diaIso) {
+      dataRefCal = diaIso;
+      modoCal = 'dia';
+      try { sessionStorage.setItem('recepcao_cal_modo', 'dia'); } catch (e) {}
+      aplicarEstiloAbas();
+      carregarCalendario(true);
+    }
+
+    function filtrarMedicoSemana(codigo) {
+      medicoSemana = codigo;
+      desenharCalendario(false);
+    }
+
+    async function carregarCalendario(rolarParaAgora) {
+      const painel = document.getElementById('painelSemana');
+      const status = document.getElementById('statusSemana');
+      if (!painel) return;
+      const hoje = painel.dataset.hoje;
+      if (!dataRefCal) dataRefCal = hoje;
+      const { ini, fim } = intervaloDoModo(dataRefCal);
+      if (status) status.textContent = 'Carregando…';
+      const meu = ++pedidoSemana;
+      const resp = await fetch(`/recepcao/agenda-semana/?inicio=${encodeURIComponent(ini)}&fim=${encodeURIComponent(fim)}`, { cache: 'no-store' }).catch(() => null);
+      if (meu !== pedidoSemana) return;
+      if (!resp || !resp.ok) {
+        if (status) status.textContent = 'Erro ao carregar.';
+        return;
+      }
+      dadosSemana = await resp.json();
+      if (status) status.textContent = '';
+      desenharCalendario(rolarParaAgora);
+    }
+
+    function agruparSobreposicoes(lista) {
+      const ordenada = [...lista].sort((a, b) => a._ini - b._ini || a._fim - b._fim);
+      const clusters = [];
+      let atual = [];
+      let maxFim = -1;
+      for (const item of ordenada) {
+        if (atual.length && item._ini >= maxFim) {
+          clusters.push(atual);
+          atual = [];
+          maxFim = -1;
+        }
+        atual.push(item);
+        if (item._fim > maxFim) maxFim = item._fim;
+      }
+      if (atual.length) clusters.push(atual);
+      return clusters;
+    }
+
+    function estiloCardEvento(c) {
+      const cor = corDoMedico(c.medico_codigo);
+      const dark = document.documentElement.classList.contains('dark');
+      if (c.status === 'Atendido') {
+        return { border: '#16a34a', bg: dark ? 'rgba(22,163,74,0.18)' : 'rgba(22,163,74,0.11)', opacity: '0.78' };
+      }
+      if (c.status === 'Em Atendimento') {
+        return { border: '#ea580c', bg: dark ? 'rgba(234,88,12,0.22)' : 'rgba(249,115,22,0.14)', opacity: '1' };
+      }
+      if (c.status === 'Faltou') {
+        return { border: '#d97706', bg: dark ? 'rgba(217,119,6,0.18)' : 'rgba(245,158,11,0.12)', opacity: '0.72' };
+      }
+      return { border: cor, bg: hexParaRgba(cor, dark ? 0.24 : 0.12), opacity: '1' };
+    }
+
+    function abrirModalConsultaSemana(itens, titulo) {
+      const modal = document.getElementById('modalConsultaSemana');
+      const tituloEl = document.getElementById('modalConsultaSemanaTitulo');
+      const corpo = document.getElementById('modalConsultaSemanaCorpo');
+      const podeTriagem = document.getElementById('painelSemana')?.dataset.podeTriagem === '1';
+      tituloEl.textContent = titulo;
+      corpo.textContent = '';
+      for (const c of itens) {
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-med-abyss/60 space-y-2.5';
+        card.style.borderLeftWidth = '4px';
+        card.style.borderLeftColor = estiloCardEvento(c).border;
+
+        const topo = document.createElement('div');
+        topo.className = 'flex items-center justify-between gap-2';
+        const pac = document.createElement('a');
+        pac.href = `/recepcao/pacientes/${c.paciente_codigo}/ficha/`;
+        pac.className = 'font-bold text-sm hover:underline text-med-abyss dark:text-white';
+        pac.textContent = c.paciente;
+        const st = document.createElement('span');
+        st.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 whitespace-nowrap';
+        st.textContent = c.status;
+        topo.append(pac, st);
+
+        const meta = document.createElement('p');
+        meta.className = 'text-slate-600 dark:text-slate-300';
+        const dt = parseDataISO(c.data);
+        meta.textContent = `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)} às ${c.hora} (${c.duracao} min) • ${c.medico} (${c.especialidade})`;
+
+        const acoes = document.createElement('div');
+        acoes.className = 'flex flex-wrap items-center gap-2 pt-1';
+
+        const prox = proximaAcaoStatus(c.status);
+        if (prox) {
+          const [novoStatus, rotulo, classes] = prox;
+          const form = document.createElement('form');
+          form.method = 'post';
+          form.action = `/recepcao/agendamentos/${c.codigo}/status/`;
+          const hidVoltar = document.createElement('input');
+          hidVoltar.type = 'hidden';
+          hidVoltar.name = 'voltar';
+          hidVoltar.value = '/recepcao/';
+          const btn = document.createElement('button');
+          btn.type = 'submit';
+          btn.name = 'status';
+          btn.value = novoStatus;
+          btn.className = `px-2.5 py-1 rounded-lg font-bold transition ${classes}`;
+          btn.textContent = rotulo;
+          form.append(hidVoltar, btn);
+          acoes.appendChild(form);
+        }
+
+        const lkFicha = document.createElement('a');
+        lkFicha.href = `/recepcao/pacientes/${c.paciente_codigo}/ficha/`;
+        lkFicha.className = 'px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep font-bold hover:bg-slate-100 dark:hover:bg-white/10 transition';
+        lkFicha.textContent = 'Ficha';
+        acoes.appendChild(lkFicha);
+        if (c.status !== 'Atendido') {
+          const lkEdit = document.createElement('a');
+          lkEdit.href = `/recepcao/agendamentos/${c.codigo}/`;
+          lkEdit.className = 'px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep font-bold hover:bg-slate-100 dark:hover:bg-white/10 transition';
+          lkEdit.textContent = 'Editar';
+          acoes.appendChild(lkEdit);
+          if (podeTriagem && c.status !== 'Faltou') {
+            const lkTri = document.createElement('a');
+            lkTri.href = `/recepcao/agendamentos/${c.codigo}/triagem/`;
+            lkTri.className = 'px-2.5 py-1 rounded-lg border border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-bold hover:bg-violet-100 transition';
+            lkTri.textContent = 'Triagem';
+            acoes.appendChild(lkTri);
+          }
+        }
+        card.append(topo, meta, acoes);
+        corpo.appendChild(card);
+      }
+      modal.showModal();
+    }
+
+    function desenharLegendaCalendario(passoCfg) {
+      const legenda = document.getElementById('legendaMedicosSemana');
+      if (!legenda) return;
+      legenda.textContent = '';
+      const cods = ORDEM_MEDICOS_SEMANA.filter(c => !medicoSemana || c === medicoSemana);
+      for (const cod of cods) {
+        const item = document.createElement('span');
+        item.className = 'inline-flex items-center gap-1.5';
+        const dot = document.createElement('span');
+        dot.className = 'w-2.5 h-2.5 rounded-sm shrink-0';
+        dot.style.backgroundColor = corDoMedico(cod);
+        const lbl = document.createElement('span');
+        lbl.textContent = NOMES_MEDICOS_SEMANA[cod] || cod;
+        item.append(dot, lbl);
+        legenda.appendChild(item);
+      }
+      const sep = document.createElement('span');
+      sep.className = 'inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400';
+      sep.textContent = '✓ Atendido';
+      legenda.appendChild(sep);
+      const info = document.createElement('span');
+      info.className = 'ml-auto text-[11px] text-slate-400 dark:text-slate-500';
+      info.textContent = `Duração padrão: ${passoCfg} min`;
+      legenda.appendChild(info);
+    }
+
+    function desenharCalendario(rolarParaAgora) {
+      const painel = document.getElementById('painelSemana');
+      const grade = document.getElementById('gradeSemana');
+      const wrap = document.getElementById('gradeSemanaWrap');
+      const titulo = document.getElementById('tituloSemana');
+      if (!painel || !grade || !wrap) return;
+      carregarMapaMedicosSemana();
+
+      const hoje = painel.dataset.hoje;
+      const diasAtivos = new Set((painel.dataset.dias || '1,2,3,4,5').split(',').map(Number));
+      const passoCfg = Math.max(5, Number(painel.dataset.passo) || 30);
+      const refIso = dataRefCal || hoje;
+      const refDt = parseDataISO(refIso);
+
+      const filtrados = dadosSemana
+        .filter(c => !medicoSemana || c.medico_codigo === medicoSemana)
+        .map(c => {
+          const ini = minutosDaHora(c.hora);
+          const dur = Math.max(Number(c.duracao) || 30, 15);
+          return { ...c, _ini: ini, _fim: ini + dur, _dur: dur };
+        });
+
+      grade.textContent = '';
+
+      if (modoCal === 'mes') {
+        titulo.textContent = `${maiuscula(MESES_LONGOS[refDt.getMonth()])} de ${refDt.getFullYear()}`;
+        desenharVisaoMes(grade, refDt, hoje, diasAtivos, filtrados);
+      } else {
+        const dias = modoCal === 'dia'
+          ? [refIso]
+          : Array.from({ length: 7 }, (_, i) => somarDias(segundaDaSemana(refIso), i));
+        if (modoCal === 'dia') {
+          titulo.textContent = `${refDt.getDate()} de ${MESES_LONGOS[refDt.getMonth()]} de ${refDt.getFullYear()}`;
+        } else {
+          const dIni = parseDataISO(dias[0]);
+          const dFim = parseDataISO(dias[6]);
+          titulo.textContent = dIni.getMonth() === dFim.getMonth()
+            ? `${dIni.getDate()} – ${dFim.getDate()} de ${MESES_LONGOS[dFim.getMonth()]} de ${dFim.getFullYear()}`
+            : `${dIni.getDate()} de ${MESES_LONGOS[dIni.getMonth()].slice(0, 3)} – ${dFim.getDate()} de ${MESES_LONGOS[dFim.getMonth()].slice(0, 3)} de ${dFim.getFullYear()}`;
+        }
+        desenharVisaoTempo(grade, wrap, dias, hoje, diasAtivos, filtrados, rolarParaAgora);
+      }
+
+      desenharLegendaCalendario(passoCfg);
+    }
+
+    function desenharVisaoMes(grade, refDt, hoje, diasAtivos, filtrados) {
+      grade.className = 'p-3 sm:p-4 min-w-[700px]';
+      const cab = document.createElement('div');
+      cab.className = 'grid grid-cols-7 gap-1.5 mb-2';
+      DIAS_SEMANA_UPPER.forEach(nome => {
+        const h = document.createElement('div');
+        h.className = 'text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-1';
+        h.textContent = nome;
+        cab.appendChild(h);
+      });
+      grade.appendChild(cab);
+
+      const { ini, fim } = intervaloDoModo(formatarDataISO(refDt));
+      const grid = document.createElement('div');
+      grid.className = 'grid grid-cols-7 gap-1.5';
+      for (let iso = ini; iso < fim; iso = somarDias(iso, 1)) {
+        const dt = parseDataISO(iso);
+        const outroMes = dt.getMonth() !== refDt.getMonth();
+        const ehHoje = iso === hoje;
+        const isoSem = dt.getDay() || 7;
+        const fechado = !diasAtivos.has(isoSem);
+
+        const cell = document.createElement('div');
+        cell.className = 'min-h-[104px] rounded-xl border p-2 flex flex-col gap-1 transition ' +
+          (ehHoje
+            ? 'border-med-petrol dark:border-med-mint bg-brand-50/50 dark:bg-med-petrol/15'
+            : fechado
+              ? 'border-slate-200/70 dark:border-white/[0.06] bg-slate-100/70 dark:bg-white/[0.02]'
+              : 'border-slate-200/80 dark:border-white/10 bg-white dark:bg-med-abyss/30 hover:border-med-ocean/60') +
+          (outroMes ? ' opacity-45' : '');
+
+        const numBtn = document.createElement('button');
+        numBtn.type = 'button';
+        numBtn.textContent = dt.getDate();
+        numBtn.title = `Abrir dia ${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}`;
+        numBtn.className = 'self-start text-xs font-bold mb-0.5 transition ' +
+          (ehHoje
+            ? 'w-6 h-6 rounded-full bg-med-petrol dark:bg-med-mint text-white dark:text-med-abyss flex items-center justify-center'
+            : fechado
+              ? 'text-slate-400 dark:text-slate-500 hover:underline'
+              : 'text-med-abyss dark:text-slate-200 hover:text-med-petrol dark:hover:text-med-mint hover:underline');
+        numBtn.addEventListener('click', () => abrirDiaNoCal(iso));
+        cell.appendChild(numBtn);
+
+        const doDia = filtrados.filter(c => c.data === iso).sort((a, b) => a._ini - b._ini);
+        doDia.slice(0, 3).forEach(c => {
+          const st = estiloCardEvento(c);
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.style.borderLeft = `3px solid ${st.border}`;
+          item.style.backgroundColor = st.bg;
+          item.style.opacity = st.opacity;
+          item.className = 'w-full text-left px-1.5 py-0.5 rounded text-[11px] flex items-center gap-1 truncate hover:brightness-95 transition';
+          item.title = `${c.hora} — ${c.paciente} | ${c.medico} | ${c.status}`;
+          const tH = document.createElement('span');
+          tH.className = 'font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300 shrink-0';
+          tH.textContent = c.hora;
+          const tN = document.createElement('span');
+          tN.className = 'truncate font-medium text-med-abyss dark:text-slate-100';
+          tN.textContent = (c.status === 'Atendido' ? '✓ ' : '') + c.paciente;
+          item.append(tH, tN);
+          item.addEventListener('click', () => abrirModalConsultaSemana([c], `${c.hora} — ${c.paciente}`));
+          cell.appendChild(item);
+        });
+        if (doDia.length > 3) {
+          const mais = document.createElement('button');
+          mais.type = 'button';
+          mais.textContent = `+${doDia.length - 3} mais`;
+          mais.className = 'self-start px-1.5 py-0.5 text-[10px] font-bold text-med-petrol dark:text-med-mint hover:underline';
+          mais.addEventListener('click', () => abrirModalConsultaSemana(doDia, `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)} (${doDia.length} consultas)`));
+          cell.appendChild(mais);
+        }
+        grid.appendChild(cell);
+      }
+      grade.appendChild(grid);
+    }
+
+    function desenharVisaoTempo(grade, wrap, dias, hoje, diasAtivos, filtrados, rolarParaAgora) {
+      grade.className = modoCal === 'dia' ? 'min-w-[320px]' : 'min-w-[780px]';
+
+      // Faixa horária padrão 08:00–19:00; expande automaticamente se houver consulta fora
+      let minHora = 8;
+      let maxHora = 19;
+      for (const c of filtrados) {
+        minHora = Math.min(minHora, Math.floor(c._ini / 60));
+        maxHora = Math.max(maxHora, Math.ceil(c._fim / 60));
+      }
+      const startMin = minHora * 60;
+      const totalHoras = maxHora - minHora;
+      const totalHeight = totalHoras * PX_HORA;
+
+      // Cabeçalho sticky com dia da semana + número (círculo no dia atual, igual ao sistemasg_white)
+      const header = document.createElement('div');
+      header.className = 'flex sticky top-0 z-30 bg-white dark:bg-med-deep border-b border-slate-200 dark:border-white/10';
+      const canto = document.createElement('div');
+      canto.className = 'w-14 shrink-0 sticky left-0 z-40 bg-white dark:bg-med-deep';
+      header.appendChild(canto);
+      dias.forEach(diaIso => {
+        const dt = parseDataISO(diaIso);
+        const ehHoje = diaIso === hoje;
+        const isoSem = dt.getDay() || 7;
+        const fechado = !diasAtivos.has(isoSem);
+        const th = document.createElement('div');
+        th.className = 'flex-1 min-w-[100px] py-2.5 text-center border-l border-slate-200/80 dark:border-white/10 ' +
+          (fechado && !ehHoje ? 'bg-slate-50 dark:bg-white/[0.02]' : '');
+        if (fechado) th.title = 'Sem atendimento (Configurações → Agenda)';
+        const dNome = document.createElement('span');
+        dNome.className = 'block text-[10px] font-bold uppercase tracking-wider mb-1 ' +
+          (ehHoje ? 'text-med-petrol dark:text-med-mint' : 'text-slate-400 dark:text-slate-500');
+        dNome.textContent = DIAS_SEMANA_UPPER[isoSem - 1];
+        const dNum = document.createElement('span');
+        dNum.className = ehHoje
+          ? 'inline-flex items-center justify-center w-8 h-8 rounded-full bg-med-petrol dark:bg-med-mint text-white dark:text-med-abyss text-sm font-bold shadow-sm'
+          : 'inline-flex items-center justify-center w-8 h-8 text-base font-semibold ' + (fechado ? 'text-slate-400 dark:text-slate-500' : 'text-med-abyss dark:text-slate-100');
+        dNum.textContent = dt.getDate();
+        if (modoCal === 'semana') {
+          th.classList.add('cursor-pointer', 'hover:bg-slate-50', 'dark:hover:bg-white/[0.04]', 'transition');
+          th.addEventListener('click', () => abrirDiaNoCal(diaIso));
+        }
+        th.append(dNome, dNum);
+        header.appendChild(th);
+      });
+      grade.appendChild(header);
+
+      // Corpo com régua de horas limpa (60px por hora)
+      const corpo = document.createElement('div');
+      corpo.className = 'flex relative';
+      corpo.style.height = `${totalHeight}px`;
+
+      const regua = document.createElement('div');
+      regua.className = 'w-14 shrink-0 sticky left-0 z-20 bg-white dark:bg-med-deep relative select-none';
+      for (let h = 0; h < totalHoras; h++) {
+        const lbl = document.createElement('div');
+        lbl.className = 'absolute right-2 font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500 leading-none';
+        lbl.style.top = `${h === 0 ? 4 : h * PX_HORA - 6}px`;
+        lbl.textContent = `${p2(minHora + h)}:00`;
+        regua.appendChild(lbl);
+      }
+      corpo.appendChild(regua);
+
+      // Colunas dos dias
+      dias.forEach(diaIso => {
+        const dt = parseDataISO(diaIso);
+        const ehHoje = diaIso === hoje;
+        const isoSem = dt.getDay() || 7;
+        const fechado = !diasAtivos.has(isoSem);
+        const col = document.createElement('div');
+        col.className = 'flex-1 min-w-[100px] relative border-l border-slate-200/80 dark:border-white/10 ' +
+          (ehHoje
+            ? 'bg-brand-50/40 dark:bg-med-petrol/10'
+            : fechado
+              ? 'bg-slate-100/65 dark:bg-white/[0.025]'
+              : '');
+
+        // Linhas horizontais limpas (1 por hora)
+        for (let h = 0; h < totalHoras; h++) {
+          const line = document.createElement('div');
+          line.className = 'absolute inset-x-0 pointer-events-none border-t border-slate-200/80 dark:border-white/[0.07]';
+          line.style.top = `${h * PX_HORA}px`;
+          col.appendChild(line);
+        }
+
+        // Consultas do dia: cards translúcidos com borda esquerda colorida (estilo sistemasg_white)
+        const doDia = filtrados.filter(c => c.data === diaIso);
+        for (const cluster of agruparSobreposicoes(doDia)) {
+          const temMais = cluster.length > 2;
+          const visiveis = temMais ? cluster.slice(0, 2) : cluster;
+          const nCols = cluster.length === 1 ? 1 : 2;
+          visiveis.forEach((c, lane) => {
+            const st = estiloCardEvento(c);
+            const top = (c._ini - startMin) * PX_POR_MIN + 1;
+            const height = Math.max(c._dur * PX_POR_MIN - 2, 24);
+            const bloco = document.createElement('button');
+            bloco.type = 'button';
+            bloco.style.top = `${top}px`;
+            bloco.style.height = `${height}px`;
+            bloco.style.borderLeft = `4px solid ${st.border}`;
+            bloco.style.backgroundColor = st.bg;
+            bloco.style.opacity = st.opacity;
+            if (nCols === 1) {
+              bloco.style.left = '4px';
+              bloco.style.width = 'calc(100% - 8px)';
+            } else if (temMais) {
+              bloco.style.left = lane === 0 ? '3px' : 'calc(40% + 1px)';
+              bloco.style.width = 'calc(40% - 4px)';
+            } else {
+              bloco.style.left = lane === 0 ? '3px' : 'calc(50% + 1px)';
+              bloco.style.width = 'calc(50% - 4px)';
+            }
+            bloco.className = 'absolute z-10 rounded-md px-2 py-1 text-left overflow-hidden hover:brightness-95 dark:hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-med-mint transition flex flex-col justify-start leading-snug';
+            bloco.title = `${c.hora} — ${c.paciente} | ${c.medico} (${c.especialidade}) | ${c.status}`;
+
+            const tituloCard = document.createElement('span');
+            tituloCard.className = 'text-[11px] font-semibold text-med-abyss dark:text-slate-100 truncate w-full';
+            tituloCard.textContent = `${c.status === 'Atendido' ? '✓ ' : ''}${c.hora} - ${c.paciente}`;
+            bloco.appendChild(tituloCard);
+
+            if (height >= 42 && (modoCal === 'dia' || nCols === 1)) {
+              const sub = document.createElement('span');
+              sub.className = 'text-[10px] text-slate-500 dark:text-slate-400 truncate w-full';
+              sub.textContent = modoCal === 'dia'
+                ? `${c.medico} • ${c.especialidade} • ${c.status}`
+                : c.medico;
+              bloco.appendChild(sub);
+            }
+            bloco.addEventListener('click', () => abrirModalConsultaSemana([c], `${c.hora} — ${c.paciente}`));
+            col.appendChild(bloco);
+          });
+
+          if (temMais) {
+            const extra = cluster.length - 2;
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.textContent = `+${extra}`;
+            pill.style.top = `${(cluster[0]._ini - startMin) * PX_POR_MIN + 2}px`;
+            pill.style.left = 'calc(80% + 2px)';
+            pill.style.width = 'calc(20% - 5px)';
+            pill.className = 'absolute z-10 py-1 rounded-md border border-dashed border-slate-300 dark:border-white/25 bg-white/95 dark:bg-med-abyss/90 text-[10px] font-bold text-slate-600 dark:text-slate-200 hover:border-med-petrol hover:text-med-petrol transition';
+            pill.title = `Ver todas as ${cluster.length} consultas deste horário`;
+            pill.addEventListener('click', () => abrirModalConsultaSemana(cluster, `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)} às ${cluster[0].hora} (${cluster.length} consultas)`));
+            col.appendChild(pill);
+          }
+        }
+
+        // Linha discreta da hora atual (só na coluna de hoje)
+        if (ehHoje) {
+          const marcador = document.createElement('div');
+          marcador.id = 'linhaHoraAtual';
+          marcador.className = 'absolute inset-x-0 z-20 pointer-events-none flex items-center';
+          const ponto = document.createElement('span');
+          ponto.className = 'w-2 h-2 -ml-[4px] rounded-full bg-rose-500 shrink-0';
+          const traco = document.createElement('span');
+          traco.className = 'h-[1.5px] flex-1 bg-rose-500/80';
+          marcador.append(ponto, traco);
+          marcador.dataset.startMin = String(startMin);
+          col.appendChild(marcador);
+        }
+        corpo.appendChild(col);
+      });
+
+      grade.appendChild(corpo);
+      atualizarLinhaHoraAtual();
+
+      if (rolarParaAgora) {
+        const agora = new Date();
+        const minAgora = agora.getHours() * 60 + agora.getMinutes();
+        wrap.scrollTop = Math.max(0, (minAgora - 90 - startMin) * PX_POR_MIN);
+      } else if (scrollSemanaTop !== null) {
+        wrap.scrollTop = scrollSemanaTop;
+      }
+      wrap.onscroll = () => { scrollSemanaTop = wrap.scrollTop; };
+    }
+
+    function atualizarLinhaHoraAtual() {
+      const m = document.getElementById('linhaHoraAtual');
+      if (!m) return;
+      const startMin = Number(m.dataset.startMin || 480);
+      const agora = new Date();
+      const minAgora = agora.getHours() * 60 + agora.getMinutes();
+      const top = (minAgora - startMin) * PX_POR_MIN;
+      m.style.top = `${top - 4}px`;
+      m.style.display = top >= 0 ? 'flex' : 'none';
+    }
+
     // a agenda e os números agora vêm do servidor; não há nada para desenhar pelo localStorage
     function renderView() {}
 
@@ -240,6 +954,15 @@
         menu.style.top = `${Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)}px`;
         menu.style.left = `${Math.max(8, r.right - menu.offsetWidth)}px`;
       }));
+      aplicarEstiloAbas();
+      if (abaRecepcao === 'semana') {
+        const hoje = document.getElementById('painelSemana').dataset.hoje;
+        if (!dataRefCal) dataRefCal = hoje;
+        carregarCalendario(scrollSemanaTop === null);
+      }
+      if (!timerLinhaAgora) {
+        timerLinhaAgora = setInterval(atualizarLinhaHoraAtual, 60000);
+      }
     }
     // ao rolar, o menu ficaria solto no lugar antigo: fecha
     addEventListener('scroll', () => document.querySelectorAll('.menu-acoes:popover-open').forEach(m => m.hidePopover()), true);

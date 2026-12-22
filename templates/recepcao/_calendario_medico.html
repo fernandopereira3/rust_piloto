@@ -2,7 +2,7 @@
    Tem que ficar dentro do <form> que tem os campos medico e data_hora (_campos_agendamento.html).
    Editando, data-ignorar/data-medico dizem qual consulta é a própria: o horário dela não conta como ocupado. #}
 {# aparece ao escolher o médico; o JS lá embaixo preenche (dados de /recepcao/agenda-medico/) #}
-<div id="calMedico" hidden{% if let Some(e) = editando %} data-ignorar="{{ e.data_hora.format("%Y-%m-%dT%H:%M") }}" data-medico="{{ e.medico.codigo }}"{% endif %} class="grid sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
+<div id="calMedico" hidden data-passo="{{ usuario.duracao_padrao }}" data-dias="{{ usuario.dias_atendimento }}"{% if let Some(e) = editando %} data-ignorar="{{ e.data_hora.format("%Y-%m-%dT%H:%M") }}" data-medico="{{ e.medico.codigo }}"{% endif %} class="grid sm:grid-cols-2 gap-4 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
   <div>
     <div class="flex items-center justify-between mb-2">
       <button type="button" id="calAnterior" aria-label="Mês anterior" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:hover:bg-transparent"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -27,8 +27,10 @@
     const medico = form.querySelector('select[name="medico"]');
     const campoData = form.querySelector('input[name="data_hora"]');
     const anterior = document.getElementById('calAnterior');
-    // shortcut: expediente fixo 08:00–18:00 de 30 em 30 min para todo médico; trocar quando o médico tiver horário de trabalho no banco
-    const PRIMEIRO = 8 * 60, ULTIMO = 18 * 60, PASSO = 30;
+    // duração e dias de atendimento vêm de Configurações → Clínica (data-passo / data-dias)
+    const PRIMEIRO = 8 * 60, ULTIMO = 18 * 60;
+    const PASSO = Math.max(5, Number(caixa.dataset.passo) || 30);
+    const DIAS_ATIVOS = new Set((caixa.dataset.dias || '1,2,3,4,5').split(',').map(Number));
     const p2 = n => String(n).padStart(2, '0');
     const maiuscula = t => t[0].toUpperCase() + t.slice(1); // "dezembro de 2026" → "Dezembro de 2026" (o capitalize do CSS faria "De")
     const isoDia = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
@@ -59,13 +61,16 @@
       for (let i = 0; i < mes.getDay(); i++) dias.append(document.createElement('span')); // casas vazias antes do dia 1
       const total = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate();
       for (let n = 1; n <= total; n++) {
-        const iso = isoDia(new Date(mes.getFullYear(), mes.getMonth(), n));
+        const dtDia = new Date(mes.getFullYear(), mes.getMonth(), n);
+        const iso = isoDia(dtDia);
+        const semAtendimento = !DIAS_ATIVOS.has(dtDia.getDay() || 7);
         const qtd = ocupados.filter(o => isoDia(o.inicio) === iso).length;
         const b = document.createElement('button');
         b.type = 'button';
-        b.disabled = iso < hoje;
+        b.disabled = iso < hoje || semAtendimento;
+        b.title = semAtendimento ? 'Sem atendimento neste dia da semana' : '';
         b.setAttribute('aria-pressed', iso === dia);
-        b.setAttribute('aria-label', `${n}, ${qtd} consulta${qtd === 1 ? '' : 's'}`);
+        b.setAttribute('aria-label', `${n}, ${qtd} consulta${qtd === 1 ? '' : 's'}${semAtendimento ? ' (sem atendimento)' : ''}`);
         b.className = 'h-9 rounded-lg text-xs flex flex-col items-center justify-center leading-none transition disabled:opacity-30 '
           + (iso === dia ? 'bg-emerald-600 text-white font-bold' : 'hover:bg-emerald-50 dark:hover:bg-slate-800')
           + (iso === hoje && iso !== dia ? ' ring-1 ring-emerald-500 font-bold' : '');
@@ -86,7 +91,15 @@
       horarios.replaceChildren();
       if (!dia || !dia.startsWith(isoDia(mes).slice(0, 7))) { titulo.textContent = 'Escolha um dia'; return; }
       const [a, m, d] = dia.split('-').map(Number);
-      titulo.textContent = maiuscula(new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }));
+      const dtSel = new Date(a, m - 1, d);
+      titulo.textContent = maiuscula(dtSel.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }));
+      if (!DIAS_ATIVOS.has(dtSel.getDay() || 7)) {
+        const aviso = document.createElement('p');
+        aviso.className = 'col-span-4 text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg px-2.5 py-2';
+        aviso.textContent = 'A clínica não atende neste dia da semana.';
+        horarios.append(aviso);
+        return;
+      }
       const agora = new Date();
       for (let t = PRIMEIRO; t < ULTIMO; t += PASSO) {
         const ini = new Date(a, m - 1, d, 0, t), fim = new Date(a, m - 1, d, 0, t + PASSO);

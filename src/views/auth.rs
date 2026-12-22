@@ -74,9 +74,12 @@ pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestFo
             auth.login(usuario).await?;
             // cada um cai na primeira área que pode abrir (≈ LOGIN_REDIRECT_URL por grupo)
             let salva = super::clinica_salva(&db).await?;
-            let chamada_ativa = salva.as_ref().map(|c| c.chamada_ativa).unwrap_or(true);
+            let cfg = salva.clone().unwrap_or_else(crate::models::Clinica::padrao);
+            let chamada_ativa = cfg.chamada_ativa;
             let clinica_nome = super::nome_exibicao_clinica(salva.as_ref());
-            Redirect::new(super::Usuario { nome, funcoes, pessoa: None, chamada_ativa, clinica_nome }.inicio()).into_response()
+            let duracao_padrao = cfg.tempo_atendimento_min();
+            let dias_atendimento = cfg.dias_ativos_csv();
+            Redirect::new(super::Usuario { nome, funcoes, pessoa: None, chamada_ativa, clinica_nome, duracao_padrao, dias_atendimento }.inicio()).into_response()
         }
         None => tela_login(&db, Some("Usuário ou senha inválidos.".into())).await,
     }
@@ -99,6 +102,7 @@ pub struct CadastroForm {
     especialidade: Option<String>,
     telefone: Option<String>,
     telefone2: Option<String>,
+    valor_consulta: Option<String>,
 }
 
 #[derive(Debug, Template)]
@@ -159,6 +163,17 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
             return tela_cadastro(&db, Some("Médico: preencha o telefone.".into())).await;
         }
         let telefone2 = dados.telefone2.map(|t| normalizar_telefone(&t)).filter(|t| !t.is_empty());
+        let valor_consulta_centavos = match dados
+            .valor_consulta
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(crate::models::parse_valor_reais)
+            .transpose()
+        {
+            Ok(v) => v,
+            Err(msg) => return tela_cadastro(&db, Some(msg.into())).await,
+        };
         // ≈ clean_crm(): CRM é unique, então avisa antes de o banco recusar
         if query!(Medico, $crm == crm.clone()).get(&db).await?.is_some() {
             return tela_cadastro(&db, Some(format!("Já existe um médico com o CRM {crm}."))).await;
@@ -172,6 +187,7 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
             especialidade,
             crm,
             usuario: None, // gravar_funcoes liga ao login
+            valor_consulta_centavos,
         })
     } else {
         None

@@ -1,4 +1,4 @@
-{# checkbox "Médico" + dados do médico, usados por Criar acesso e pelo modal de Usuários #}
+{# checkbox "Médico" + dados do médico, usado em Criar acesso (/cadastro/) #}
       <label class="flex items-center gap-2 text-xs font-normal"><input type="checkbox" id="e-medico" name="medico" value="1"> Médico <span class="text-slate-400">(PEP e pacientes dele)</span></label>
     {# dados do médico: só aparecem com "Médico" marcado; desabilitados, o navegador não envia #}
     <fieldset id="dados-medico" hidden disabled class="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3">
@@ -13,6 +13,8 @@
         <label class="block space-y-1 text-xs font-semibold"><span>Telefone 2 <span class="font-normal text-slate-400">(opcional)</span></span>
           <input name="telefone2" type="tel" inputmode="numeric" maxlength="15" placeholder="(11) 3000-0000" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
       </div>
+      <label class="block space-y-1 text-xs font-semibold"><span>Valor da consulta (R$) <span class="font-normal text-slate-400">(opcional)</span></span>
+        <input name="valor_consulta" type="text" inputmode="decimal" maxlength="15" placeholder="250,00" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
       <datalist id="especialidades">
         <option value="Clínica Geral"></option><option value="Cardiologia"></option><option value="Dermatologia"></option>
         <option value="Pediatria"></option><option value="Ginecologia"></option><option value="Ortopedia"></option>

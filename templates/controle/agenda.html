@@ -1,0 +1,70 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Configuração da Agenda{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full max-w-3xl mx-auto space-y-5 min-w-0">
+      <div class="space-y-1">
+        <a href="/controle/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
+        </a>
+        <h1 class="font-extrabold text-lg sm:text-xl">Configuração da Agenda</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Tempo padrão e dias de atendimento aplicados ao calendário de agendamento, à validação de conflitos e à aba Semana da Recepção.</p>
+      </div>
+
+      {% if salvo %}
+        <div class="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-3 text-sm font-semibold">
+          Configurações da agenda salvas com sucesso.
+        </div>
+      {% endif %}
+
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <form method="post" action="/controle/agenda/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-5">
+        <div class="space-y-2">
+          <label for="duracao_padrao" class="block text-xs font-semibold">Tempo de atendimento padrão (minutos) *</label>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="duracao_padrao" name="duracao_padrao" type="number" min="5" max="240" step="5" required value="{{ clinica.tempo_atendimento_min() }}" class="w-28 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-brand-500">
+            <div class="flex flex-wrap gap-1.5">
+              {% for m in [15, 20, 30, 45, 60] %}
+              <button type="button" onclick="document.getElementById('duracao_padrao').value='{{ m }}'" class="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-brand-400 hover:text-brand-600 dark:hover:text-brand-400 text-xs font-semibold transition">{{ m }} min</button>
+              {% endfor %}
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">Entre 5 e 240 minutos. Consultas já marcadas mantêm a duração gravada.</p>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+          <span class="block text-xs font-semibold">Dias de atendimento *</span>
+          <div class="flex flex-wrap gap-2">
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_1" value="1"{% if clinica.atende_iso(1) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Seg</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_2" value="1"{% if clinica.atende_iso(2) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Ter</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_3" value="1"{% if clinica.atende_iso(3) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Qua</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_4" value="1"{% if clinica.atende_iso(4) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Qui</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_5" value="1"{% if clinica.atende_iso(5) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Sex</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_6" value="1"{% if clinica.atende_iso(6) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Sáb</span></label>
+            <label class="cursor-pointer select-none"><input type="checkbox" name="dia_7" value="1"{% if clinica.atende_iso(7) %} checked{% endif %} class="sr-only peer"><span class="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-500 dark:text-slate-400 peer-checked:bg-brand-600 peer-checked:border-brand-600 peer-checked:text-white transition">Dom</span></label>
+          </div>
+          <p class="text-[11px] text-slate-400">Dias desmarcados ficam bloqueados para novos agendamentos e destacados em cinza na aba Semana.</p>
+        </div>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800">
+          O <strong>valor da consulta</strong> é definido por médico em <a href="/controle/medicos/" class="font-bold text-brand-600 hover:underline">Médicos</a>.
+        </p>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <a href="/controle/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="save" class="w-4 h-4"></i> Salvar agenda
+          </button>
+        </div>
+      </form>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    function renderView() {}
+    function initView() {}
+{% endblock %}

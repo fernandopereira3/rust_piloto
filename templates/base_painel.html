@@ -200,20 +200,21 @@
   <div class="flex-1 w-full flex min-h-0">
 
     {% if !usuario.so_chamados() %}
-    <!-- ================= MENU LATERAL (DEEP ABYSS — BRANDBOOK) ================= -->
+    <!-- ================= MENU LATERAL (CLARO NO TEMA CLARO / DEEP ABYSS NO ESCURO) ================= -->
     <!-- No celular abre como gaveta deslizante; no desktop retrai completamente para 0px -->
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 md:w-64 shrink-0 overflow-hidden -translate-x-full md:translate-x-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] bg-med-abyss text-slate-200 border-r border-white/10 transition-transform duration-200 md:transition-none shadow-2xl md:shadow-none">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 md:w-64 shrink-0 overflow-hidden -translate-x-full md:translate-x-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] bg-white dark:bg-med-abyss text-med-abyss dark:text-slate-200 border-r border-slate-200/90 dark:border-white/10 transition-transform duration-200 md:transition-none shadow-2xl md:shadow-none">
       <div class="sidebar-inner w-72 md:w-64 h-full flex flex-col">
 
       <!-- Cabeçalho da gaveta (visível só no celular) -->
-      <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
+      <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-white/10">
         <div class="flex items-center gap-2.5 min-w-0">
-          <img src="/static/img/medflow-logo-dark.svg?v=3" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain" />
+          <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain dark:hidden" />
+          <img src="/static/img/medflow-logo-dark.svg?v=3" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain hidden dark:block" />
           {% if let Some(cn) = usuario.clinica_nome %}
-          <span class="min-w-0 truncate font-display font-bold text-xs text-slate-200">{{ cn }}</span>
+          <span class="min-w-0 truncate font-display font-bold text-xs text-med-abyss dark:text-slate-200">{{ cn }}</span>
           {% endif %}
         </div>
-        <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300 transition">
+        <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-med-ice dark:hover:bg-white/10 flex items-center justify-center text-med-slate dark:text-slate-300 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -221,19 +222,19 @@
       <!-- Links de navegação -->
       <nav aria-label="Áreas do sistema" class="flex-1 overflow-y-auto px-3 py-4 space-y-4">
         {% if usuario.ve_pep() %}
-        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
+        <div class="pt-4 border-t border-slate-200/80 dark:border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-petrol/80 dark:text-med-ocean/80">
             Atendimento
           </p>
           <div class="space-y-1">
-            <a href="/medico/" data-aba title="Médico (PEP)" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/medico/" data-aba title="Médico (PEP)" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="stethoscope" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Médico (PEP)</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Fila e prontuário</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Fila e prontuário</span>
               </span>
             </a>
           </div>
@@ -241,60 +242,60 @@
         {% endif %}
 
         {% if usuario.ve_agenda() || usuario.ve_chamados() || usuario.ve_pacientes() %}
-        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
+        <div class="pt-4 border-t border-slate-200/80 dark:border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-petrol/80 dark:text-med-ocean/80">
             Recepção
           </p>
           <div class="space-y-1">
             {% if usuario.ve_agenda() %}
-            <a href="/recepcao/" data-aba title="Agenda do dia" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/recepcao/" data-aba title="Agenda do dia" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Recepção e Agenda</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Painel e check-in</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Painel e check-in</span>
               </span>
             </a>
 
             {% endif %}
 
             {% if usuario.ve_chamados() && usuario.chamada_ativa %}
-            <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="bell-ring" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Chamados</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Próximo paciente solicitado</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Próximo paciente solicitado</span>
               </span>
             </a>
             {% endif %}
 
             {% if usuario.ve_agenda() %}
-            <a href="/recepcao/agendamentos/" data-aba title="Agendamentos" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/recepcao/agendamentos/" data-aba title="Agendamentos" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="calendar-days" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Agendamentos</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Consultas e horários</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Consultas e horários</span>
               </span>
             </a>
             {% endif %}
 
             {% if usuario.ve_pacientes() %}
-            <a href="/recepcao/pacientes/" data-aba title="Pacientes" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/recepcao/pacientes/" data-aba title="Pacientes" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="users" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Pacientes</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Lista e fichas</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Lista e fichas</span>
               </span>
             </a>
             {% endif %}
@@ -303,32 +304,32 @@
         {% endif %}
 
         {% if usuario.ve_financeiro() || usuario.ve_configuracoes() %}
-        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
+        <div class="pt-4 border-t border-slate-200/80 dark:border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-petrol/80 dark:text-med-ocean/80">
             Administração
           </p>
           <div class="space-y-1">
             {% if usuario.ve_financeiro() %}
-            <a href="/financeiro/" data-aba title="Financeiro" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/financeiro/" data-aba title="Financeiro" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="wallet" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Financeiro</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Caixa e repasses</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Caixa e repasses</span>
               </span>
             </a>
             {% endif %}
             {% if usuario.ve_configuracoes() %}
-            <a href="/controle/" data-aba title="Configurações" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
+            <a href="/controle/" data-aba title="Configurações" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-med-ice dark:hover:bg-white/[0.07] hover:text-med-abyss dark:hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-petrol dark:bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-med-ice dark:bg-white/[0.06] text-med-petrol dark:text-med-ocean group-hover:bg-brand-100 dark:group-hover:bg-med-petrol/40 group-hover:text-med-petrol dark:group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="settings" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Configurações</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Usuários e auditoria</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Usuários e auditoria</span>
               </span>
             </a>
             {% endif %}
@@ -338,22 +339,22 @@
       </nav>
 
       <!-- Rodapé do menu lateral -->
-      <div class="shrink-0 p-3 border-t border-white/10 space-y-2 bg-black/15">
-        <div class="sidebar-footer-card px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 flex items-center gap-2.5">
-          <span class="w-8 h-8 shrink-0 rounded-full bg-med-petrol/40 border border-med-mint/30 text-med-mint flex items-center justify-center">
+      <div class="shrink-0 p-3 border-t border-slate-200/80 dark:border-white/10 space-y-2 bg-med-ice/50 dark:bg-black/15">
+        <div class="sidebar-footer-card px-3 py-2.5 rounded-xl bg-white dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/10 flex items-center gap-2.5">
+          <span class="w-8 h-8 shrink-0 rounded-full bg-brand-100 dark:bg-med-petrol/40 border border-med-ocean/30 dark:border-med-mint/30 text-med-petrol dark:text-med-mint flex items-center justify-center">
             <i data-lucide="user-round" class="w-4 h-4"></i>
           </span>
           <div class="min-w-0 flex-1">
             {# nome do Perfil (Display do Usuario) e as funções do login #}
-            <p class="text-[11px] font-bold text-white leading-tight truncate">{{ usuario }}</p>
-            <p class="text-[10px] text-slate-400 truncate mt-0.5" title="{{ usuario.funcoes|join(", ") }}">{{ usuario.funcoes|join(" • ") }}</p>
+            <p class="text-[11px] font-bold text-med-abyss dark:text-white leading-tight truncate">{{ usuario }}</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5" title="{{ usuario.funcoes|join(", ") }}">{{ usuario.funcoes|join(" • ") }}</p>
           </div>
-          <button type="button" onclick="abrirSenha()" title="Trocar minha senha" aria-label="Trocar minha senha" class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-med-mint hover:bg-white/10 transition">
+          <button type="button" onclick="abrirSenha()" title="Trocar minha senha" aria-label="Trocar minha senha" class="shrink-0 p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-med-petrol dark:hover:text-med-mint hover:bg-med-ice dark:hover:bg-white/10 transition">
             <i data-lucide="key-round" class="w-4 h-4"></i>
           </button>
         </div>
-        <button type="button" onclick="confirmarSaida()" title="Sair da conta" class="sidebar-link w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 transition text-left">
-          <span class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.05] flex items-center justify-center">
+        <button type="button" onclick="confirmarSaida()" title="Sair da conta" class="sidebar-link w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-300 transition text-left">
+          <span class="w-8 h-8 shrink-0 rounded-lg bg-slate-200/70 dark:bg-white/[0.05] flex items-center justify-center">
             <i data-lucide="log-out" class="w-4 h-4"></i>
           </span>
           <span class="sidebar-label truncate">Sair da conta</span>
@@ -859,18 +860,18 @@
       links.forEach(a => {
         if (a === ativo) {
           a.setAttribute('aria-current', 'page');
-          a.classList.add('bg-med-petrol/35', 'text-white', 'ring-1', 'ring-med-mint/40', 'shadow-sm');
-          a.classList.remove('text-slate-300', 'hover:bg-white/[0.07]');
+          a.classList.add('bg-med-ice', 'dark:bg-med-petrol/35', 'text-med-abyss', 'dark:text-white', 'ring-1', 'ring-med-petrol/25', 'dark:ring-med-mint/40', 'shadow-sm');
+          a.classList.remove('text-slate-600', 'dark:text-slate-300', 'hover:bg-med-ice', 'dark:hover:bg-white/[0.07]');
 
           const iconBox = a.querySelector('[data-aba-icon]');
           if (iconBox) {
-            iconBox.classList.remove('bg-white/[0.06]', 'text-med-ocean');
-            iconBox.classList.add('bg-med-mint', 'text-med-abyss', 'shadow-sm');
+            iconBox.classList.remove('bg-med-ice', 'dark:bg-white/[0.06]', 'text-med-petrol', 'dark:text-med-ocean');
+            iconBox.classList.add('bg-med-petrol', 'dark:bg-med-mint', 'text-white', 'dark:text-med-abyss', 'shadow-sm');
           }
           const sub = a.querySelector('[data-aba-sub]');
           if (sub) {
-            sub.classList.remove('text-slate-400');
-            sub.classList.add('text-med-mint/90');
+            sub.classList.remove('text-slate-500', 'dark:text-slate-400');
+            sub.classList.add('text-med-petrol', 'dark:text-med-mint/90');
           }
           const bar = a.querySelector('[data-aba-bar]');
           if (bar) {

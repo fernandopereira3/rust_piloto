@@ -37,7 +37,7 @@
               <td class="py-3 px-4">{% if let Some(n) = a.pessoa %}{{ n }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if a.funcoes.is_empty() %}<span class="text-red-600 font-semibold">sem função (não entra)</span>{% else %}{{ a.funcoes.join(", ") }}{% endif %}</td>
               <td class="py-3 px-4 text-right">
-                <button type="button" data-usuario="{{ a.nome }}" data-funcoes="{{ a.funcoes.join(",") }}" data-pessoa="{% if let Some(n) = a.pessoa %}{{ n }}{% endif %}"{% if let Some(m) = a.medico %} data-crm="{{ m.crm }}" data-especialidade="{{ m.especialidade }}" data-telefone="{{ m.telefone }}" data-telefone2="{% if let Some(t2) = m.telefone2 %}{{ t2 }}{% endif %}"{% endif %} onclick="editarAcesso(this)" class="font-bold text-brand-600 hover:underline">Editar</button>
+                <button type="button" data-usuario="{{ a.nome }}" data-funcoes="{{ a.funcoes.join(",") }}" data-pessoa="{% if let Some(n) = a.pessoa %}{{ n }}{% endif %}" data-eh-medico="{% if a.medico.is_some() %}1{% else %}0{% endif %}" onclick="editarAcesso(this)" class="font-bold text-brand-600 hover:underline">Editar</button>
               </td>
             </tr>
             {% endfor %}
@@ -59,13 +59,15 @@
           <label class="block space-y-1 text-xs font-semibold"><span>Como gostaria de ser chamado(a)?</span>
             <input name="nome" id="acessoPessoa" required maxlength="150" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
 {% include "controle/_funcoes.html" %}
-{% include "controle/_medico.html" %}
+          <p id="avisoMedicoAcessos" hidden class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-xs text-slate-600 dark:text-slate-300">
+            Este login está vinculado a um <strong>Médico</strong>. Os dados médicos (CRM, especialidade, telefones e valor da consulta) são editados somente em <a href="/controle/medicos/" class="font-bold text-brand-600 hover:underline">Médicos</a>.
+          </p>
           <fieldset class="space-y-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <legend class="text-xs font-semibold">Trocar senha <span class="font-normal text-slate-400">(deixe em branco para manter a atual)</span></legend>
             <input type="password" name="senha" id="acessoSenha" minlength="8" autocomplete="new-password" placeholder="Nova senha (mínimo 8 caracteres)" aria-label="Nova senha" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
             <input type="password" name="confirmar_senha" id="acessoConfirmar" minlength="8" autocomplete="new-password" placeholder="Confirmar nova senha" aria-label="Confirmar nova senha" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
           </fieldset>
-          <p class="text-[11px] text-slate-500">Salvar troca <strong>todas</strong> as funções pelas marcadas. Desmarcar Médico tira o acesso ao PEP, mas o médico e as consultas dele continuam no sistema.</p>
+          <p class="text-[11px] text-slate-500">Salvar troca as funções administrativas pelas marcadas (a função Médico é mantida automaticamente se o login estiver ligado a um médico).</p>
           <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
             <button type="button" onclick="document.getElementById('modalAcesso').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
             <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
@@ -80,7 +82,7 @@
 {% block scripts %}
     // abre o modal já com as funções atuais do login marcadas
     function editarAcesso(botao) {
-      const { usuario, funcoes, pessoa, crm, especialidade, telefone, telefone2 } = botao.dataset;
+      const { usuario, funcoes, pessoa, ehMedico } = botao.dataset;
       const atuais = funcoes ? funcoes.split(',') : [];
       document.getElementById('acessoUsername').value = usuario;
       document.getElementById('acessoLogin').textContent = usuario;
@@ -91,14 +93,7 @@
       for (const [name, funcao] of [['admin', 'Admin'], ['gerente', 'Gerente'], ['recepcionista', 'Recepcionista'], ['chamados', 'Chamados']]) {
         modal.querySelector(`input[name="${name}"]`).checked = atuais.includes(funcao);
       }
-      // Médico: marcado se o login tem médico ligado; o 'change' mostra/esconde os dados
-      const eMedico = document.getElementById('e-medico');
-      eMedico.checked = !!crm;
-      eMedico.dispatchEvent(new Event('change'));
-      modal.querySelector('input[name="crm"]').value = crm || '';
-      modal.querySelector('input[name="especialidade"]').value = especialidade || '';
-      modal.querySelector('input[name="telefone"]').value = telefone || '';
-      modal.querySelector('input[name="telefone2"]').value = telefone2 || '';
+      document.getElementById('avisoMedicoAcessos').hidden = ehMedico !== '1';
       modal.showModal();
     }
     function renderView() {}

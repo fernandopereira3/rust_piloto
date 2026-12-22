@@ -186,6 +186,41 @@ mod testes {
         assert_eq!(formatar_duracao(754), "12 min 34 s");
         assert_eq!(formatar_duracao(3900), "1 h 05 min");
     }
+
+    #[test]
+    fn config_agenda_clinica() {
+        let mut c = super::Clinica::padrao();
+        assert_eq!(c.tempo_atendimento_min(), 30);
+        assert_eq!(c.dias_ativos(), vec![1, 2, 3, 4, 5]);
+        assert!(c.atende_no_dia(chrono::Weekday::Mon));
+        assert!(!c.atende_no_dia(chrono::Weekday::Sat));
+        assert!(!c.atende_no_dia(chrono::Weekday::Sun));
+
+        c.duracao_padrao = Some(45);
+        c.dias_atendimento = Some("1,3,5,6".into());
+        assert_eq!(c.tempo_atendimento_min(), 45);
+        assert_eq!(c.dias_ativos_csv(), "1,3,5,6");
+        assert!(c.atende_iso(6));
+        assert!(!c.atende_iso(2));
+        // valor inválido cai no padrão
+        c.duracao_padrao = Some(2);
+        assert_eq!(c.tempo_atendimento_min(), 30);
+    }
+
+    #[test]
+    fn valor_consulta_reais() {
+        use super::{formatar_centavos_reais, parse_valor_reais};
+        assert_eq!(parse_valor_reais("250"), Ok(25000));
+        assert_eq!(parse_valor_reais("250,50"), Ok(25050));
+        assert_eq!(parse_valor_reais("250.5"), Ok(25050));
+        assert_eq!(parse_valor_reais("R$ 1.250,90"), Ok(125090));
+        assert_eq!(parse_valor_reais("0,00"), Ok(0));
+        assert!(parse_valor_reais("-10").is_err());
+        assert!(parse_valor_reais("abc").is_err());
+        assert!(parse_valor_reais("10,123").is_err());
+        assert_eq!(formatar_centavos_reais(25000), "250,00");
+        assert_eq!(formatar_centavos_reais(125090), "1.250,90");
+    }
 }
 
 #[model]
@@ -201,6 +236,81 @@ pub struct Medico {
     #[model(unique)]
     pub crm: String,
     pub usuario: Option<String>, // username do login desse médico (≈ OneToOneField(User))
+    // valor da consulta em centavos (ex.: 25000 = R$ 250,00); evita erro de ponto flutuante
+    pub valor_consulta_centavos: Option<i64>,
+}
+
+impl Medico {
+    pub fn valor_consulta_formatado(&self) -> Option<String> {
+        self.valor_consulta_centavos
+            .map(|c| format!("R$ {}", formatar_centavos_reais(c)))
+    }
+
+    pub fn valor_consulta_input(&self) -> String {
+        self.valor_consulta_centavos
+            .map(formatar_centavos_reais)
+            .unwrap_or_default()
+    }
+}
+
+// aceita "250", "250,50", "250.5", "R$ 1.250,90" → centavos (ex.: 125090)
+pub fn parse_valor_reais(texto: &str) -> Result<i64, &'static str> {
+    let limpo: String = texto
+        .trim()
+        .replace("R$", "")
+        .replace("r$", "")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect();
+    if limpo.is_empty() {
+        return Err("Informe um valor válido.");
+    }
+    if limpo.starts_with('-') {
+        return Err("O valor da consulta não pode ser negativo.");
+    }
+    let normalizado = if limpo.contains(',') && limpo.contains('.') {
+        // padrão BR: ponto separa milhar, vírgula separa centavos
+        limpo.replace('.', "").replace(',', ".")
+    } else if limpo.contains(',') {
+        limpo.replace(',', ".")
+    } else {
+        limpo
+    };
+    let partes: Vec<&str> = normalizado.split('.').collect();
+    if partes.len() > 2 || partes.iter().any(|p| p.is_empty() || !p.chars().all(|c| c.is_ascii_digit())) {
+        return Err("Valor da consulta inválido. Use ex.: 250,00.");
+    }
+    let reais: i64 = partes[0].parse().map_err(|_| "Valor da consulta inválido.")?;
+    let centavos: i64 = match partes.get(1) {
+        None => 0,
+        Some(f) if f.len() == 1 => f.parse::<i64>().map_err(|_| "Valor da consulta inválido.")? * 10,
+        Some(f) if f.len() == 2 => f.parse::<i64>().map_err(|_| "Valor da consulta inválido.")?,
+        Some(_) => return Err("Use no máximo 2 casas decimais no valor da consulta."),
+    };
+    if reais > 1_000_000 {
+        return Err("Valor da consulta acima do limite permitido.");
+    }
+    Ok(reais * 100 + centavos)
+}
+
+// 125090 → "1.250,90"
+pub fn formatar_centavos_reais(centavos: i64) -> String {
+    let abs = centavos.abs();
+    let reais = (abs / 100).to_string();
+    let frac = abs % 100;
+    let mut com_pontos = String::with_capacity(reais.len() + 4);
+    for (i, ch) in reais.chars().rev().enumerate() {
+        if i > 0 && i % 3 == 0 {
+            com_pontos.push('.');
+        }
+        com_pontos.push(ch);
+    }
+    let reais_br: String = com_pontos.chars().rev().collect();
+    if centavos < 0 {
+        format!("-{reais_br},{frac:02}")
+    } else {
+        format!("{reais_br},{frac:02}")
+    }
 }
 
 #[model]
@@ -373,7 +483,9 @@ pub struct Perfil {
     pub nome: String,
 }
 
-// Cadastro único da clínica (configurações gerais + opção de desativar a chamada de pacientes).
+// Cadastro único da clínica (configurações gerais + chamada + agenda padrão).
+pub const DIAS_ATENDIMENTO_PADRAO: &str = "1,2,3,4,5"; // Seg → Sex (ISO: 1=Seg .. 7=Dom)
+
 #[model]
 #[derive(Debug, Clone)]
 pub struct Clinica {
@@ -386,6 +498,9 @@ pub struct Clinica {
     pub email: Option<String>,
     pub endereco: Option<String>,
     pub chamada_ativa: bool,
+    // Option para migração SQLite sem default obrigatório; None = DURACAO_PADRAO (30 min) / Seg–Sex
+    pub duracao_padrao: Option<i32>,
+    pub dias_atendimento: Option<String>,
 }
 
 impl Clinica {
@@ -400,6 +515,48 @@ impl Clinica {
             email: None,
             endereco: None,
             chamada_ativa: true,
+            duracao_padrao: Some(DURACAO_PADRAO),
+            dias_atendimento: Some(DIAS_ATENDIMENTO_PADRAO.into()),
         }
+    }
+
+    pub fn tempo_atendimento_min(&self) -> i32 {
+        self.duracao_padrao
+            .filter(|&d| (5..=240).contains(&d))
+            .unwrap_or(DURACAO_PADRAO)
+    }
+
+    pub fn dias_ativos(&self) -> Vec<u32> {
+        let mut dias: Vec<u32> = self
+            .dias_atendimento
+            .as_deref()
+            .unwrap_or(DIAS_ATENDIMENTO_PADRAO)
+            .split(',')
+            .filter_map(|p| p.trim().parse::<u32>().ok())
+            .filter(|d| (1..=7).contains(d))
+            .collect();
+        dias.sort_unstable();
+        dias.dedup();
+        if dias.is_empty() {
+            vec![1, 2, 3, 4, 5]
+        } else {
+            dias
+        }
+    }
+
+    pub fn dias_ativos_csv(&self) -> String {
+        self.dias_ativos()
+            .into_iter()
+            .map(|d| d.to_string())
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    pub fn atende_iso(&self, iso_dia: u32) -> bool {
+        self.dias_ativos().contains(&iso_dia)
+    }
+
+    pub fn atende_no_dia(&self, dia: chrono::Weekday) -> bool {
+        self.atende_iso(dia.number_from_monday())
     }
 }

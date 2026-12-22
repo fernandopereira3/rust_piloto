@@ -756,9 +756,13 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
         FormResult::Ok(dados) => dados,
         FormResult::ValidationError(_) => return tela_agendamentos(&auth, &db, Some("Preencha paciente, médico, data e hora.".into())).await,
     };
-    // ≈ clean_data_hora(): o calendário já não deixa escolher o passado, mas a data pode ser digitada no campo
+    // ≈ clean_data_hora(): o calendário já não deixa escolher o passado nem dia sem atendimento, mas a data pode ser digitada
     if dados.data_hora < chrono::Local::now().naive_local() {
         return tela_agendamentos(&auth, &db, Some(NO_PASSADO.into())).await;
+    }
+    let clinica = super::clinica_atual(&db).await?;
+    if !clinica.atende_no_dia(chrono::Datelike::weekday(&dados.data_hora.date())) {
+        return tela_agendamentos(&auth, &db, Some(DIA_FECHADO.into())).await;
     }
 
     // ≈ get_object_or_404, mas mostrando o erro na tela (o id vem do navegador)
@@ -769,8 +773,9 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
         return tela_agendamentos(&auth, &db, Some("Médico não encontrado.".into())).await;
     };
 
-    // duração saiu da tela por enquanto: toda consulta nova ocupa DURACAO_PADRAO (30 min)
-    if horario_ocupado(&db, &medico.id, dados.data_hora, DURACAO_PADRAO, None).await? {
+    // usa o tempo de atendimento padrão configurado em Configurações → Clínica
+    let duracao = clinica.tempo_atendimento_min();
+    if horario_ocupado(&db, &medico.id, dados.data_hora, duracao, None).await? {
         return tela_agendamentos(&auth, &db, Some("Esse médico já tem uma consulta nesse horário (os horários se sobrepõem).".into())).await;
     }
 
@@ -782,7 +787,7 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
         data_hora: dados.data_hora,
         observacao: dados.observacao,
         status: "Agendado".into(),
-        duracao: None, // None = DURACAO_PADRAO
+        duracao: Some(duracao),
         atendimento_inicio: None,
         atendimento_fim: None,
     };
@@ -827,6 +832,7 @@ const ATENDIDO_FIXO: &str = "Consulta já atendida não pode ser modificada.";
 
 // agendamento não acontece no passado (regra do dono, 20/12)
 const NO_PASSADO: &str = "Não dá para agendar no passado: escolha uma data e hora a partir de agora.";
+const DIA_FECHADO: &str = "A clínica não atende nesse dia da semana. Ajuste em Configurações → Agenda ou escolha outro dia.";
 
 // POST /recepcao/agendamentos/{codigo}/status/  (cancelar agora é só mudar o status: o histórico fica)
 pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<StatusForm>) -> cot::Result<Response> {
@@ -976,6 +982,12 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
     if dados.data_hora != agendamento.data_hora && dados.data_hora < chrono::Local::now().naive_local() {
         return tela_editar_agendamento(&auth, &db, agendamento, Some(NO_PASSADO.into())).await;
     }
+    if dados.data_hora.date() != agendamento.data_hora.date() {
+        let clinica = super::clinica_atual(&db).await?;
+        if !clinica.atende_no_dia(chrono::Datelike::weekday(&dados.data_hora.date())) {
+            return tela_editar_agendamento(&auth, &db, agendamento, Some(DIA_FECHADO.into())).await;
+        }
+    }
     let Some(paciente) = query!(Paciente, $codigo == dados.paciente.clone()).get(&db).await? else {
         return tela_editar_agendamento(&auth, &db, agendamento, Some("Paciente não encontrado.".into())).await;
     };
@@ -1069,6 +1081,67 @@ pub async fn agenda_medico(auth: Auth, db: Database, UrlQuery(params): UrlQuery<
         })
         .collect();
     Json(ocupados).into_response()
+}
+
+// GET /recepcao/agenda-semana/?inicio=2026-12-21&fim=2026-12-28: consultas do período (padrão: seg → dom da semana).
+// Serve as visões Dia, Semana e Mês (limitado a 45 dias por chamada). Usa pacientes_dos_agendamentos() e retorna 403 sem permissão.
+pub async fn agenda_semana(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
+    use chrono::Datelike;
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::AGENDA) {
+        return Ok(Response::builder()
+            .status(cot::StatusCode::FORBIDDEN)
+            .body(cot::Body::empty())
+            .expect("resposta 403 válida"));
+    }
+    let hoje = chrono::Local::now().date_naive();
+    let (data_ini, data_fim) = match (
+        params.get("inicio").and_then(|d| chrono::NaiveDate::parse_from_str(d.trim(), "%Y-%m-%d").ok()),
+        params.get("fim").and_then(|d| chrono::NaiveDate::parse_from_str(d.trim(), "%Y-%m-%d").ok()),
+    ) {
+        (Some(i), Some(f)) if f > i => (i, f.min(i + chrono::Duration::days(45))),
+        (Some(i), _) => {
+            let seg = i - chrono::Duration::days(i.weekday().num_days_from_monday() as i64);
+            (seg, seg + chrono::Duration::days(7))
+        }
+        _ => {
+            let seg = hoje - chrono::Duration::days(hoje.weekday().num_days_from_monday() as i64);
+            (seg, seg + chrono::Duration::days(7))
+        }
+    };
+    let inicio = data_ini.and_time(chrono::NaiveTime::MIN);
+    let fim = data_fim.and_time(chrono::NaiveTime::MIN);
+
+    let ags = query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?;
+    let ags: Vec<Agendamento> = ags.into_iter().filter(|a| a.status != "Cancelado").collect();
+    let duracoes: HashMap<String, i32> = ags.iter().map(|a| (a.codigo.clone(), a.minutos())).collect();
+    let pacientes = pacientes_dos_agendamentos(&db, &ags).await?;
+    let medicos = Medico::objects().all(&db).await?;
+    let itens: Vec<BTreeMap<&str, String>> = montar_linhas(ags, &pacientes, &medicos)
+        .into_iter()
+        .map(|a| {
+            let dur = duracoes.get(&a.codigo).copied().unwrap_or(DURACAO_PADRAO);
+            BTreeMap::from([
+                ("codigo", a.codigo),
+                ("data", a.data_hora.format("%Y-%m-%d").to_string()),
+                ("hora", a.data_hora.format("%H:%M").to_string()),
+                ("duracao", dur.to_string()),
+                ("paciente", a.paciente.nome),
+                ("paciente_codigo", a.paciente.codigo),
+                ("medico", a.medico.nome),
+                ("medico_codigo", a.medico.codigo),
+                ("especialidade", a.medico.especialidade),
+                ("status", a.status),
+            ])
+        })
+        .collect();
+
+    let mut resp = Json(itens).into_response()?;
+    resp.headers_mut().insert(
+        cot::http::header::CACHE_CONTROL,
+        cot::http::HeaderValue::from_static("no-store"),
+    );
+    Ok(resp)
 }
 
 // ================= TRIAGEM =================

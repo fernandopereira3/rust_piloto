@@ -16,6 +16,8 @@ pub mod m_0011_auto_20261218_194039;
 pub mod m_0012_auto_20261222_002557;
 pub mod m_0013_medico_telefone_opcional;
 pub mod m_0014_medico_telefone_obrigatorio;
+pub mod m_0015_clinica_agenda_config;
+pub mod m_0016_medico_valor_consulta;
 /// The list of migrations for current app.
 pub const MIGRATIONS: &[&::cot::db::migrations::SyncDynMigration] = &[
     &m_0001_initial::Migration,
@@ -32,4 +34,6 @@ pub const MIGRATIONS: &[&::cot::db::migrations::SyncDynMigration] = &[
     &m_0012_auto_20261222_002557::Migration,
     &m_0013_medico_telefone_opcional::Migration,
     &m_0014_medico_telefone_obrigatorio::Migration,
+    &m_0015_clinica_agenda_config::Migration,
+    &m_0016_medico_valor_consulta::Migration,
 ];

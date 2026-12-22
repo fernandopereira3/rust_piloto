@@ -660,6 +660,46 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - **Login/Cadastro (`base_auth.html`, `auth/login.html`, `auth/cadastro.html`)**: grade sutil apenas no modo claro (`.behance-grid`), degradê liso na paleta no modo escuro (`#041219` → `#08222F` → `#0F3B4D`), logotipo oficial em destaque, barra gradiente superior no cartão e botão de alternar tema.
   - **Receituário A4 (`medico/receita_imprimir.html`)**: faixa gradiente superior, logotipo oficial, marca d'água sutil do símbolo, caixa do paciente em Clinical Ice, borda lateral Mint Pulse nos medicamentos e barra de ações em Deep Abyss.
 
+### 2.59 Barra lateral clara no tema claro e aba Semana na Recepção (22/12/2026)
+
+- **Barra lateral no tema claro** ([templates/base_painel.html](templates/base_painel.html)): ajustada para fundo branco (`bg-white`), divisórias/ícones em `med-ice`/`med-petrol`, logo clara na gaveta mobile (`dark:hidden`/`hidden dark:block`) e item ativo em `bg-med-ice` + `bg-med-petrol` — preservando **Deep Abyss (`dark:bg-med-abyss`)** no tema escuro.
+- **Nova aba Semana na div de Consultas da Recepção** ([src/main.rs](src/main.rs), [src/views/recepcao.rs](src/views/recepcao.rs), [templates/recepcao/painel.html](templates/recepcao/painel.html)):
+  - Endpoint `GET /recepcao/agenda-semana/?inicio=AAAA-MM-DD`: ajusta a data para a segunda-feira da semana, busca `[segunda, segunda+7d)`, ignora cancelados, usa `pacientes_dos_agendamentos()` (sem carregar 20.000 pacientes), retorna `403` sem permissão (`AGENDA`) e `Cache-Control: no-store`.
+  - Grade semanal no template (abas **Lista** / **Semana**, salva em `sessionStorage` para sobreviver ao SSE): colunas `Seg`–`Dom` com cabeçalho sticky e destaque no dia atual, fins de semana em tom suave, régua de 15 em 15 min (`07:00–21:00`, expande se houver consulta fora), linha rosa da hora atual no dia de hoje (atualiza a cada 60 s), blocos coloridos por médico (dias passados suavizados), até 2 consultas lado a lado em sobreposição com pílula **`+N`** para excedentes, filtro por médico, legenda e modal `#modalConsultaSemana` (em `fora_conteudo`) com links **Ficha**, **Editar** e **Triagem** — tudo montado com `textContent`.
+  - Medido em `127.0.0.1:8888`: semana atual (`10` consultas) em **`8,1 ms`**; semana cheia (`14/12`, `69` consultas) em **`32,2 ms`**.
+
+### 2.60 Configuração geral da agenda: tempo padrão e dias de atendimento (22/12/2026)
+
+- **Model `Clinica` + migração `m_0015_clinica_agenda_config.rs`** ([src/models.rs](src/models.rs), [src/migrations.rs](src/migrations.rs)): adicionados `duracao_padrao: Option<i32>` (`None` → `30` min; aceita `5..=240`) e `dias_atendimento: Option<String>` (`None` → `"1,2,3,4,5"` Seg–Sex, ISO `1..=7`), com helpers `tempo_atendimento_min()`, `dias_ativos()`, `dias_ativos_csv()`, `atende_iso()` e `atende_no_dia()` (teste `config_agenda_clinica`, 6/6 passando).
+- **Propagação sem query extra**: `Usuario` ([src/views.rs](src/views.rs), [src/views/auth.rs](src/views/auth.rs)) agora carrega `duracao_padrao` e `dias_atendimento` da mesma leitura de `clinica_salva(db)`.
+- **Tela `/controle/clinica/`** ([src/views/controle.rs](src/views/controle.rs), [templates/controle/clinica.html](templates/controle/clinica.html)): campo **Tempo de atendimento padrão (minutos)** com atalhos (`15`, `20`, `30`, `45`, `60 min`) e seletor **Dias de atendimento** (`Seg`–`Dom`, exige pelo menos 1 dia).
+- **Regras no backend** ([src/views/recepcao.rs](src/views/recepcao.rs)): `agendamentos_submit()` recusa dias sem atendimento (`DIA_FECHADO`), usa `clinica.tempo_atendimento_min()` no `horario_ocupado()` e grava `duracao: Some(duracao)` (consultas antigas preservam a duração gravada). `editar_agendamento_submit()` também barra mover para dia fechado quando a data muda.
+- **Calendários**: [\_calendario_medico.html](templates/recepcao/_calendario_medico.html) usa `data-passo` e `data-dias` (desabilita dias fechados no mês e avisa se digitado à mão); a aba **Semana** ([painel.html](templates/recepcao/painel.html)) sombreia os dias sem atendimento conforme a configuração e mostra a duração padrão na legenda.
+- **Verificado** em `127.0.0.1:8888` (backup prévio em `/tmp/db.sqlite3.before_m0015.bak`): migração aplicada em `projeto_piloto__clinica`, domingo recusado (`DIA_FECHADO`), troca temporária para `45 min` e `Seg–Qua` recusou quinta e gravou `duracao = 45` na segunda.
+
+### 2.61 Página própria `/controle/agenda/` e valor da consulta por médico (22/12/2026)
+
+- **Configuração da Agenda separada** ([src/main.rs](src/main.rs), [src/views/controle.rs](src/views/controle.rs), [templates/controle/agenda.html](templates/controle/agenda.html), [templates/controle/clinica.html](templates/controle/clinica.html), [templates/controle/painel.html](templates/controle/painel.html)): `/controle/clinica/` voltou a ter só dados da clínica + chamada, e `/controle/agenda/` ganhou cartão próprio em **Configurações** (`duracao_padrao` e `dias_atendimento`). Salvar uma tela não sobrescreve os campos da outra.
+- **Valor da consulta por médico + migração `m_0016_medico_valor_consulta.rs`** ([src/models.rs](src/models.rs), [src/migrations.rs](src/migrations.rs)): novo campo `Medico.valor_consulta_centavos: Option<i64>` (inteiro em centavos, evitando erro de ponto flutuante). Helpers `parse_valor_reais()` (aceita `"250"`, `"250,50"`, `"250.5"`, `"R$ 1.250,90"`), `formatar_centavos_reais()`, `valor_consulta_formatado()` e `valor_consulta_input()` (teste `valor_consulta_reais`, **7/7** passando).
+- **Telas**: campo opcional **Valor da consulta (R$)** em [\_medico.html](templates/controle/_medico.html) (usado em `/cadastro/` e `/controle/acessos/`), preenchimento no modal de [acessos.html](templates/controle/acessos.html) e coluna **Consulta** em [medicos.html](templates/controle/medicos.html).
+- **Verificado** em `127.0.0.1:8888` (backup em `/tmp/db.sqlite3.before_m0016.bak`): `m_0016` aplicada em `projeto_piloto__medico`, não-Admin barrado em `/controle/agenda/` e zero avisos no build.
+
+### 2.62 Edição do médico exclusiva em `/controle/medicos/` (22/12/2026)
+
+- **Centralizado em `/controle/medicos/`** ([src/main.rs](src/main.rs), [src/views/controle.rs](src/views/controle.rs), [templates/controle/medicos.html](templates/controle/medicos.html)): adicionados `MedicoEditarForm`, `medicos_submit` (`POST /controle/medicos/`) e modal `#modalMedico` para editar `nome`, `crm` (único, excluindo o próprio médico), `especialidade`, `telefone` (obrigatório), `telefone2` (opcional) e `valor_consulta` (R$, via `parse_valor_reais()`). Ao salvar, mantém `Perfil.nome` sincronizado se houver login ligado e chama `avisar_agenda()`.
+- **`/controle/acessos/` não edita mais dados médicos** ([src/views/controle.rs](src/views/controle.rs), [templates/controle/acessos.html](templates/controle/acessos.html)): removidos os campos médicos de `AcessoForm`, o include `_medico.html` do modal de Usuários e a lógica de mutação de `Medico` em `acessos_submit()`. Para logins já ligados a médico, o modal exibe apenas um aviso com link para `/controle/medicos/` (a função `"Médico"` continua preservada automaticamente por `gravar_funcoes()`). `/cadastro/` continua usando `_medico.html` só para a criação inicial do médico junto com o login.
+- Links de texto em [agenda.html](templates/controle/agenda.html) e [controle/painel.html](templates/controle/painel.html) atualizados para apontar para `/controle/medicos/`.
+
+### 2.63 Aba Calendário redesenhada no estilo `sistemasg_white` (Dia / Semana / Mês) (22/12/2026)
+
+- **Endpoint `/recepcao/agenda-semana/`** ([src/views/recepcao.rs](src/views/recepcao.rs)): agora aceita `?inicio=AAAA-MM-DD&fim=AAAA-MM-DD` (limitado a 45 dias por chamada), atendendo as visões **Dia**, **Semana** e **Mês** com o mesmo `pacientes_dos_agendamentos()`.
+- **Template [recepcao/painel.html](templates/recepcao/painel.html)** (adaptando o visual limpo de `~/repositorios/sistemasg_white/agenda` ao Brandbook MedFlow, sem `innerHTML`):
+  - Barra superior com **Hoje**, setas `‹`/`›`, título do período, filtro por médico e seletor **`Dia | Semana | Mês`** (salvo em `sessionStorage`, sobrevive ao SSE).
+  - **Dia e Semana**: grade horária limpa (`60px/h` = `1px/min`, `08:00–19:00` expansível), cabeçalho sticky com badge circular no dia atual, dias fechados (`Configurações → Agenda`) sombreados, cards translúcidos com borda esquerda colorida de `4px` (verde com `✓` e opacidade suave para `Atendido`, laranja para `Em Atendimento`), linha discreta da hora atual e agrupamento lateral com `+N`.
+  - **Mês**: células `SEG`–`DOM` com até 3 pílulas `HH:MM Paciente` e `+N mais`, clique no número do dia abre a visão **Dia**.
+  - **Modal `#modalConsultaSemana`**: exibe detalhes + **ação rápida de status** (POST direto em `/recepcao/agendamentos/{codigo}/status/`), além de **Ficha**, **Editar** e **Triagem**.
+- **Medido em `127.0.0.1:8888`**: **Dia** (`2` itens) `6,0 ms`; **Semana** (`10` itens) `6,8 ms`; **Mês** (`220` itens) `19,9 ms`; **clamp 45 dias** (`485` itens) `39,2 ms`.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |

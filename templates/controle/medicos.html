@@ -10,11 +10,21 @@
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
           </a>
           <h1 class="font-extrabold text-lg sm:text-xl">Médicos</h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Corpo clínico.</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Corpo clínico, dados profissionais e valor da consulta.</p>
         </div>
       </div>
 
-      <p class="text-sm text-slate-500 dark:text-slate-400">Médico novo é cadastrado junto com o login, em <a href="/cadastro/" class="font-bold text-brand-600 hover:underline">Criar acesso</a> (marque "Médico").</p>
+      {% if salvo %}
+        <div class="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-3 text-sm font-semibold">
+          Dados do médico salvos com sucesso.
+        </div>
+      {% endif %}
+
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <p class="text-sm text-slate-500 dark:text-slate-400">Médico novo é cadastrado junto com o login, em <a href="/cadastro/" class="font-bold text-brand-600 hover:underline">Criar acesso</a> (marque "Médico"). A edição dos dados médicos é feita exclusivamente aqui.</p>
 
       {# Lista de médicos: mesmo for/empty do Django (aqui é for/else) #}
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
@@ -25,7 +35,9 @@
               <th class="py-3 px-4">CRM</th>
               <th class="py-3 px-4">Especialidade</th>
               <th class="py-3 px-4">Telefone</th>
+              <th class="py-3 px-4">Consulta</th>
               <th class="py-3 px-4">Login</th>
+              <th class="py-3 px-4 text-right"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -35,19 +47,78 @@
               <td class="py-3 px-4 font-mono text-xs">{{ m.crm }}</td>
               <td class="py-3 px-4">{{ m.especialidade }}</td>
               <td class="py-3 px-4 whitespace-nowrap text-xs">{% if !m.telefone.is_empty() %}{{ m.telefone }}{% else %}—{% endif %}{% if let Some(t2) = m.telefone2 %}<div class="text-slate-400">{{ t2 }}</div>{% endif %}</td>
+              <td class="py-3 px-4 whitespace-nowrap font-mono text-xs">{% if let Some(v) = m.valor_consulta_formatado() %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4 font-mono text-xs">{% if let Some(v) = m.usuario %}{{ v }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 text-right">
+                <button type="button"
+                  data-codigo="{{ m.codigo }}"
+                  data-nome="{{ m.nome }}"
+                  data-crm="{{ m.crm }}"
+                  data-especialidade="{{ m.especialidade }}"
+                  data-telefone="{{ m.telefone }}"
+                  data-telefone2="{% if let Some(t2) = m.telefone2 %}{{ t2 }}{% endif %}"
+                  data-valor="{{ m.valor_consulta_input() }}"
+                  onclick="editarMedico(this)"
+                  class="font-bold text-brand-600 hover:underline">Editar</button>
+              </td>
             </tr>
             {% else %}
-            <tr><td colspan="5" class="py-6 px-4 text-center text-slate-500">Nenhum médico cadastrado ainda.</td></tr>
+            <tr><td colspan="7" class="py-6 px-4 text-center text-slate-500">Nenhum médico cadastrado ainda.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
+
+      <dialog id="modalMedico" class="w-[min(28rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <form method="post" action="/controle/medicos/" class="p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-base">Editar médico</h3>
+            <button type="button" onclick="document.getElementById('modalMedico').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <input type="hidden" name="codigo" id="medCodigo">
+          <label class="block space-y-1 text-xs font-semibold"><span>Nome *</span>
+            <input name="nome" id="medNome" required maxlength="150" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block space-y-1 text-xs font-semibold"><span>CRM *</span>
+              <input name="crm" id="medCrm" required maxlength="20" placeholder="CRM-SP 123456" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+            <label class="block space-y-1 text-xs font-semibold"><span>Especialidade *</span>
+              <input name="especialidade" id="medEspecialidade" required maxlength="100" list="especialidades" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block space-y-1 text-xs font-semibold"><span>Telefone *</span>
+              <input name="telefone" id="medTelefone" type="tel" inputmode="numeric" required maxlength="15" placeholder="(11) 99999-9999" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+            <label class="block space-y-1 text-xs font-semibold"><span>Telefone 2 <span class="font-normal text-slate-400">(opcional)</span></span>
+              <input name="telefone2" id="medTelefone2" type="tel" inputmode="numeric" maxlength="15" placeholder="(11) 3000-0000" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          </div>
+          <label class="block space-y-1 text-xs font-semibold"><span>Valor da consulta (R$) <span class="font-normal text-slate-400">(opcional)</span></span>
+            <input name="valor_consulta" id="medValor" type="text" inputmode="decimal" maxlength="15" placeholder="250,00" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <datalist id="especialidades">
+            <option value="Clínica Geral"></option><option value="Cardiologia"></option><option value="Dermatologia"></option>
+            <option value="Pediatria"></option><option value="Ginecologia"></option><option value="Ortopedia"></option>
+          </datalist>
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalMedico').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar
+            </button>
+          </div>
+        </form>
+      </dialog>
     </section>
 {% endblock %}
 
 {% block scripts %}
-    // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
+    function editarMedico(botao) {
+      const { codigo, nome, crm, especialidade, telefone, telefone2, valor } = botao.dataset;
+      document.getElementById('medCodigo').value = codigo || '';
+      document.getElementById('medNome').value = nome || '';
+      document.getElementById('medCrm').value = crm || '';
+      document.getElementById('medEspecialidade').value = especialidade || '';
+      document.getElementById('medTelefone').value = telefone || '';
+      document.getElementById('medTelefone2').value = telefone2 || '';
+      document.getElementById('medValor').value = valor || '';
+      document.getElementById('modalMedico').showModal();
+    }
     function renderView() {}
     function initView() {}
 {% endblock %}
