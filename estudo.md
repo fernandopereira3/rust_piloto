@@ -589,6 +589,15 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 - **Triagem opcional mais limpa**: `Confirmado`/`Na recepção` seguem direto sem exigir triagem; `triagem_submit()` ganhou `acao = "manter"`, e em `triagem.html` os botões ficaram em dois grupos: **Manter na Triagem** + **Liberar p/ médico** (secundários, à esquerda) e **Salvar** (principal, `acao="manter"`, à direita). Na Agenda do Dia, `Editar triagem` só aparece fora do menu `"⋯"` quando já existe triagem ou a consulta está `Em triagem`.
 - **Receita impressa só por quem a gerou**: `documento_receita()` agora exige `agendamento.medico.primary_key() == &medico_logado.id` (substituindo o antigo `atende()`, que liberava impressão para qualquer agendamento futuro ou `Faltou`). Em `recepcao.rs`, `pode_imprimir` foi movido para `ConsultaFicha` (por consulta); em `medico.rs`, `MedicoTemplate` ganhou `e_o_medico_do_pep`.
 
+### 2.53 Nova identidade visual do Brandbook MedFlow (21/12/2026)
+
+- Aplicado o layout e a paleta oficial do **Brandbook MedFlow** apenas em assets SVG/PNG/ICO e templates (sem alterar `src/*.rs`, preservando todas as rotas, formulários, modais e scripts):
+  - **Logotipos e favicons em `static/img/`**: `medflow-logo.svg` e `medflow-logo-dark.svg` trocados pelo vetor oficial enviado; `icon.svg`, `medflow-icon.svg` e `favicon.svg` atualizados com o símbolo isolado da dupla hélice (centralizado em `viewBox` quadrado, fundo transparente); gerados também `favicon.ico` (16/32/48px), `favicon.png` (64px), `medflow-icon.png` (512px) e `medflow-logo.png`/`medflow-logo-dark.png` (1024×572px) com fundo transparente a partir do SVG oficial.
+  - **Paleta e tipografia (`base_painel.html`, `base_auth.html`, `paciente/painel.html`)**: fontes **Outfit** (títulos), **Inter** (UI) e **JetBrains Mono** (horários/CRM/CID); tokens `med.*` (`#208AA6` Petrol Blue, `#61ABBC` Ocean Teal, `#28DDC3` Mint Pulse, `#061821` Deep Abyss, `#0B2532` Med Deep, `#F1F7F9` Clinical Ice) e escala `brand.*` remapeada para o azul petróleo, propagando automaticamente para todas as telas internas.
+  - **Menu lateral e cabeçalho (`base_painel.html`)**: barra lateral em **Deep Abyss (`#061821`)** com destaque ativo em Petrol + Mint Pulse (`marcarAbaAtiva()`), faixa gradiente no topo do cabeçalho, fundo claro `#F4F8FA`, modo escuro com degradê liso (`#041219` → `#061821` → `#0D3242`) e superfícies dark harmonizadas em `#0B2532`.
+  - **Login/Cadastro (`base_auth.html`, `auth/login.html`, `auth/cadastro.html`)**: grade sutil apenas no modo claro (`.behance-grid`), degradê liso na paleta no modo escuro (`#041219` → `#08222F` → `#0F3B4D`), logotipo oficial em destaque, barra gradiente superior no cartão e botão de alternar tema.
+  - **Receituário A4 (`medico/receita_imprimir.html`)**: faixa gradiente superior, logotipo oficial, marca d'água sutil do símbolo, caixa do paciente em Clinical Ice, borda lateral Mint Pulse nos medicamentos e barra de ações em Deep Abyss.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |

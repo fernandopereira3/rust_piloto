@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedFlow</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=2" />
-  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=2" />
-  <link rel="shortcut icon" href="/static/img/favicon.ico?v=2" />
-  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=2" />
+  <title>MedFlow — Clínica Dr. João Mansano</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=5" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=5" />
+  <link rel="shortcut icon" href="/static/img/favicon.ico?v=5" />
+  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=5" />
 
+  <!-- Google Fonts: Outfit (Display), Inter (UI), JetBrains Mono (Dados) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -19,11 +20,35 @@
       darkMode: 'class',
       theme: {
         extend: {
-          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
           colors: {
+            med: {
+              petrol: '#208AA6',
+              ocean: '#61ABBC',
+              mint: '#28DDC3',
+              mintMid: '#26C6B3',
+              mintDeep: '#26C6AB',
+              abyss: '#061821',
+              deep: '#0B2532',
+              ice: '#F1F7F9',
+              slate: '#587482',
+            },
             brand: {
-              50: '#eef8ff', 100: '#d8eeff', 200: '#b9e0ff', 300: '#89ceff', 400: '#52b2ff',
-              500: '#2990ff', 600: '#1270f5', 700: '#0c5ae1', 800: '#1049b6', 900: '#14408f',
+              50: '#F1F7F9',
+              100: '#DFF1F4',
+              200: '#BCE1E8',
+              300: '#88CBD8',
+              400: '#61ABBC',
+              500: '#289BB8',
+              600: '#208AA6',
+              700: '#197088',
+              800: '#145A6E',
+              900: '#0B2532',
+              950: '#061821',
             },
           },
         },
@@ -37,30 +62,79 @@
     } catch (e) {}
   </script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    html.light .behance-grid {
+      background-image:
+        linear-gradient(to right, rgba(32, 138, 166, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(32, 138, 166, 0.055) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    html.dark body {
+      background-color: #041219;
+      background-image: linear-gradient(135deg, #041219 0%, #08222F 52%, #0F3B4D 100%);
+      background-attachment: fixed;
+    }
+    .paper-shadow {
+      box-shadow: 0 22px 50px -18px rgba(6, 24, 33, 0.22), 0 4px 12px -2px rgba(6, 24, 33, 0.08);
+    }
+  </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex items-start justify-center antialiased px-4 pt-10 pb-4">
+<body class="relative bg-[#F4F8FA] text-med-abyss dark:text-slate-100 min-h-screen flex items-start justify-center antialiased px-4 pt-10 pb-8 behance-grid selection:bg-med-mint/30 overflow-x-clip">
 
-  <main class="w-full max-w-sm">
-    <!-- Marca -->
-    <div class="flex flex-col items-center gap-2 mb-6">
-      <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-14 h-14 object-contain" />
-      <span class="text-center font-extrabold text-xl tracking-tight">Clínica Dr. João Mansano - <span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
-      <p class="text-xs text-slate-500 dark:text-slate-400">{% block subtitulo %}{% endblock %}</p>
+  <!-- Brilhos orgânicos de atmosfera (Brandbook) -->
+  <div class="pointer-events-none fixed -top-28 -right-24 w-96 h-96 rounded-full bg-med-mint/15 blur-3xl"></div>
+  <div class="pointer-events-none fixed -bottom-32 -left-24 w-[28rem] h-[28rem] rounded-full bg-med-petrol/15 dark:bg-med-petrol/25 blur-3xl"></div>
+
+  <!-- Alternar tema no canto superior direito -->
+  <button type="button" onclick="alternarTemaAuth()" aria-label="Alternar tema" class="fixed top-4 right-4 z-20 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200/90 dark:border-white/15 bg-white/90 dark:bg-med-abyss/80 backdrop-blur-md hover:border-med-petrol/50 dark:hover:border-med-mint/50 text-xs font-semibold text-med-abyss dark:text-slate-200 shadow-sm transition">
+    <i data-lucide="moon" class="w-3.5 h-3.5 text-med-petrol dark:hidden"></i>
+    <i data-lucide="sun" class="w-3.5 h-3.5 text-med-mint hidden dark:block"></i>
+    <span class="hidden sm:inline"><span class="dark:hidden">Escuro</span><span class="hidden dark:inline">Claro</span></span>
+  </button>
+
+  <main class="relative z-10 w-full max-w-md my-auto py-4">
+    <!-- Marca Oficial -->
+    <div class="flex flex-col items-center gap-3 mb-7">
+      <div class="px-5 py-3.5 rounded-2xl bg-white/90 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/15 shadow-sm backdrop-blur-md">
+        <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-12 w-auto object-contain" />
+      </div>
+      <div class="text-center space-y-1">
+        <span class="block font-display font-extrabold text-xl tracking-tight text-med-abyss dark:text-white">
+          Clínica Dr. João Mansano
+        </span>
+        <p class="text-xs font-medium text-med-slate dark:text-slate-300">{% block subtitulo %}{% endblock %}</p>
+      </div>
     </div>
 
     <!-- Cartão -->
-    <div class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-      {% if let Some(erro) = erro %}
-      <p class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900">
-        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
-        {{ erro }}
-      </p>
-      {% endif %}
+    <div class="relative overflow-hidden rounded-[26px] bg-white/95 dark:bg-med-deep/95 border border-slate-200/90 dark:border-white/10 paper-shadow backdrop-blur-md">
+      <div class="h-1.5 w-full bg-gradient-to-r from-med-petrol via-med-ocean to-med-mint"></div>
+      <div class="p-6 sm:p-7 space-y-4">
+        {% if let Some(erro) = erro %}
+        <p class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+          {{ erro }}
+        </p>
+        {% endif %}
 
-      {% block conteudo %}{% endblock %}
+        {% block conteudo %}{% endblock %}
+      </div>
     </div>
+
+    <p class="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-med-slate/80 dark:text-slate-400">
+      MedFlow • Gestão Clínica Integrada
+    </p>
   </main>
 
-  <script>lucide.createIcons();</script>
+  <script>
+    function alternarTemaAuth() {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.classList.toggle('light', !isDark);
+      try { localStorage.setItem('medflow_2027_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+      lucide.createIcons();
+    }
+    lucide.createIcons();
+  </script>
 </body>
 </html>
