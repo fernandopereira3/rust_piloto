@@ -1,0 +1,74 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Clínica{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full max-w-3xl mx-auto space-y-5 min-w-0">
+      <div class="space-y-1">
+        <a href="/controle/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
+        </a>
+        <h1 class="font-extrabold text-lg sm:text-xl">Dados da Clínica</h1>
+        <p class="text-sm text-slate-500 dark:text-slate-400">Informações exibidas no receituário impresso e configuração da chamada de pacientes.</p>
+      </div>
+
+      {% if salvo %}
+        <div class="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-3 text-sm font-semibold">
+          Configurações da clínica salvas com sucesso.
+        </div>
+      {% endif %}
+
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <form method="post" action="/controle/clinica/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="block sm:col-span-2 space-y-1 text-xs font-semibold">
+            <span>Nome da clínica *</span>
+            <input name="nome" required maxlength="150" value="{{ clinica.nome }}" placeholder="Ex.: Clínica" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </label>
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>CNPJ</span>
+            <input name="cnpj" maxlength="20" value="{% if let Some(v) = clinica.cnpj %}{{ v }}{% endif %}" placeholder="00.000.000/0001-00" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </label>
+          <label class="block space-y-1 text-xs font-semibold">
+            <span>Telefone</span>
+            <input name="telefone" type="tel" inputmode="numeric" maxlength="15" value="{% if let Some(v) = clinica.telefone %}{{ v }}{% endif %}" placeholder="(11) 3000-0000" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </label>
+          <label class="block sm:col-span-2 space-y-1 text-xs font-semibold">
+            <span>E-mail</span>
+            <input name="email" type="email" maxlength="150" value="{% if let Some(v) = clinica.email %}{{ v }}{% endif %}" placeholder="contato@clinica.com.br" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">
+          </label>
+          <label class="block sm:col-span-2 space-y-1 text-xs font-semibold">
+            <span>Endereço completo</span>
+            <textarea name="endereco" rows="2" maxlength="300" placeholder="Rua, número — Bairro — Cidade/UF — CEP" class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-normal focus:outline-none focus:ring-2 focus:ring-brand-500">{% if let Some(v) = clinica.endereco %}{{ v }}{% endif %}</textarea>
+          </label>
+        </div>
+
+        <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+          <label class="flex items-start gap-3 cursor-pointer p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 hover:border-brand-400 transition">
+            <input type="checkbox" name="chamada_ativa" value="1"{% if clinica.chamada_ativa %} checked{% endif %} class="mt-0.5 w-4 h-4 rounded accent-brand-600">
+            <span class="min-w-0 space-y-0.5">
+              <span class="block text-sm font-bold text-slate-900 dark:text-white">Ativar chamada de pacientes (tela de Chamados)</span>
+              <span class="block text-xs text-slate-500 dark:text-slate-400">
+                Quando desmarcada, o menu e os alertas de Chamados ficam ocultos (sem remover a Recepção), e o médico inicia o atendimento direto de <strong>Na recepção</strong> para <strong>Em Atendimento</strong>.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+          <a href="/controle/" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</a>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+            <i data-lucide="save" class="w-4 h-4"></i> Salvar configurações
+          </button>
+        </div>
+      </form>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    function renderView() {}
+    function initView() {}
+{% endblock %}

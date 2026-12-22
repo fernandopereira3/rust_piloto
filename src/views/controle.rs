@@ -7,7 +7,7 @@ use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::auth::db::DatabaseUser;
 use cot::common_types::Password;
-use crate::models::{Funcao, Medico, Perfil};
+use crate::models::{normalizar_telefone, Clinica, Funcao, Medico, Perfil};
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
@@ -121,6 +121,8 @@ pub struct AcessoForm {
     medico: Option<String>, // checkbox "Médico"
     crm: Option<String>,
     especialidade: Option<String>,
+    telefone: Option<String>,
+    telefone2: Option<String>,
     senha: Option<Password>, // vazio = não troca a senha
     confirmar_senha: Option<Password>,
 }
@@ -165,9 +167,14 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
     let atual = query!(Medico, $usuario == dele).get(&db).await?;
 
     let medico = if dados.medico.is_some() {
-        let (Some(crm), Some(especialidade)) = (dados.crm, dados.especialidade) else {
-            return tela_acessos(&auth, &db, Some("Médico: preencha CRM e especialidade.".into())).await;
+        let (Some(crm), Some(especialidade), Some(telefone)) = (dados.crm, dados.especialidade, dados.telefone) else {
+            return tela_acessos(&auth, &db, Some("Médico: preencha CRM, especialidade e telefone.".into())).await;
         };
+        let telefone = normalizar_telefone(&telefone);
+        if telefone.is_empty() {
+            return tela_acessos(&auth, &db, Some("Médico: preencha o telefone.".into())).await;
+        }
+        let telefone2 = dados.telefone2.map(|t| normalizar_telefone(&t)).filter(|t| !t.is_empty());
         // ≈ clean_crm(): o CRM é unique
         let do_crm = query!(Medico, $crm == crm.clone()).get(&db).await?;
         let mut m = match (atual, do_crm) {
@@ -183,7 +190,7 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
                 id: Auto::auto(),
                 codigo: uuid::Uuid::new_v4().to_string(),
                 nome: String::new(),
-                telefone: String::new(), // shortcut: telefone saiu da tela; o campo continua obrigatório no model
+                telefone: String::new(),
                 telefone2: None,
                 especialidade: String::new(),
                 crm: String::new(),
@@ -192,6 +199,8 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
         };
         m.crm = crm;
         m.especialidade = especialidade;
+        m.telefone = telefone;
+        m.telefone2 = telefone2;
         m.nome = dados.nome.clone(); // agenda e PEP mostram o mesmo nome do perfil
         Some(m)
     } else {
@@ -226,4 +235,69 @@ pub async fn acessos_submit(auth: Auth, db: Database, RequestForm(form): Request
         }
     }
     Redirect::new("/controle/acessos/").into_response()
+}
+
+// ================= CLÍNICA (cadastro único + opção de desativar chamada) =================
+
+#[derive(Form)]
+pub struct ClinicaForm {
+    pub nome: String,
+    pub cnpj: Option<String>,
+    pub telefone: Option<String>,
+    pub email: Option<String>,
+    pub endereco: Option<String>,
+    pub chamada_ativa: Option<String>, // checkbox desmarcado não é enviado → None
+}
+
+#[derive(Template)]
+#[template(path = "controle/clinica.html")]
+struct ClinicaTemplate {
+    clinica: Clinica,
+    salvo: bool,
+    erro: Option<String>,
+    usuario: super::Usuario,
+}
+
+async fn tela_clinica(auth: &Auth, db: &Database, salvo: bool, erro: Option<String>) -> cot::Result<Response> {
+    let clinica = super::clinica_atual(db).await?;
+    let usuario = super::usuario(auth, db).await?;
+    Html::new(ClinicaTemplate { clinica, salvo, erro, usuario }.render()?).into_response()
+}
+
+// GET /controle/clinica/
+pub async fn clinica_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    tela_clinica(&auth, &db, false, None).await
+}
+
+// POST /controle/clinica/
+pub async fn clinica_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<ClinicaForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_clinica(&auth, &db, false, Some("Preencha o nome da clínica.".into())).await;
+    };
+    let nome = dados.nome.trim().to_string();
+    if nome.is_empty() {
+        return tela_clinica(&auth, &db, false, Some("Preencha o nome da clínica.".into())).await;
+    }
+    let mut clinica = Clinica::objects().all(&db).await?.into_iter().next().unwrap_or_else(|| {
+        let mut c = Clinica::padrao();
+        c.codigo = uuid::Uuid::new_v4().to_string();
+        c
+    });
+    clinica.nome = nome;
+    clinica.cnpj = dados.cnpj.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    clinica.telefone = dados.telefone.map(|s| normalizar_telefone(&s)).filter(|s| !s.is_empty());
+    clinica.email = dados.email.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    clinica.endereco = dados.endereco.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    clinica.chamada_ativa = dados.chamada_ativa.is_some();
+    clinica.save(&db).await?;
+    super::avisar_agenda();
+    tela_clinica(&auth, &db, true, None).await
 }

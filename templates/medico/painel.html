@@ -44,7 +44,7 @@
             {% for a in fila %}
             <li class="item-fila p-3 rounded-xl border {% if let Some(at) = atual %}{% if at.codigo == a.codigo %}border-brand-500 bg-brand-50/70 dark:bg-brand-900/30 shadow-sm{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40{% endif %}{% if a.status == "Cancelado" %} opacity-50{% endif %}">
               <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{{ a.data_hora.format("%H:%M") }}</span>
+                <span class="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">{{ a.data_hora.format("%H:%M") }}{% if let Some(dur) = a.tempo_atendimento() %} <span class="text-[10px] font-normal text-slate-400">• {{ dur }}</span>{% endif %}</span>
                 {% include "recepcao/_status.html" %}
               </div>
               <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/ficha/" class="block font-bold text-xs truncate hover:underline">{{ a.paciente.nome }}</a>
@@ -69,6 +69,13 @@
                 <div class="flex items-center gap-2 flex-wrap">
                   <h3 class="font-extrabold text-base sm:text-lg">{{ a.paciente.nome }}</h3>
                   {% include "recepcao/_status.html" %}
+                  {% if a.status == "Em Atendimento" %}
+                  {% if let Some(iso) = a.inicio_iso() %}
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                    <i data-lucide="timer" class="w-3.5 h-3.5"></i> <span data-timer-inicio="{{ iso }}">00:00</span>
+                  </span>
+                  {% endif %}
+                  {% endif %}
                 </div>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                   {{ a.data_hora.format("%H:%M") }}{% if let Some(i) = a.paciente.idade() %} • {{ i }}{% endif %} • {{ a.paciente.telefone }} • {% if let Some(c) = a.paciente.convenio %}{{ c }}{% else %}Particular{% endif %}
@@ -99,9 +106,15 @@
                 {% else if let Some(p) = proximo %}
                 <form method="post" action="/recepcao/agendamentos/{{ p }}/status/">
                   <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
+                  {% if usuario.chamada_ativa %}
                   <button name="status" value="Solicitado à Recepção" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
                     <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Solicitar Próximo
                   </button>
+                  {% else %}
+                  <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
+                    <i data-lucide="play" class="w-3.5 h-3.5"></i> Iniciar Atendimento
+                  </button>
+                  {% endif %}
                 </form>
                 {% else %}
                 <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 text-xs font-bold cursor-not-allowed">

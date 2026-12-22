@@ -99,7 +99,7 @@
                 <form method="post" action="/recepcao/agendamentos/{{ a.codigo }}/status/">
                   <select name="status" onchange="this.form.requestSubmit()" aria-label="Status do agendamento" class="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-semibold">
                     <option selected>{{ a.status }}</option>
-                    {% for s in a.proximos_status() %}<option>{{ s }}</option>{% endfor %}
+                    {% for s in a.proximos_status(*usuario.chamada_ativa) %}<option>{{ s }}</option>{% endfor %}
                   </select>
                 </form>
                 {% endif %}

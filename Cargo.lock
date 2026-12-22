@@ -2266,6 +2266,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "cot",
+ "futures-util",
+ "tokio",
  "uuid",
 ]
 

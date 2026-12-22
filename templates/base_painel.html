@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedFlow — {% block titulo %}{% endblock %}</title>
+  <title>{% block titulo %}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=2" />
   <link rel="icon" type="image/png" href="/static/img/favicon.png?v=2" />
   <link rel="shortcut icon" href="/static/img/favicon.ico?v=2" />
@@ -132,7 +132,7 @@
         <!-- Marca: volta para o início do usuário -->
         <a href="{{ usuario.inicio() }}" aria-label="Ir para o início" class="flex items-center gap-2.5 min-w-0">
           <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-8 h-8 shrink-0 object-contain" />
-          <span class="min-w-0 truncate font-extrabold text-sm sm:text-base tracking-tight">Clínica Dr. João Mansano - <span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
+          <span class="min-w-0 truncate font-extrabold text-sm sm:text-base tracking-tight">{% if let Some(cn) = usuario.clinica_nome %}{{ cn }} - {% endif %}<span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
         </a>
       </div>
       <div class="flex items-center gap-2 shrink-0">
@@ -169,7 +169,7 @@
       <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80">
         <div class="flex items-center gap-2 min-w-0">
           <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-7 h-7 shrink-0 object-contain" />
-          <span class="min-w-0 truncate font-extrabold text-sm">Clínica Dr. João Mansano - <span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
+          <span class="min-w-0 truncate font-extrabold text-sm">{% if let Some(cn) = usuario.clinica_nome %}{{ cn }} - {% endif %}<span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
         </div>
         <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -218,7 +218,7 @@
 
             {% endif %}
 
-            {% if usuario.ve_chamados() %}
+            {% if usuario.ve_chamados() && usuario.chamada_ativa %}
             <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
               <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
               <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
@@ -485,7 +485,7 @@
     document.addEventListener('input', (e) => {
       const el = e.target;
       if (!el || el.tagName !== 'INPUT') return;
-      if (el.name === 'telefone' && el.type === 'tel') {
+      if ((el.name === 'telefone' || el.name === 'telefone2') && el.type === 'tel') {
         el.value = formatPhoneBR(el.value);
       } else if (el.name === 'cpf') {
         el.value = formatCpfBR(el.value);
@@ -617,7 +617,24 @@
         }
       }
       checar();
-      setInterval(checar, 5000);
+      // Tempo real via SSE (EventSource): o servidor só avisa quando a agenda muda, sem polling de 5 s.
+      if ('EventSource' in window) {
+        let timerDebounce = null;
+        const fonte = new EventSource('/recepcao/eventos/');
+        fonte.onmessage = () => {
+          clearTimeout(timerDebounce);
+          timerDebounce = setTimeout(checar, 120);
+        };
+        // ao reconectar depois de queda, sincroniza o estado que pode ter mudado offline
+        let conectouAntes = false;
+        fonte.onopen = () => {
+          if (conectouAntes) checar();
+          conectouAntes = true;
+        };
+        window.addEventListener('pagehide', () => fonte.close());
+      } else {
+        setInterval(checar, 5000);
+      }
     }
 
     function addAuditLog(role, desc) {
@@ -831,6 +848,26 @@
       }
     });
 
+    // Atualiza todo cronômetro ao vivo ([data-timer-inicio="AAAA-MM-DDTHH:MM:SS"]) a cada 1 s.
+    // Funciona automaticamente mesmo depois de vigiarAgenda() trocar o #conteudo.
+    function formatarTimerAtendimento(segundos) {
+      const s = Math.max(0, Math.floor(segundos));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const seg = s % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(seg).padStart(2, '0')}`;
+    }
+
+    function atualizarTimersAtendimento() {
+      const agora = Date.now();
+      document.querySelectorAll('[data-timer-inicio]').forEach(el => {
+        const inicio = Date.parse(el.dataset.timerInicio);
+        if (Number.isNaN(inicio)) return;
+        el.textContent = formatarTimerAtendimento((agora - inicio) / 1000);
+      });
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
       applyStoredTheme();
       loadSharedState();
@@ -840,6 +877,8 @@
       initView();
       renderAll();
       avisoSenha();
+      atualizarTimersAtendimento();
+      setInterval(atualizarTimersAtendimento, 1000);
     });
   </script>
 

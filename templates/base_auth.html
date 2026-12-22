@@ -44,7 +44,7 @@
     <!-- Marca -->
     <div class="flex flex-col items-center gap-2 mb-6">
       <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-14 h-14 object-contain" />
-      <span class="text-center font-extrabold text-xl tracking-tight">Clínica Dr. João Mansano - <span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
+      <span class="text-center font-extrabold text-xl tracking-tight">{% if let Some(cn) = clinica_nome %}{{ cn }} - {% endif %}<span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
       <p class="text-xs text-slate-500 dark:text-slate-400">{% block subtitulo %}{% endblock %}</p>
     </div>
 

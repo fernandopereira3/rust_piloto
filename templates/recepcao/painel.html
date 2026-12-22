@@ -34,11 +34,13 @@
 
       <!-- ================= RECEPÇÃO ================= -->
       <div id="admin-mode-desktop" class="w-full space-y-6 min-w-0">
+        {% if usuario.chamada_ativa %}
         <!-- Chamados do médico: um alerta por consulta "Solicitado à Recepção" -->
         {% let voltar = "/recepcao/" %}
         {% for a in agenda %}{% if a.status == "Solicitado à Recepção" %}
 {% include "recepcao/_chamado.html" %}
         {% endif %}{% endfor %}
+        {% endif %}
 
         <!-- KPIs: números calculados na view (painel em src/views/recepcao.rs) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -109,6 +111,19 @@
                   <td class="py-3 px-3">
                     <div class="flex flex-col items-start gap-1">
                       {% include "recepcao/_status.html" %}
+                      {% if a.status == "Em Atendimento" %}
+                      {% if let Some(iso) = a.inicio_iso() %}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-violet-50 dark:bg-violet-950/50 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
+                        <i data-lucide="timer" class="w-3 h-3"></i> <span data-timer-inicio="{{ iso }}">00:00</span>
+                      </span>
+                      {% endif %}
+                      {% else if a.status == "Atendido" %}
+                      {% if let Some(dur) = a.tempo_atendimento() %}
+                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        <i data-lucide="timer" class="w-3 h-3"></i> {{ dur }}
+                      </span>
+                      {% endif %}
+                      {% endif %}
                       {% if let Some(r) = triagens.get(a.codigo.as_str()) %}
                       <span class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap {% match r.as_str() %}{% when "Urgente" %}bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300{% when "Prioridade" %}bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300{% when "Normal" %}bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300{% else %}bg-violet-100 dark:bg-violet-900/40 text-violet-800 dark:text-violet-300{% endmatch %}">Triagem{% if !r.is_empty() %}: {{ r }}{% endif %}</span>
                       {% endif %}

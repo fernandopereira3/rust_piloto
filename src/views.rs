@@ -1,7 +1,9 @@
+use std::sync::OnceLock;
+use tokio::sync::broadcast;
 use cot::auth::Auth;
-use cot::db::{Database, query};
+use cot::db::{Database, Model, query};
 use cot::response::{IntoResponse, Redirect, Response};
-use crate::models::{Agendamento, Funcao, Medico, Perfil};
+use crate::models::{Agendamento, Clinica, Funcao, Medico, Perfil};
 pub mod auth;
 pub mod controle;
 pub mod recepcao;
@@ -26,6 +28,8 @@ pub struct Usuario {
     pub nome: String,           // login (username): é o que as checagens comparam
     pub funcoes: Vec<String>,
     pub pessoa: Option<String>, // nome da pessoa (Perfil), só para mostrar
+    pub chamada_ativa: bool,    // vem de Clinica.chamada_ativa (esconde/desativa o fluxo de Chamados)
+    pub clinica_nome: Option<String>, // nome salvo da clínica (aparece após a logo; None = só "MedFlow")
 }
 
 impl Usuario {
@@ -75,17 +79,37 @@ impl std::fmt::Display for Usuario {
     }
 }
 
+// registro único salvo da clínica (None = ainda não foi cadastrado em Configurações → Clínica)
+pub async fn clinica_salva(db: &Database) -> cot::Result<Option<Clinica>> {
+    Ok(Clinica::objects().all(db).await?.into_iter().next())
+}
+
+// carrega o registro único da clínica (ou valores padrão se ainda não foi salvo)
+pub async fn clinica_atual(db: &Database) -> cot::Result<Clinica> {
+    Ok(clinica_salva(db).await?.unwrap_or_else(Clinica::padrao))
+}
+
+pub fn nome_exibicao_clinica(clinica: Option<&Clinica>) -> Option<String> {
+    clinica
+        .map(|c| c.nome.trim())
+        .filter(|n| !n.is_empty() && *n != "MedFlow")
+        .map(|n| n.to_string())
+}
+
 // o usuário logado e as funções dele (sem login = sem funções, então não pode nada)
 pub async fn usuario(auth: &Auth, db: &Database) -> cot::Result<Usuario> {
+    let salva = clinica_salva(db).await?;
+    let chamada_ativa = salva.as_ref().map(|c| c.chamada_ativa).unwrap_or(true);
+    let clinica_nome = nome_exibicao_clinica(salva.as_ref());
     let user = auth.user();
     if !user.is_authenticated() {
-        return Ok(Usuario { nome: String::new(), funcoes: vec![], pessoa: None });
+        return Ok(Usuario { nome: String::new(), funcoes: vec![], pessoa: None, chamada_ativa, clinica_nome });
     }
     let nome = user.username().unwrap_or_default().to_string();
     let funcoes = funcoes_de(db, &nome).await?;
     let login = nome.clone();
     let pessoa = query!(Perfil, $usuario == login).get(db).await?.map(|p| p.nome);
-    Ok(Usuario { nome, funcoes, pessoa })
+    Ok(Usuario { nome, funcoes, pessoa, chamada_ativa, clinica_nome })
 }
 
 pub async fn funcoes_de(db: &Database, nome: &str) -> cot::Result<Vec<String>> {
@@ -110,4 +134,23 @@ pub async fn medico_logado(u: &Usuario, db: &Database) -> cot::Result<Option<Med
 // pode escrever SOAP/receita ou mudar o status desta consulta? só o médico dela
 pub async fn e_medico_da_consulta(u: &Usuario, db: &Database, agendamento: &Agendamento) -> cot::Result<bool> {
     Ok(medico_logado(u, db).await?.is_some_and(|m| agendamento.medico.primary_key() == &m.id))
+}
+
+// ================= TEMPO REAL (SSE) =================
+// Canal em memória (≈ Redis pub/sub + Django Channels, mas para 1 processo sem serviço externo).
+// Envia só um "cutucão" sem dados de paciente; cada aba busca o próprio estado autorizado.
+fn canal_agenda() -> &'static broadcast::Sender<()> {
+    static CANAL: OnceLock<broadcast::Sender<()>> = OnceLock::new();
+    CANAL.get_or_init(|| {
+        let (tx, _rx) = broadcast::channel(64);
+        tx
+    })
+}
+
+pub fn avisar_agenda() {
+    let _ = canal_agenda().send(());
+}
+
+pub fn ouvir_agenda() -> broadcast::Receiver<()> {
+    canal_agenda().subscribe()
 }

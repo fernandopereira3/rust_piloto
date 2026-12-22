@@ -154,7 +154,7 @@ mod testes {
 
     #[test]
     fn maquina_de_estados_status() {
-        use super::pode_ir_para;
+        use super::{pode_ir_para, pode_ir_para_com_chamada, formatar_duracao};
         // fluxo normal sem triagem (triagem é opcional)
         assert!(pode_ir_para("Agendado", "Confirmado"));
         assert!(pode_ir_para("Confirmado", "Na recepção"));
@@ -167,6 +167,10 @@ mod testes {
         assert!(!pode_ir_para("Na recepção", "Atendido"));
         assert!(!pode_ir_para("Agendado", "Solicitado à Recepção"));
         assert!(!pode_ir_para("Confirmado", "Solicitado à Recepção"));
+        // com chamada desativada: Na recepção vai direto para Em Atendimento (sem Solicitado à Recepção)
+        assert!(pode_ir_para_com_chamada("Na recepção", "Em Atendimento", false));
+        assert!(!pode_ir_para_com_chamada("Na recepção", "Solicitado à Recepção", false));
+        assert!(!pode_ir_para_com_chamada("Na recepção", "Em Atendimento", true));
         // Em triagem: só libera p/ Na recepção (ou Faltou/Cancelado); bloqueia contorno via Confirmado/Agendado
         assert!(pode_ir_para("Em triagem", "Na recepção"));
         assert!(!pode_ir_para("Em triagem", "Confirmado"));
@@ -177,6 +181,10 @@ mod testes {
         // Atendido é final
         assert!(!pode_ir_para("Atendido", "Agendado"));
         assert!(!pode_ir_para("Atendido", "Na recepção"));
+        // formatação da duração
+        assert_eq!(formatar_duracao(45), "45 s");
+        assert_eq!(formatar_duracao(754), "12 min 34 s");
+        assert_eq!(formatar_duracao(3900), "1 h 05 min");
     }
 }
 
@@ -209,9 +217,31 @@ pub struct Agendamento {
     // minutos. Option porque a tabela já tinha linhas: o SQLite não deixa criar coluna
     // obrigatória sem valor padrão. None = DURACAO_PADRAO (só agendamentos antigos)
     pub duracao: Option<i32>,
+    // cronômetro do atendimento (iniciado ao entrar em "Em Atendimento" e fechado ao marcar "Atendido")
+    pub atendimento_inicio: Option<chrono::NaiveDateTime>,
+    pub atendimento_fim: Option<chrono::NaiveDateTime>,
 }
 
 pub const DURACAO_PADRAO: i32 = 30;
+
+pub fn formatar_duracao(segundos: i64) -> String {
+    let s = segundos.max(0);
+    let horas = s / 3600;
+    let mins = (s % 3600) / 60;
+    let segs = s % 60;
+    if horas > 0 {
+        format!("{horas} h {mins:02} min")
+    } else if mins > 0 {
+        format!("{mins} min {segs:02} s")
+    } else {
+        format!("{segs} s")
+    }
+}
+
+pub fn tempo_entre(inicio: Option<chrono::NaiveDateTime>, fim: Option<chrono::NaiveDateTime>) -> Option<String> {
+    let (Some(i), Some(f)) = (inicio, fim) else { return None };
+    Some(formatar_duracao((f - i).num_seconds()))
+}
 
 // ≈ métodos no model do Django (def fim(self): ...)
 impl Agendamento {
@@ -242,22 +272,29 @@ pub const STATUS: [&str; 9] = [
 /// Triagem é opcional: `Confirmado`/`Na recepção` podem seguir sem passar por `Em triagem`.
 /// Se entrar em `Em triagem`, só sai para `Na recepção` (liberar p/ médico), `Faltou` ou `Cancelado`.
 /// `Atendido` é estado final (travado).
-pub fn transicoes_de(atual: &str) -> &'static [&'static str] {
-    match atual {
-        "Agendado" => &["Confirmado", "Na recepção", "Em triagem", "Faltou", "Cancelado"],
-        "Confirmado" => &["Na recepção", "Em triagem", "Agendado", "Faltou", "Cancelado"],
-        "Na recepção" => &["Solicitado à Recepção", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
-        "Em triagem" => &["Na recepção", "Faltou", "Cancelado"],
-        "Solicitado à Recepção" => &["Em Atendimento", "Na recepção", "Atendido", "Faltou", "Cancelado"],
-        "Em Atendimento" => &["Atendido", "Na recepção"],
-        "Atendido" => &[],
-        "Faltou" | "Cancelado" => &["Agendado"],
+/// Quando `chamada_ativa` é `false` (Chamados desativado na Clínica), `Na recepção` vai direto para `Em Atendimento`.
+pub fn transicoes_de_com_chamada(atual: &str, chamada_ativa: bool) -> &'static [&'static str] {
+    match (atual, chamada_ativa) {
+        ("Agendado", _) => &["Confirmado", "Na recepção", "Em triagem", "Faltou", "Cancelado"],
+        ("Confirmado", _) => &["Na recepção", "Em triagem", "Agendado", "Faltou", "Cancelado"],
+        ("Na recepção", true) => &["Solicitado à Recepção", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
+        ("Na recepção", false) => &["Em Atendimento", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
+        ("Em triagem", _) => &["Na recepção", "Faltou", "Cancelado"],
+        ("Solicitado à Recepção", _) => &["Em Atendimento", "Na recepção", "Atendido", "Faltou", "Cancelado"],
+        ("Em Atendimento", _) => &["Atendido", "Na recepção"],
+        ("Atendido", _) => &[],
+        ("Faltou" | "Cancelado", _) => &["Agendado"],
         _ => &[],
     }
 }
 
+pub fn pode_ir_para_com_chamada(atual: &str, novo: &str, chamada_ativa: bool) -> bool {
+    atual == novo || transicoes_de_com_chamada(atual, chamada_ativa).contains(&novo)
+}
+
+#[cfg(test)]
 pub fn pode_ir_para(atual: &str, novo: &str) -> bool {
-    atual == novo || transicoes_de(atual).contains(&novo)
+    pode_ir_para_com_chamada(atual, novo, true)
 }
 
 // ≈ triagem de uma consulta (uma por Agendamento; todos os campos são opcionais)
@@ -334,4 +371,35 @@ pub struct Perfil {
     pub codigo: String,  // aleatório (UUID v4), como nos outros models
     pub usuario: String, // username do DatabaseUser
     pub nome: String,
+}
+
+// Cadastro único da clínica (configurações gerais + opção de desativar a chamada de pacientes).
+#[model]
+#[derive(Debug, Clone)]
+pub struct Clinica {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String,
+    pub nome: String,
+    pub cnpj: Option<String>,
+    pub telefone: Option<String>,
+    pub email: Option<String>,
+    pub endereco: Option<String>,
+    pub chamada_ativa: bool,
+}
+
+impl Clinica {
+    // valores padrão exibidos antes do primeiro salvamento em Configurações → Clínica
+    pub fn padrao() -> Self {
+        Self {
+            id: Auto::auto(),
+            codigo: String::new(),
+            nome: "MedFlow".into(),
+            cnpj: None,
+            telefone: None,
+            email: None,
+            endereco: None,
+            chamada_ativa: true,
+        }
+    }
 }

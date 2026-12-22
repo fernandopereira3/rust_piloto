@@ -75,17 +75,30 @@
       </dialog>
       {% endif %}
 
-      <label class="block">
-        <span class="sr-only">Buscar paciente</span>
-        <input id="busca" type="search" placeholder="Buscar por nome, telefone, CPF...  (atalho: /)" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm">
-      </label>
+      <form id="filtrosPacientes" method="get" action="/recepcao/pacientes/" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-wrap items-end gap-3">
+        <label class="flex-1 min-w-[220px] space-y-1 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Buscar paciente</span>
+          <input id="busca" name="q" type="search" value="{{ q }}" placeholder="Nome, telefone, CPF, e-mail ou convênio...  (atalho: /)" autocomplete="off" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-normal">
+        </label>
+        <label class="min-w-[180px] space-y-1 text-xs font-semibold">
+          <span class="text-slate-500 dark:text-slate-400">Ordenar por</span>
+          <select id="ordemPacientes" name="ordem" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-normal">
+            {% for o in ordens %}<option value="{{ o.0 }}"{% if ordem.as_str() == o.0 %} selected{% endif %}>{{ o.1 }}</option>{% endfor %}
+          </select>
+        </label>
+        <div class="flex items-center gap-2 pb-1.5 ml-auto">
+          <button type="button" id="btnLimparPacientes" onclick="limparFiltrosPacientes()" hidden class="px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">Limpar</button>
+          <span id="contadorPacientes" class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap"></span>
+        </div>
+      </form>
 
-      {# Lista de pacientes: mesmo for/empty do Django (aqui é for/else) #}
-      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+      {# Lista de pacientes paginada no servidor (50 por página); o JS troca só o #resultadoPacientes #}
+      <div id="resultadoPacientes" data-contador="{% if total > 0 %}{{ inicio + 1 }}–{{ inicio + pacientes.len() }} de {{ total }}{% endif %}" class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+       <div class="overflow-x-auto">
         <table class="w-full text-left text-sm">
           <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th class="py-3 px-4">Nome</th>
+              <th class="py-3 px-4"><button type="button" data-sort="nome" class="sort-btn inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white font-semibold">Nome <span class="sort-ind"></span></button></th>
               <th class="py-3 px-4">Telefone</th>
               <th class="py-3 px-4">Idade</th>
               <th class="py-3 px-4">Convênio</th>
@@ -98,12 +111,12 @@
             {% for p in pacientes %}
             <tr>
               <td class="py-3 px-4 font-semibold"><a href="/recepcao/pacientes/{{ p.codigo }}/ficha/" class="hover:underline">{{ p.nome }}</a></td>
-              <td class="py-3 px-4">{{ p.telefone }}</td>
+              <td class="py-3 px-4 whitespace-nowrap">{{ p.telefone }}</td>
               {# campos Option: mostra o valor se for Some, ou "—" se for None #}
-              <td class="py-3 px-4">{% if let Some(i) = p.idade() %}{{ i }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 whitespace-nowrap">{% if let Some(i) = p.idade() %}{{ i }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.convenio %}{{ v }}{% else %}—{% endif %}</td>
               <td class="py-3 px-4">{% if let Some(v) = p.email %}{{ v }}{% else %}—{% endif %}</td>
-              <td class="py-3 px-4">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 whitespace-nowrap">{% if let Some(v) = p.cpf %}{{ v }}{% else %}—{% endif %}</td>
               {% if usuario.ve_agenda() %}
               <td class="py-3 px-4 text-right whitespace-nowrap">
                 <a href="/recepcao/agendamentos/?paciente={{ p.codigo }}" title="Agendamento rápido" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 text-xs font-bold transition">
@@ -113,25 +126,82 @@
               {% endif %}
             </tr>
             {% else %}
-            <tr><td colspan="{% if usuario.ve_agenda() %}7{% else %}6{% endif %}" class="py-6 px-4 text-center text-slate-500">Nenhum paciente cadastrado ainda.</td></tr>
+            <tr><td colspan="{% if usuario.ve_agenda() %}7{% else %}6{% endif %}" class="py-6 px-4 text-center text-slate-500">Nenhum paciente encontrado.</td></tr>
             {% endfor %}
           </tbody>
         </table>
+       </div>
+        {% if paginas > 1 %}
+        <div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs font-semibold">
+          <button type="button" data-pagina="{{ pagina - 1 }}"{% if pagina == 1 %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">‹ Anterior</button>
+          <span class="text-slate-500 dark:text-slate-400">Página {{ pagina }} de {{ paginas }}</span>
+          <button type="button" data-pagina="{{ pagina + 1 }}"{% if pagina == paginas %} disabled{% endif %} class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition">Próxima ›</button>
+        </div>
+        {% endif %}
       </div>
     </section>
 {% endblock %}
 
 {% block scripts %}
-    // a base_painel.html chama estas duas funções; esta página é renderizada pelo servidor
-    function renderView() {}
-    function initView() {}
+    // busca, ordem e página vão para o servidor, que manda só 50 linhas (troca só o #resultadoPacientes)
+    let pedidoPacientes = 0, esperaBuscaPac = null;
 
-    // filtro no navegador: a lista inteira já veio do servidor, sem acento nem maiúscula
-    const busca = document.getElementById('busca');
-    const limpa = t => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-    busca.addEventListener('input', () => {
-      const termo = limpa(busca.value);
-      document.querySelectorAll('tbody tr').forEach(tr => tr.hidden = !limpa(tr.textContent).includes(termo));
-    });
-    if (location.hash === '#busca') busca.focus();
+    async function buscarPacientes(pagina = 1) {
+      const params = new URLSearchParams(new FormData(document.getElementById('filtrosPacientes')));
+      if (pagina > 1) params.set('pagina', pagina);
+      const url = `${location.pathname}?${params}`;
+      const meu = ++pedidoPacientes;
+      const html = await fetch(url).then(r => r.ok ? r.text() : '').catch(() => '');
+      if (meu !== pedidoPacientes) return false;
+      const novo = new DOMParser().parseFromString(html, 'text/html').getElementById('resultadoPacientes');
+      if (!novo) { location.href = url; return false; }
+      document.getElementById('resultadoPacientes').replaceWith(novo);
+      history.replaceState(null, '', url);
+      if (window.lucide) lucide.createIcons();
+      atualizarControlesPacientes();
+      return true;
+    }
+
+    function atualizarControlesPacientes() {
+      const busca = document.getElementById('busca');
+      const ordem = document.getElementById('ordemPacientes');
+      const [campo, dir] = ordem.value.split(':');
+      document.getElementById('contadorPacientes').textContent = document.getElementById('resultadoPacientes').dataset.contador;
+      document.getElementById('btnLimparPacientes').hidden = !(busca.value || ordem.value !== 'nome:asc');
+      document.querySelectorAll('.sort-btn').forEach(btn => {
+        btn.querySelector('.sort-ind').textContent = btn.dataset.sort === campo ? (dir === 'asc' ? '↑' : '↓') : '';
+      });
+    }
+
+    function limparFiltrosPacientes() {
+      document.getElementById('busca').value = '';
+      document.getElementById('ordemPacientes').value = 'nome:asc';
+      buscarPacientes();
+    }
+
+    function renderView() {}
+    function initView() {
+      const form = document.getElementById('filtrosPacientes');
+      const busca = document.getElementById('busca');
+      const ordem = document.getElementById('ordemPacientes');
+      busca.addEventListener('input', () => { clearTimeout(esperaBuscaPac); esperaBuscaPac = setTimeout(buscarPacientes, 300); });
+      form.addEventListener('change', e => { if (e.target !== busca) buscarPacientes(); });
+      form.addEventListener('submit', e => { e.preventDefault(); clearTimeout(esperaBuscaPac); buscarPacientes(); });
+
+      document.addEventListener('click', e => {
+        const coluna = e.target.closest('.sort-btn');
+        if (coluna) {
+          const [campoAtual, dirAtual] = ordem.value.split(':');
+          ordem.value = `${coluna.dataset.sort}:${campoAtual === coluna.dataset.sort && dirAtual === 'asc' ? 'desc' : 'asc'}`;
+          buscarPacientes();
+        }
+        const pagina = e.target.closest('[data-pagina]');
+        if (pagina) {
+          buscarPacientes(Number(pagina.dataset.pagina)).then(ok => ok && document.getElementById('resultadoPacientes').scrollIntoView({ block: 'start', behavior: 'smooth' }));
+        }
+      });
+
+      atualizarControlesPacientes();
+      if (location.hash === '#busca') busca.focus();
+    }
 {% endblock %}

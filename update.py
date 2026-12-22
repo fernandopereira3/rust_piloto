@@ -54,11 +54,10 @@ def main():
             print(f"{Style.RED}Erro: Você não está em um repositório Git!{Style.RESET}")
             return
 
-        # 2. Qualidade de Código (Linting com Ruff)
-        try:
-            run(["ruff", "format", "."], "Formatando código")
-            run(["ruff", "check", "--fix", "."], "Checando erros (Ruff)")
-        except FileNotFoundError:
+        if subprocess.run(["which", "ruff"], capture_output=True).returncode == 0:
+                run(["ruff", "format", "."], "Formatando código")
+                run(["ruff", "check", "--fix", "."], "Checando erros (Ruff)")
+        else:
             print(
                 f"{Style.CYAN}Nota: Ruff não encontrado, pulando linting.{Style.RESET}"
             )

@@ -3,11 +3,11 @@ use cot::auth::Auth;
 use cot::error::NotFound;
 use cot::html::Html;
 use cot::response::{IntoResponse, Redirect, Response};
-use super::recepcao::{montar_linhas, triagem_da_consulta, LinhaAgenda};
+use super::recepcao::{montar_linhas, pacientes_dos_agendamentos, triagem_da_consulta, LinhaAgenda};
 use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::request::extractors::{Path, RequestForm};
-use crate::models::{Agendamento, Medico, Paciente, Prontuario, Receita, Triagem};
+use crate::models::{Agendamento, Clinica, Medico, Paciente, Prontuario, Receita, Triagem};
 
 
 #[derive(Template)]
@@ -62,7 +62,7 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
     let fim = inicio + chrono::Duration::days(1);
     let do_medico = &medico; // o query! não aceita &medico no meio de um &&
     let do_dia = query!(Agendamento, $medico == do_medico && $data_hora >= inicio && $data_hora < fim).all(&db).await?;
-    let pacientes = Paciente::objects().all(&db).await?;
+    let pacientes = pacientes_dos_agendamentos(&db, &do_dia).await?;
     let fila = montar_linhas(do_dia, &pacientes, std::slice::from_ref(&medico));
 
     let proximo = fila.iter().find(|a| a.status == "Na recepção").map(|a| a.codigo.clone());
@@ -216,6 +216,7 @@ pub async fn emitir_receita(auth: Auth, db: Database, Path(codigo): Path<String>
 #[derive(Template)]
 #[template(path = "medico/receita_imprimir.html")]
 struct ReceitaImprimirTemplate {
+    clinica: Clinica,
     paciente: Paciente,
     nascimento: String,
     medico: Medico,
@@ -258,8 +259,9 @@ pub async fn documento_receita(auth: Auth, db: Database, Path(codigo): Path<Stri
         None => "não informada".to_string(),
     };
 
+    let clinica = super::clinica_atual(&db).await?;
     Html::new(
-        ReceitaImprimirTemplate { paciente, nascimento, medico, receitas, emitida_em }.render()?
+        ReceitaImprimirTemplate { clinica, paciente, nascimento, medico, receitas, emitida_em }.render()?
     )
     .into_response()
 }

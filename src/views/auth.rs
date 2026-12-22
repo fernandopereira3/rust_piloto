@@ -7,7 +7,7 @@ use cot::html::Html;
 use cot::request::extractors::RequestForm;
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::db::{Auto, Database, Model, query};
-use crate::models::{Medico, Perfil};
+use crate::models::{normalizar_telefone, Medico, Perfil};
 
 // ================= LOGIN =================
 
@@ -24,15 +24,17 @@ pub struct LoginForm {
 #[template(path = "auth/login.html")]
 struct LoginTemplate {
     erro: Option<String>,
+    clinica_nome: Option<String>,
 }
 
-fn tela_login(erro: Option<String>) -> cot::Result<Response> {
-    Html::new(LoginTemplate { erro }.render()?).into_response()
+async fn tela_login(db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    let clinica_nome = super::nome_exibicao_clinica(super::clinica_salva(db).await?.as_ref());
+    Html::new(LoginTemplate { erro, clinica_nome }.render()?).into_response()
 }
 
 // GET /login/ → só mostra a tela
-pub async fn login_page() -> cot::Result<Response> {
-    tela_login(None)
+pub async fn login_page(db: Database) -> cot::Result<Response> {
+    tela_login(&db, None).await
 }
 
 // Validação do login: sem espaços (evita "admin " vs "admin"), só letras ASCII, números, ponto, hífen e underline.
@@ -57,7 +59,7 @@ pub fn validar_username(raw: &str) -> Result<String, &'static str> {
 pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<LoginForm>) -> cot::Result<Response> {
     let dados = match form {
         FormResult::Ok(dados) => dados,
-        FormResult::ValidationError(_) => return tela_login(Some("Preencha usuário e senha.".into())),
+        FormResult::ValidationError(_) => return tela_login(&db, Some("Preencha usuário e senha.".into())).await,
     };
 
     let username = dados.username.trim().to_ascii_lowercase();
@@ -67,13 +69,16 @@ pub async fn login_submit(auth: Auth, db: Database, RequestForm(form): RequestFo
             let nome = usuario.username().unwrap_or_default().to_string();
             let funcoes = super::funcoes_de(&db, &nome).await?;
             if funcoes.is_empty() {
-                return tela_login(Some("Este usuário ainda não tem função. Fale com o administrador.".into()));
+                return tela_login(&db, Some("Este usuário ainda não tem função. Fale com o administrador.".into())).await;
             }
             auth.login(usuario).await?;
             // cada um cai na primeira área que pode abrir (≈ LOGIN_REDIRECT_URL por grupo)
-            Redirect::new(super::Usuario { nome, funcoes, pessoa: None }.inicio()).into_response()
+            let salva = super::clinica_salva(&db).await?;
+            let chamada_ativa = salva.as_ref().map(|c| c.chamada_ativa).unwrap_or(true);
+            let clinica_nome = super::nome_exibicao_clinica(salva.as_ref());
+            Redirect::new(super::Usuario { nome, funcoes, pessoa: None, chamada_ativa, clinica_nome }.inicio()).into_response()
         }
-        None => tela_login(Some("Usuário ou senha inválidos.".into())),
+        None => tela_login(&db, Some("Usuário ou senha inválidos.".into())).await,
     }
 }
 
@@ -92,17 +97,20 @@ pub struct CadastroForm {
     medico: Option<String>,
     crm: Option<String>,
     especialidade: Option<String>,
+    telefone: Option<String>,
+    telefone2: Option<String>,
 }
 
 #[derive(Debug, Template)]
 #[template(path = "auth/cadastro.html")]
 struct CadastroTemplate {
     erro: Option<String>,
+    clinica_nome: Option<String>,
 }
 
-// async só para as chamadas continuarem iguais (.await) às das outras telas
-async fn tela_cadastro(_db: &Database, erro: Option<String>) -> cot::Result<Response> {
-    Html::new(CadastroTemplate { erro }.render()?).into_response()
+async fn tela_cadastro(db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    let clinica_nome = super::nome_exibicao_clinica(super::clinica_salva(db).await?.as_ref());
+    Html::new(CadastroTemplate { erro, clinica_nome }.render()?).into_response()
 }
 
 // GET /cadastro/: só o Admin cria contas novas
@@ -143,9 +151,14 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
 
     // ≈ ProfileForm.is_valid(): com "Médico" marcado, os dados do médico são obrigatórios
     let novo_medico = if dados.medico.is_some() {
-        let (Some(crm), Some(especialidade)) = (dados.crm, dados.especialidade) else {
-            return tela_cadastro(&db, Some("Médico: preencha CRM e especialidade.".into())).await;
+        let (Some(crm), Some(especialidade), Some(telefone)) = (dados.crm, dados.especialidade, dados.telefone) else {
+            return tela_cadastro(&db, Some("Médico: preencha CRM, especialidade e telefone.".into())).await;
         };
+        let telefone = normalizar_telefone(&telefone);
+        if telefone.is_empty() {
+            return tela_cadastro(&db, Some("Médico: preencha o telefone.".into())).await;
+        }
+        let telefone2 = dados.telefone2.map(|t| normalizar_telefone(&t)).filter(|t| !t.is_empty());
         // ≈ clean_crm(): CRM é unique, então avisa antes de o banco recusar
         if query!(Medico, $crm == crm.clone()).get(&db).await?.is_some() {
             return tela_cadastro(&db, Some(format!("Já existe um médico com o CRM {crm}."))).await;
@@ -154,8 +167,8 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
             id: Auto::auto(),
             codigo: uuid::Uuid::new_v4().to_string(), // ≈ default=uuid.uuid4
             nome: dados.nome.clone(),
-            telefone: String::new(), // shortcut: telefone saiu do cadastro; o campo continua obrigatório no model
-            telefone2: None,
+            telefone,
+            telefone2,
             especialidade,
             crm,
             usuario: None, // gravar_funcoes liga ao login

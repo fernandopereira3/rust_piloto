@@ -1,15 +1,16 @@
 use cot::Template;
 use cot::auth::Auth;
 use cot::html::Html;
-use cot::db::{Auto, Database, Model, query};
+use cot::db::{Auto, Database, Model, ToDbValue, query};
+use cot::db::query::{Expr, Query};
 use cot::form::{Form, FormResult};
 use cot::request::extractors::RequestForm;
-use cot::response::{IntoResponse, Redirect, Response};
+use cot::response::{IntoResponse, Redirect, Response, ResponseExt};
 use cot::error::NotFound;
 use cot::request::extractors::{Path, UrlQuery};
 use cot::json::Json;
 use std::collections::{BTreeMap, HashMap};
-use crate::models::{normalizar_cpf, normalizar_telefone, pode_ir_para, sem_acento, transicoes_de, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
+use crate::models::{normalizar_cpf, normalizar_telefone, pode_ir_para_com_chamada, sem_acento, tempo_entre, transicoes_de_com_chamada, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
 use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
@@ -40,18 +41,10 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let fim = inicio + chrono::Duration::days(1);
     let do_dia = query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?;
 
-    let pacientes = Paciente::objects().all(&db).await?;
+    let pacientes = pacientes_dos_agendamentos(&db, &do_dia).await?;
     let medicos = Medico::objects().all(&db).await?;
+    let triagens = triagens_dos_agendamentos(&db, &do_dia).await?;
     let agenda = montar_linhas(do_dia, &pacientes, &medicos);
-    let todas_triagens = Triagem::objects().all(&db).await?;
-    let mut triagens = HashMap::new();
-    for a in &agenda {
-        if let Some(ag) = query!(Agendamento, $codigo == a.codigo.clone()).get(&db).await? {
-            if let Some(t) = todas_triagens.iter().find(|t| t.agendamento.primary_key() == &ag.id) {
-                triagens.insert(a.codigo.clone(), t.risco.clone().unwrap_or_default());
-            }
-        }
-    }
 
     let conta = |status: &str| agenda.iter().filter(|a| a.status == status).count();
     let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
@@ -71,6 +64,9 @@ pub async fn estado_do_dia(auth: Auth, db: Database) -> cot::Result<Response> {
     let do_dia = if u.pode(super::AGENDA) {
         query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?
     } else if u.pode(super::CHAMADOS) {
+        if !u.chamada_ativa {
+            return Json(BTreeMap::<String, BTreeMap<&str, String>>::new()).into_response();
+        }
         // usuário só de Chamados (modo TV): recebe apenas os pacientes solicitados agora
         query!(Agendamento, $data_hora >= inicio && $data_hora < fim && $status == "Solicitado à Recepção").all(&db).await?
     } else if let Some(m) = super::medico_logado(&u, &db).await? {
@@ -79,7 +75,7 @@ pub async fn estado_do_dia(auth: Auth, db: Database) -> cot::Result<Response> {
     } else {
         return super::negado(&u);
     };
-    let pacientes = Paciente::objects().all(&db).await?;
+    let pacientes = pacientes_dos_agendamentos(&db, &do_dia).await?;
     let medicos = Medico::objects().all(&db).await?;
     // { "codigo": { "status": ..., "paciente": ..., "medico": ... } }
     let estado: BTreeMap<String, BTreeMap<&str, String>> = montar_linhas(do_dia, &pacientes, &medicos)
@@ -96,20 +92,63 @@ struct ChamadosTemplate {
     usuario: super::Usuario,
 }
 
+// GET /recepcao/eventos/ (SSE — Server-Sent Events):
+// mantém a conexão aberta e manda "data: atualizar" assim que qualquer consulta muda no servidor,
+// substituindo o polling de 5 s. Não trafega dados de paciente no evento; cada aba busca seu estado
+// em /recepcao/estado-do-dia/ com as próprias permissões.
+pub async fn eventos_agenda(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    let autorizado = u.pode(super::AGENDA)
+        || u.pode(super::CHAMADOS)
+        || super::medico_logado(&u, &db).await?.is_some();
+    if !autorizado {
+        return Ok(Response::builder()
+            .status(cot::StatusCode::FORBIDDEN)
+            .body(cot::Body::empty())
+            .expect("resposta 403 válida"));
+    }
+
+    let rx = super::ouvir_agenda();
+    let stream = futures_util::stream::unfold(rx, |mut rx| async move {
+        match tokio::time::timeout(std::time::Duration::from_secs(25), rx.recv()).await {
+            Ok(Ok(())) | Ok(Err(tokio::sync::broadcast::error::RecvError::Lagged(_))) => {
+                Some((Ok(cot::bytes::Bytes::from_static(b"data: atualizar\n\n")), rx))
+            }
+            // heartbeat para manter proxies e conexões abertas
+            Err(_) => Some((Ok(cot::bytes::Bytes::from_static(b": ping\n\n")), rx)),
+            Ok(Err(tokio::sync::broadcast::error::RecvError::Closed)) => None,
+        }
+    });
+
+    Ok(Response::builder()
+        .status(cot::StatusCode::OK)
+        .header(cot::http::header::CONTENT_TYPE, "text/event-stream; charset=utf-8")
+        .header(cot::http::header::CACHE_CONTROL, "no-cache, no-store")
+        .header("X-Accel-Buffering", "no")
+        .header(cot::http::header::CONNECTION, "keep-alive")
+        .body(cot::Body::streaming(stream))
+        .expect("resposta SSE válida"))
+}
+
 // GET /recepcao/chamados/: só os pacientes que o médico pediu (≈ ListView com .filter(status=...))
 pub async fn chamados(auth: Auth, db: Database) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::CHAMADOS) {
         return super::negado(&u);
     }
+    if !u.chamada_ativa {
+        if !u.so_chamados() {
+            return super::negado(&u);
+        }
+        return Html::new(ChamadosTemplate { chamados: vec![], usuario: u }.render()?).into_response();
+    }
     let hoje = chrono::Local::now().date_naive();
     let inicio = hoje.and_time(chrono::NaiveTime::MIN);
     let fim = inicio + chrono::Duration::days(1);
-    let do_dia = query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?;
-    let pacientes = Paciente::objects().all(&db).await?;
+    let do_dia = query!(Agendamento, $data_hora >= inicio && $data_hora < fim && $status == "Solicitado à Recepção").all(&db).await?;
+    let pacientes = pacientes_dos_agendamentos(&db, &do_dia).await?;
     let medicos = Medico::objects().all(&db).await?;
-    let mut chamados = montar_linhas(do_dia, &pacientes, &medicos); // já em ordem de horário
-    chamados.retain(|a| a.status == "Solicitado à Recepção");
+    let chamados = montar_linhas(do_dia, &pacientes, &medicos); // já em ordem de horário
     Html::new(ChamadosTemplate { chamados, usuario: u }.render()?).into_response()
 }
 
@@ -127,25 +166,82 @@ pub struct PacienteForm {
 #[derive(Template)]
 #[template(path = "recepcao/pacientes.html")]
 struct PacientesTemplate {
-    pacientes: Vec<Paciente>,
+    pacientes: Vec<Paciente>, // só as linhas da página atual (POR_PAGINA = 50)
+    total: usize,
+    inicio: usize,
+    pagina: usize,
+    paginas: usize,
+    q: String,
+    ordem: String,
+    ordens: &'static [(&'static str, &'static str)],
     erro: Option<String>,
     usuario: super::Usuario,
 }
 
+const ORDENS_PACIENTES: &[(&str, &str)] = &[
+    ("nome:asc", "Nome (A → Z)"),
+    ("nome:desc", "Nome (Z → A)"),
+    ("recentes:desc", "Mais recentes"),
+];
+
 // monta a tela (usada pelo GET e pelo POST com erro)
 async fn tela_pacientes(auth: &Auth, db: &Database, erro: Option<String>) -> cot::Result<Response> {
+    tela_pacientes_com_filtro(auth, db, erro, &HashMap::new()).await
+}
+
+async fn tela_pacientes_com_filtro(auth: &Auth, db: &Database, erro: Option<String>, params: &HashMap<String, String>) -> cot::Result<Response> {
     let usuario = super::usuario(auth, db).await?;
-    let pacientes = Paciente::objects().all(db).await?; // médico também vê todos
-    Html::new(PacientesTemplate { pacientes, erro, usuario }.render()?).into_response()
+    let q = params.get("q").map(|v| v.trim().to_string()).unwrap_or_default();
+    let ordem = params
+        .get("ordem")
+        .filter(|o| ORDENS_PACIENTES.iter().any(|(valor, _)| valor == o))
+        .cloned()
+        .unwrap_or_else(|| ORDENS_PACIENTES[0].0.to_string());
+
+    let (pacientes, total, pagina, paginas, inicio) = if q.is_empty() {
+        // caminho rápido: conta no SQL e busca só as 50 linhas da página (sem carregar 20 mil pacientes)
+        let total = Query::<Paciente>::new().count(db).await? as usize;
+        let paginas = total.div_ceil(POR_PAGINA).max(1);
+        let pagina = params.get("pagina").and_then(|p| p.parse::<usize>().ok()).unwrap_or(1).clamp(1, paginas);
+        let inicio = (pagina - 1) * POR_PAGINA;
+        let order_sql = match ordem.as_str() {
+            "nome:desc" => "nome COLLATE NOCASE DESC, id DESC",
+            "recentes:desc" => "id DESC",
+            _ => "nome COLLATE NOCASE ASC, id ASC",
+        };
+        let sql = format!("SELECT {COLS_PACIENTE} FROM projeto_piloto__paciente ORDER BY {order_sql} LIMIT ? OFFSET ?");
+        let lim = POR_PAGINA as i64;
+        let off = inicio as i64;
+        let pacientes = db.raw_as_with::<Paciente>(&sql, &[&lim, &off]).await?;
+        (pacientes, total, pagina, paginas, inicio)
+    } else {
+        let mut filtrados = buscar_pacientes_sql(db, &q, None).await?;
+        match ordem.as_str() {
+            "nome:desc" => {
+                filtrados.sort_by_cached_key(|p| sem_acento(&p.nome));
+                filtrados.reverse();
+            }
+            "recentes:desc" => filtrados.sort_by(|a, b| b.id.cmp(&a.id)),
+            _ => filtrados.sort_by_cached_key(|p| sem_acento(&p.nome)),
+        }
+        let total = filtrados.len();
+        let paginas = total.div_ceil(POR_PAGINA).max(1);
+        let pagina = params.get("pagina").and_then(|p| p.parse::<usize>().ok()).unwrap_or(1).clamp(1, paginas);
+        let inicio = (pagina - 1) * POR_PAGINA;
+        let pacientes: Vec<Paciente> = filtrados.into_iter().skip(inicio).take(POR_PAGINA).collect();
+        (pacientes, total, pagina, paginas, inicio)
+    };
+
+    Html::new(PacientesTemplate { pacientes, total, inicio, pagina, paginas, q, ordem, ordens: ORDENS_PACIENTES, erro, usuario }.render()?).into_response()
 }
 
 // GET /recepcao/pacientes/
-pub async fn pacientes_page(auth: Auth, db: Database) -> cot::Result<Response> {
+pub async fn pacientes_page(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::PACIENTES) {
         return super::negado(&u);
     }
-    tela_pacientes(&auth, &db, None).await
+    tela_pacientes_com_filtro(&auth, &db, None, &params).await
 }
 
 // POST /recepcao/pacientes/
@@ -242,6 +338,7 @@ pub async fn editar_submit(auth: Auth, db: Database, Path(codigo): Path<String>,
     paciente.email = dados.email;
     paciente.cpf = cpf;
     paciente.save(&db).await?; // já tem id: atualiza em vez de criar
+    super::avisar_agenda();
 
     // a edição é um modal na ficha: volta para ela
     Redirect::new(format!("/recepcao/pacientes/{}/ficha/", paciente.codigo)).into_response()
@@ -311,26 +408,191 @@ pub struct LinhaAgenda {
     pub medico: Medico,
     pub observacao: Option<String>,
     pub status: String,
+    pub atendimento_inicio: Option<chrono::NaiveDateTime>,
+    pub atendimento_fim: Option<chrono::NaiveDateTime>,
 }
 
 impl LinhaAgenda {
-    // próximos status permitidos pela máquina de estados (para o <select> de /recepcao/agendamentos/)
-    pub fn proximos_status(&self) -> &'static [&'static str] {
-        transicoes_de(&self.status)
+    // próximos status permitidos pela máquina de estados (respeitando se a chamada está ativa ou não)
+    pub fn proximos_status(&self, chamada_ativa: bool) -> &'static [&'static str] {
+        transicoes_de_com_chamada(&self.status, chamada_ativa)
+    }
+
+    pub fn tempo_atendimento(&self) -> Option<String> {
+        tempo_entre(self.atendimento_inicio, self.atendimento_fim)
+    }
+
+    // string ISO local para o timer ao vivo no navegador (ex.: "2026-12-21T21:30:05")
+    pub fn inicio_iso(&self) -> Option<String> {
+        self.atendimento_inicio.map(|d| d.format("%Y-%m-%dT%H:%M:%S").to_string())
     }
 }
 
-// junta cada agendamento com o paciente e o médico dele, em ordem de horário.
-// Usada pela Agenda do Dia (/recepcao/) e pela lista de agendamentos.
-// ponytail: recebe todos os pacientes/médicos; com milhares, buscar só os ids usados
+// Ordem explícita das colunas: o raw_as_with do Cot 0.8 lê por posição (mesma ordem da struct no models.rs)
+const COLS_PACIENTE: &str = "id, codigo, nome, nascimento, telefone, convenio, email, cpf";
+const COLS_TRIAGEM: &str = "id, codigo, agendamento, queixa, pressao, frequencia, temperatura, saturacao, peso, altura, alergias, medicacoes, risco, atualizado_em";
+
+// busca apenas os pacientes referenciados pelos agendamentos recebidos (em lotes de 900 para respeitar o limite do SQLite)
+pub async fn pacientes_dos_agendamentos(db: &Database, agendamentos: &[Agendamento]) -> cot::Result<Vec<Paciente>> {
+    let mut ids: Vec<i64> = agendamentos
+        .iter()
+        .filter_map(|a| match a.paciente.primary_key() {
+            Auto::Fixed(id) => Some(*id),
+            Auto::Auto => None,
+        })
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let mut resultado = Vec::with_capacity(ids.len());
+    for lote in ids.chunks(900) {
+        let placeholders = vec!["?"; lote.len()].join(", ");
+        let sql = format!("SELECT {COLS_PACIENTE} FROM projeto_piloto__paciente WHERE id IN ({placeholders})");
+        let params: Vec<&dyn ToDbValue> = lote.iter().map(|id| id as &dyn ToDbValue).collect();
+        resultado.extend(db.raw_as_with::<Paciente>(&sql, &params).await?);
+    }
+    Ok(resultado)
+}
+
+// busca só as triagens das consultas do dia (evita carregar todo o histórico e evita N+1 no painel)
+async fn triagens_dos_agendamentos(db: &Database, agendamentos: &[Agendamento]) -> cot::Result<HashMap<String, String>> {
+    let mut id_para_codigo = HashMap::with_capacity(agendamentos.len());
+    let mut ids = Vec::with_capacity(agendamentos.len());
+    for a in agendamentos {
+        if let Auto::Fixed(id) = a.id {
+            id_para_codigo.insert(id, a.codigo.clone());
+            ids.push(id);
+        }
+    }
+    let mut triagens = HashMap::new();
+    for lote in ids.chunks(900) {
+        let placeholders = vec!["?"; lote.len()].join(", ");
+        let sql = format!("SELECT {COLS_TRIAGEM} FROM projeto_piloto__triagem WHERE agendamento IN ({placeholders})");
+        let params: Vec<&dyn ToDbValue> = lote.iter().map(|id| id as &dyn ToDbValue).collect();
+        for t in db.raw_as_with::<Triagem>(&sql, &params).await? {
+            if let Auto::Fixed(ag_id) = t.agendamento.primary_key() {
+                if let Some(codigo) = id_para_codigo.get(ag_id) {
+                    triagens.insert(codigo.clone(), t.risco.unwrap_or_default());
+                }
+            }
+        }
+    }
+    Ok(triagens)
+}
+
+// expressão SQLite equivalente a Lower(Unaccent()) — sem coluna extra nem migração
+fn sql_sem_acento(coluna: &str) -> String {
+    const MAPA: &[(&str, &str)] = &[
+        ("Á", "a"), ("À", "a"), ("Â", "a"), ("Ã", "a"), ("Ä", "a"),
+        ("á", "a"), ("à", "a"), ("â", "a"), ("ã", "a"), ("ä", "a"),
+        ("É", "e"), ("È", "e"), ("Ê", "e"), ("Ë", "e"),
+        ("é", "e"), ("è", "e"), ("ê", "e"), ("ë", "e"),
+        ("Í", "i"), ("Ì", "i"), ("Î", "i"), ("Ï", "i"),
+        ("í", "i"), ("ì", "i"), ("î", "i"), ("ï", "i"),
+        ("Ó", "o"), ("Ò", "o"), ("Ô", "o"), ("Õ", "o"), ("Ö", "o"),
+        ("ó", "o"), ("ò", "o"), ("ô", "o"), ("õ", "o"), ("ö", "o"),
+        ("Ú", "u"), ("Ù", "u"), ("Û", "u"), ("Ü", "u"),
+        ("ú", "u"), ("ù", "u"), ("û", "u"), ("ü", "u"),
+        ("Ç", "c"), ("ç", "c"),
+    ];
+    let mut expr = format!("lower({coluna})");
+    for (de, para) in MAPA {
+        expr = format!("replace({expr}, '{de}', '{para}')");
+    }
+    expr
+}
+
+fn escapar_like(texto: &str) -> String {
+    texto.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+}
+
+// busca pacientes no SQLite ignorando acento em nome/convênio, maiúsculas e pontuação em CPF/telefone
+async fn buscar_pacientes_sql(db: &Database, q: &str, limite: Option<i64>) -> cot::Result<Vec<Paciente>> {
+    let busca = format!("%{}%", escapar_like(&sem_acento(q)));
+    let tel_norm = normalizar_telefone(q);
+    let tel_like = format!("%{}%", escapar_like(&tel_norm));
+    let cpf_exato = normalizar_cpf(q).ok();
+    let digitos: String = q.chars().filter(|c| c.is_ascii_digit()).collect();
+    let dig_like = format!("%{digitos}%");
+    let tem_letra = q.chars().any(|c| c.is_alphabetic());
+
+    let mut conds = Vec::new();
+    let mut params_owned: Vec<String> = Vec::new();
+    if let Some(c) = cpf_exato {
+        conds.push("cpf = ?".to_string());
+        params_owned.push(c);
+    }
+    if !tel_norm.is_empty() {
+        conds.push("telefone LIKE ? ESCAPE '\\'".to_string());
+        params_owned.push(tel_like);
+    }
+    if digitos.len() >= 4 {
+        conds.push("replace(replace(coalesce(cpf, ''), '.', ''), '-', '') LIKE ?".to_string());
+        params_owned.push(dig_like.clone());
+        conds.push("replace(replace(replace(replace(telefone, '(', ''), ')', ''), ' ', ''), '-', '') LIKE ?".to_string());
+        params_owned.push(dig_like);
+    }
+    // só roda os replace() de acento quando há letras na busca (CPF/telefone só com dígitos ficam bem mais rápidos)
+    if tem_letra {
+        conds.push(format!("{} LIKE ? ESCAPE '\\'", sql_sem_acento("nome")));
+        params_owned.push(busca.clone());
+        conds.push(format!("{} LIKE ? ESCAPE '\\'", sql_sem_acento("coalesce(convenio, '')")));
+        params_owned.push(busca.clone());
+        conds.push("lower(coalesce(email, '')) LIKE ? ESCAPE '\\'".to_string());
+        params_owned.push(busca);
+    } else if conds.is_empty() {
+        conds.push("nome LIKE ? ESCAPE '\\'".to_string());
+        params_owned.push(busca);
+    }
+
+    let mut sql = format!("SELECT {COLS_PACIENTE} FROM projeto_piloto__paciente WHERE {}", conds.join(" OR "));
+    // no autocomplete (LIMIT 10), sem ORDER BY o SQLite para assim que acha 10 resultados
+    if limite.is_some() {
+        sql.push_str(" LIMIT ?");
+    }
+    let mut params: Vec<&dyn ToDbValue> = params_owned.iter().map(|s| s as &dyn ToDbValue).collect();
+    let lim_val;
+    if let Some(l) = limite {
+        lim_val = l;
+        params.push(&lim_val);
+    }
+    Ok(db.raw_as_with::<Paciente>(&sql, &params).await?)
+}
+
+// junta cada agendamento com o paciente e o médico dele, em ordem de horário (busca O(1) via HashMap).
+// Usada pela Agenda do Dia (/recepcao/), PEP e pela lista de agendamentos.
 pub fn montar_linhas(agendamentos: Vec<Agendamento>, pacientes: &[Paciente], medicos: &[Medico]) -> Vec<LinhaAgenda> {
+    let pac_por_id: HashMap<i64, &Paciente> = pacientes
+        .iter()
+        .filter_map(|p| match p.id {
+            Auto::Fixed(id) => Some((id, p)),
+            Auto::Auto => None,
+        })
+        .collect();
+    let med_por_id: HashMap<i64, &Medico> = medicos
+        .iter()
+        .filter_map(|m| match m.id {
+            Auto::Fixed(id) => Some((id, m)),
+            Auto::Auto => None,
+        })
+        .collect();
     let mut linhas: Vec<LinhaAgenda> = agendamentos
         .into_iter()
         // filter_map ≈ map + filter: pula a linha se não achar o paciente ou o médico
         .filter_map(|a| {
-            let paciente = pacientes.iter().find(|p| &p.id == a.paciente.primary_key())?.clone();
-            let medico = medicos.iter().find(|m| &m.id == a.medico.primary_key())?.clone();
-            Some(LinhaAgenda { codigo: a.codigo, data_hora: a.data_hora, paciente, medico, observacao: a.observacao, status: a.status })
+            let Auto::Fixed(pac_id) = a.paciente.primary_key() else { return None };
+            let Auto::Fixed(med_id) = a.medico.primary_key() else { return None };
+            let paciente = (*pac_por_id.get(pac_id)?).clone();
+            let medico = (*med_por_id.get(med_id)?).clone();
+            Some(LinhaAgenda {
+                codigo: a.codigo,
+                data_hora: a.data_hora,
+                paciente,
+                medico,
+                observacao: a.observacao,
+                status: a.status,
+                atendimento_inicio: a.atendimento_inicio,
+                atendimento_fim: a.atendimento_fim,
+            })
         })
         .collect();
     linhas.sort_by_key(|l| l.data_hora); // ≈ .order_by("data_hora")
@@ -392,49 +654,77 @@ async fn tela_agendamentos_com_paciente(auth: &Auth, db: &Database, erro: Option
         ordem: params.get("ordem").filter(|o| ORDENS.iter().any(|(valor, _)| valor == o)).cloned().unwrap_or_else(|| ORDENS[0].0.to_string()),
     };
 
-    // a data filtra no banco (≈ .filter(data_hora__gte=de)); busca e status, em memória, porque o nome está no Paciente/Medico
-    let agendamentos = match chrono::NaiveDate::parse_from_str(&filtro.de, "%Y-%m-%d") {
-        Ok(dia) => {
-            let desde = dia.and_time(chrono::NaiveTime::MIN);
-            query!(Agendamento, $data_hora >= desde).all(db).await?
-        }
-        Err(_) => Agendamento::objects().all(db).await?,
-    };
-    let pacientes = Paciente::objects().all(db).await?;
     let medicos = Medico::objects().all(db).await?;
-    let busca = sem_acento(&filtro.q);
-    // shortcut: busca e status filtram em memória todo o período carregado; com dezenas de milhares de agendamentos, filtrar no SQL
-    let mut linhas: Vec<LinhaAgenda> = montar_linhas(agendamentos, &pacientes, &medicos)
-        .into_iter()
-        .filter(|l| filtro.status.is_empty() || l.status == filtro.status)
-        .filter(|l| {
-            let observacao = l.observacao.as_deref().unwrap_or_default();
-            let quando = l.data_hora.format("%d/%m/%Y %H:%M");
-            busca.is_empty() || sem_acento(&format!("{} {} {} {} {}", l.paciente.nome, l.medico.nome, observacao, l.status, quando)).contains(&busca)
-        })
-        .collect();
+    let desde = chrono::NaiveDate::parse_from_str(&filtro.de, "%Y-%m-%d").ok().map(|dia| dia.and_time(chrono::NaiveTime::MIN));
+    let pagina_req = params.get("pagina").and_then(|p| p.parse::<usize>().ok()).unwrap_or(1);
 
-    // ordena pelo campo escolhido e, no empate, pelo horário (≈ .order_by(campo, "data_hora"))
-    let (campo, direcao) = filtro.ordem.split_once(':').unwrap_or(("datahora", "asc"));
-    linhas.sort_by_cached_key(|l| {
-        let chave = match campo {
-            "paciente" => sem_acento(&l.paciente.nome),
-            "medico" => sem_acento(&l.medico.nome),
-            "status" => l.status.clone(),
-            _ => String::new(), // datahora: só o horário decide
+    let (agendamentos, total, inicio, pagina, paginas) = if filtro.q.is_empty() && filtro.status.is_empty() && (filtro.ordem == "datahora:asc" || filtro.ordem == "datahora:desc") {
+        // caminho rápido: pagina direto no SQLite e carrega só os ≤ 50 pacientes da página
+        let mut q_count = Query::<Agendamento>::new();
+        let mut q_page = Query::<Agendamento>::new();
+        if let Some(d) = desde {
+            q_count.filter(Expr::gte(Expr::field("data_hora"), Expr::value(d)));
+            q_page.filter(Expr::gte(Expr::field("data_hora"), Expr::value(d)));
+        }
+        let total = q_count.count(db).await? as usize;
+        let paginas = total.div_ceil(POR_PAGINA).max(1);
+        let pagina = pagina_req.clamp(1, paginas);
+        let inicio = (pagina - 1) * POR_PAGINA;
+        let ordem_col = if filtro.ordem == "datahora:desc" {
+            Expr::field("data_hora").desc()
+        } else {
+            Expr::field("data_hora").asc()
         };
-        (chave, l.data_hora)
-    });
-    if direcao == "desc" {
-        linhas.reverse();
-    }
+        q_page.order_by([ordem_col]).limit(POR_PAGINA as u64).offset(inicio as u64);
+        let ags = q_page.all(db).await?;
+        let pacientes = pacientes_dos_agendamentos(db, &ags).await?;
+        let mut linhas = montar_linhas(ags, &pacientes, &medicos);
+        if filtro.ordem == "datahora:desc" {
+            linhas.reverse();
+        }
+        (linhas, total, inicio, pagina, paginas)
+    } else {
+        // a data filtra no banco (≈ .filter(data_hora__gte=de)); busca e status, em memória, porque o nome está no Paciente/Medico
+        let ags = match desde {
+            Some(d) => query!(Agendamento, $data_hora >= d).all(db).await?,
+            None => Agendamento::objects().all(db).await?,
+        };
+        let pacientes = pacientes_dos_agendamentos(db, &ags).await?;
+        let busca = sem_acento(&filtro.q);
+        // shortcut: busca e status filtram em memória todo o período carregado; com dezenas de milhares de agendamentos, filtrar no SQL
+        let mut linhas: Vec<LinhaAgenda> = montar_linhas(ags, &pacientes, &medicos)
+            .into_iter()
+            .filter(|l| filtro.status.is_empty() || l.status == filtro.status)
+            .filter(|l| {
+                let observacao = l.observacao.as_deref().unwrap_or_default();
+                let quando = l.data_hora.format("%d/%m/%Y %H:%M");
+                busca.is_empty() || sem_acento(&format!("{} {} {} {} {}", l.paciente.nome, l.medico.nome, observacao, l.status, quando)).contains(&busca)
+            })
+            .collect();
 
-    // ≈ Paginator(linhas, 50).get_page(pagina): página fora do intervalo vira a primeira/última
-    let total = linhas.len();
-    let paginas = total.div_ceil(POR_PAGINA).max(1);
-    let pagina = params.get("pagina").and_then(|p| p.parse::<usize>().ok()).unwrap_or(1).clamp(1, paginas);
-    let inicio = (pagina - 1) * POR_PAGINA;
-    let agendamentos: Vec<LinhaAgenda> = linhas.into_iter().skip(inicio).take(POR_PAGINA).collect();
+        // ordena pelo campo escolhido e, no empate, pelo horário (≈ .order_by(campo, "data_hora"))
+        let (campo, direcao) = filtro.ordem.split_once(':').unwrap_or(("datahora", "asc"));
+        linhas.sort_by_cached_key(|l| {
+            let chave = match campo {
+                "paciente" => sem_acento(&l.paciente.nome),
+                "medico" => sem_acento(&l.medico.nome),
+                "status" => l.status.clone(),
+                _ => String::new(), // datahora: só o horário decide
+            };
+            (chave, l.data_hora)
+        });
+        if direcao == "desc" {
+            linhas.reverse();
+        }
+
+        // ≈ Paginator(linhas, 50).get_page(pagina): página fora do intervalo vira a primeira/última
+        let total = linhas.len();
+        let paginas = total.div_ceil(POR_PAGINA).max(1);
+        let pagina = pagina_req.clamp(1, paginas);
+        let inicio = (pagina - 1) * POR_PAGINA;
+        let agendamentos: Vec<LinhaAgenda> = linhas.into_iter().skip(inicio).take(POR_PAGINA).collect();
+        (agendamentos, total, inicio, pagina, paginas)
+    };
 
     Html::new(
         AgendamentosTemplate { agendamentos, total, inicio, pagina, paginas, filtro, ordens: ORDENS, medicos, status_opcoes: STATUS, editando: None, paciente_pre, erro, usuario: super::usuario(auth, db).await? }
@@ -493,8 +783,11 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
         observacao: dados.observacao,
         status: "Agendado".into(),
         duracao: None, // None = DURACAO_PADRAO
+        atendimento_inicio: None,
+        atendimento_fim: None,
     };
     agendamento.save(&db).await?;
+    super::avisar_agenda();
 
     // volta para quem abriu o modal (Agenda do Dia ou lista); destino() só aceita caminhos conhecidos
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
@@ -559,8 +852,8 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
         _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
     };
     let status = dados.status;
-    // máquina de estados: bloqueia pulos inválidos (ex.: Agendado → Atendido, Em triagem → Confirmado/Solicitado)
-    if !pode_ir_para(&agendamento.status, &status) {
+    // máquina de estados: bloqueia pulos inválidos (respeitando se a chamada está ativa na Clínica)
+    if !pode_ir_para_com_chamada(&agendamento.status, &status, u.chamada_ativa) {
         if !recepcao {
             return super::negado(&u);
         }
@@ -607,8 +900,25 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
         }
         return tela_agendamentos(&auth, &db, Some("Esse horário já foi ocupado por outro agendamento.".into())).await;
     }
+    let agora = chrono::Local::now().naive_local();
+    if status != agendamento.status {
+        if status == "Em Atendimento" {
+            // inicia o cronômetro quando o paciente entra em atendimento
+            agendamento.atendimento_inicio = Some(agora);
+            agendamento.atendimento_fim = None;
+        } else if status == "Atendido" {
+            if agendamento.atendimento_inicio.is_some() && agendamento.atendimento_fim.is_none() {
+                agendamento.atendimento_fim = Some(agora);
+            }
+        } else if agendamento.status == "Em Atendimento" && status == "Na recepção" {
+            // voltou para a recepção por engano: zera o cronômetro
+            agendamento.atendimento_inicio = None;
+            agendamento.atendimento_fim = None;
+        }
+    }
     agendamento.status = status;
     agendamento.save(&db).await?; // já tem id: atualiza
+    super::avisar_agenda();
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
 
@@ -625,7 +935,7 @@ struct EditarAgendamentoTemplate {
 
 // monta a tela de edição (usada pelo GET e pelo POST com erro)
 async fn tela_editar_agendamento(auth: &Auth, db: &Database, agendamento: Agendamento, erro: Option<String>) -> cot::Result<Response> {
-    let pacientes = Paciente::objects().all(db).await?;
+    let pacientes = pacientes_dos_agendamentos(db, std::slice::from_ref(&agendamento)).await?;
     let medicos = Medico::objects().all(db).await?;
     let editando = montar_linhas(vec![agendamento], &pacientes, &medicos).pop(); // a única linha
     Html::new(EditarAgendamentoTemplate { editando, medicos, erro, usuario: super::usuario(auth, db).await? }.render()?).into_response()
@@ -684,6 +994,7 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
     agendamento.data_hora = dados.data_hora;
     agendamento.observacao = dados.observacao;
     agendamento.save(&db).await?; // já tem id: atualiza (o status não muda aqui)
+    super::avisar_agenda();
 
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
@@ -705,14 +1016,9 @@ pub async fn buscar_pacientes(auth: Auth, db: Database, UrlQuery(params): UrlQue
     if q.chars().count() < 2 {
         return Json(Vec::<BTreeMap<&str, String>>::new()).into_response();
     }
-    // cpf é Option<String>: o icontains do Cot 0.8 só aceita campo String, então o CPF vale só se digitado inteiro
-    // (com ou sem pontos: no banco ele está sempre padronizado). O telefone digitado só com números também é padronizado.
-    let cpf = Some(normalizar_cpf(&q).unwrap_or_else(|_| q.clone()));
-    let tel = normalizar_telefone(&q);
     // BTreeMap (≈ dict) já sabe virar JSON: não precisa de #[derive(Serialize)] nem do crate serde
-    let pacientes: Vec<BTreeMap<&str, String>> = query!(Paciente, $nome.icontains(q.clone()) || $telefone.icontains(q.clone()) || $telefone.icontains(tel) || $cpf == cpf)
-        .limit(10) // ≈ [:10]
-        .all(&db)
+    // Usa sql_sem_acento no SQLite para "joao" encontrar "João" (o icontains do Cot não ignora acento)
+    let pacientes: Vec<BTreeMap<&str, String>> = buscar_pacientes_sql(&db, &q, Some(10))
         .await?
         .into_iter()
         .map(|p| {
@@ -811,7 +1117,7 @@ async fn tela_triagem(auth: &Auth, db: &Database, codigo: &str, erro: Option<Str
         return Redirect::new("/recepcao/").into_response();
     }
     let triagem = triagem_da_consulta(db, codigo).await?;
-    let pacientes = Paciente::objects().all(db).await?;
+    let pacientes = pacientes_dos_agendamentos(db, std::slice::from_ref(&agendamento)).await?;
     let medicos = Medico::objects().all(db).await?;
     let Some(consulta) = montar_linhas(vec![agendamento], &pacientes, &medicos).pop() else {
         return Err(NotFound::with_message("Agendamento não encontrado").into());
@@ -850,8 +1156,8 @@ pub async fn triagem_submit(auth: Auth, db: Database, Path(codigo): Path<String>
     }
     let em_consulta = agendamento.status == "Solicitado à Recepção" || agendamento.status == "Em Atendimento";
     let novo_status = match dados.acao.as_deref() {
-        Some("triagem") if !em_consulta && pode_ir_para(&agendamento.status, "Em triagem") => Some("Em triagem"),
-        Some("liberar") if !em_consulta && pode_ir_para(&agendamento.status, "Na recepção") => Some("Na recepção"),
+        Some("triagem") if !em_consulta && pode_ir_para_com_chamada(&agendamento.status, "Em triagem", u.chamada_ativa) => Some("Em triagem"),
+        Some("liberar") if !em_consulta && pode_ir_para_com_chamada(&agendamento.status, "Na recepção", u.chamada_ativa) => Some("Na recepção"),
         _ => None, // "manter" ou já em consulta: só salva os dados opcionais da triagem sem mudar o status
     };
     if let Some(s) = novo_status {
@@ -890,6 +1196,7 @@ pub async fn triagem_submit(auth: Auth, db: Database, Path(codigo): Path<String>
     triagem.risco = dados.risco;
     triagem.atualizado_em = chrono::Local::now().naive_local();
     triagem.save(&db).await?;
+    super::avisar_agenda();
 
     Redirect::new("/recepcao/").into_response()
 }

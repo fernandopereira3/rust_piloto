@@ -234,11 +234,13 @@
   <main class="folha">
     <header class="cabecalho">
       <img class="logo" src="/static/img/medflow-logo.svg?v=2" alt="MedFlow" />
-      <p class="clinica">Clínica Dr. João Mansano — MedFlow</p>
+      <p class="clinica">{{ clinica.nome }}</p>
+      {% if clinica.endereco.is_some() || clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some() %}
       <p class="endereco">
-        Rua Exemplo, 123 — Centro — São Paulo/SP — CEP 00000-000<br />
-        Telefone (11) 0000-0000 • CNPJ 00.000.000/0001-00
+        {% if let Some(e) = clinica.endereco %}{{ e }}<br />{% endif %}
+        {% if let Some(t) = clinica.telefone %}Telefone {{ t }}{% endif %}{% if clinica.telefone.is_some() && clinica.cnpj.is_some() %} • {% endif %}{% if let Some(c) = clinica.cnpj %}CNPJ {{ c }}{% endif %}{% if clinica.email.is_some() && (clinica.telefone.is_some() || clinica.cnpj.is_some()) %} • {% endif %}{% if let Some(em) = clinica.email %}{{ em }}{% endif %}
       </p>
+      {% endif %}
     </header>
 
     <h1 class="titulo">Receituário</h1>
