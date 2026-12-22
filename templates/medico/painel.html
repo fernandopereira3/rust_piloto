@@ -106,15 +106,9 @@
                 {% else if let Some(p) = proximo %}
                 <form method="post" action="/recepcao/agendamentos/{{ p }}/status/">
                   <input type="hidden" name="voltar" value="/medico/{{ m.codigo }}/">
-                  {% if usuario.chamada_ativa %}
                   <button name="status" value="Solicitado à Recepção" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
                     <i data-lucide="bell-ring" class="w-3.5 h-3.5"></i> Solicitar Próximo
                   </button>
-                  {% else %}
-                  <button name="status" value="Em Atendimento" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold shadow-sm transition">
-                    <i data-lucide="play" class="w-3.5 h-3.5"></i> Iniciar Atendimento
-                  </button>
-                  {% endif %}
                 </form>
                 {% else %}
                 <button type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-500 text-xs font-bold cursor-not-allowed">

@@ -3,11 +3,11 @@ use cot::auth::Auth;
 use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
 use cot::html::Html;
-use cot::request::extractors::RequestForm;
+use cot::request::extractors::{Path, RequestForm};
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::auth::db::DatabaseUser;
 use cot::common_types::Password;
-use crate::models::{normalizar_telefone, parse_valor_reais, Clinica, Funcao, Medico, Perfil};
+use crate::models::{normalizar_telefone, parse_valor_reais, sem_acento, Clinica, Convenio, Funcao, Medico, Perfil};
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
@@ -395,4 +395,116 @@ pub async fn agenda_submit(auth: Auth, db: Database, RequestForm(form): RequestF
     clinica.save(&db).await?;
     super::avisar_agenda();
     tela_agenda_config(&auth, &db, true, None).await
+}
+
+// ================= CONVÊNIOS (cadastro em /controle/convenios/) =================
+
+#[derive(Form)]
+pub struct ConvenioForm {
+    pub codigo: Option<String>,     // preenchido ao editar; vazio ao criar
+    pub nome: String,
+    pub codigo_ans: Option<String>, // opcional (apenas dígitos)
+}
+
+#[derive(Template)]
+#[template(path = "controle/convenios.html")]
+struct ConveniosTemplate {
+    convenios: Vec<Convenio>,
+    salvo: Option<&'static str>,
+    erro: Option<String>,
+    usuario: super::Usuario,
+}
+
+async fn tela_convenios(auth: &Auth, db: &Database, salvo: Option<&'static str>, erro: Option<String>) -> cot::Result<Response> {
+    let mut convenios = Convenio::objects().all(db).await?;
+    convenios.sort_by_cached_key(|c| sem_acento(&c.nome));
+    let usuario = super::usuario(auth, db).await?;
+    Html::new(ConveniosTemplate { convenios, salvo, erro, usuario }.render()?).into_response()
+}
+
+// GET /controle/convenios/
+pub async fn convenios_page(auth: Auth, db: Database) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    tela_convenios(&auth, &db, None, None).await
+}
+
+// POST /controle/convenios/ (cria ou edita)
+pub async fn convenios_submit(auth: Auth, db: Database, RequestForm(form): RequestForm<ConvenioForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_convenios(&auth, &db, None, Some("Preencha o nome do convênio.".into())).await;
+    };
+    let nome = dados.nome.trim().to_string();
+    if nome.is_empty() {
+        return tela_convenios(&auth, &db, None, Some("Preencha o nome do convênio.".into())).await;
+    }
+    if nome.chars().count() > 150 {
+        return tela_convenios(&auth, &db, None, Some("O nome do convênio deve ter no máximo 150 caracteres.".into())).await;
+    }
+    let codigo_ans = dados
+        .codigo_ans
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if let Some(ref ans) = codigo_ans {
+        if ans.len() > 20 || !ans.chars().all(|c| c.is_ascii_digit()) {
+            return tela_convenios(&auth, &db, None, Some("O código ANS deve conter apenas números (até 20 dígitos).".into())).await;
+        }
+    }
+
+    let codigo_edit = dados.codigo.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let chave_nome = sem_acento(&nome);
+    let todos = Convenio::objects().all(&db).await?;
+    let duplicado = todos.iter().any(|c| {
+        sem_acento(&c.nome) == chave_nome && codigo_edit.as_deref() != Some(c.codigo.as_str())
+    });
+    if duplicado {
+        return tela_convenios(&auth, &db, None, Some(format!("Já existe um convênio cadastrado com o nome \"{nome}\"."))).await;
+    }
+
+    let msg = if let Some(cod) = codigo_edit {
+        let Some(mut convenio) = todos.into_iter().find(|c| c.codigo == cod) else {
+            return tela_convenios(&auth, &db, None, Some("Convênio não encontrado.".into())).await;
+        };
+        convenio.nome = nome;
+        convenio.codigo_ans = codigo_ans;
+        convenio.save(&db).await?;
+        "Convênio atualizado com sucesso."
+    } else {
+        let mut convenio = Convenio {
+            id: Auto::auto(),
+            codigo: uuid::Uuid::new_v4().to_string(),
+            nome,
+            codigo_ans,
+        };
+        convenio.save(&db).await?;
+        "Convênio cadastrado com sucesso."
+    };
+
+    tela_convenios(&auth, &db, Some(msg), None).await
+}
+
+// POST /controle/convenios/{codigo}/excluir/
+pub async fn convenio_excluir(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::CONFIGURACOES) {
+        return super::negado(&u);
+    }
+    let deletado = query!(Convenio, $codigo == codigo).delete(&db).await?;
+    let msg = if deletado.rows_affected() > cot::db::RowsNum(0) {
+        Some("Convênio excluído.")
+    } else {
+        None
+    };
+    let erro = if msg.is_none() {
+        Some("Convênio não encontrado.".into())
+    } else {
+        None
+    };
+    tela_convenios(&auth, &db, msg, erro).await
 }

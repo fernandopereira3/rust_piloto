@@ -28,7 +28,7 @@ pub struct Usuario {
     pub nome: String,           // login (username): é o que as checagens comparam
     pub funcoes: Vec<String>,
     pub pessoa: Option<String>, // nome da pessoa (Perfil), só para mostrar
-    pub chamada_ativa: bool,    // vem de Clinica.chamada_ativa (esconde/desativa o fluxo de Chamados)
+    pub chamada_ativa: bool,    // vem de Clinica.chamada_ativa (controla apenas se o item Chamados aparece na barra lateral)
     pub clinica_nome: Option<String>, // nome salvo da clínica (aparece após a logo; None = só "MedFlow")
     pub duracao_padrao: i32,    // tempo padrão da consulta em minutos (ex.: 30)
     pub dias_atendimento: String, // CSV ISO 1..7 (ex.: "1,2,3,4,5")

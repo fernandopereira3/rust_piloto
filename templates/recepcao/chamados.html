@@ -9,7 +9,6 @@
           <h1 class="font-extrabold text-lg sm:text-xl">Chamados do consultório</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Pacientes que o médico pediu. Atualiza sozinho e anuncia por voz a cada chamado novo.</p>
         </div>
-        {% if usuario.chamada_ativa %}
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" onclick="testarVoz()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900/50 text-xs font-bold transition">
             <i data-lucide="volume-2" class="w-4 h-4"></i> Ativar / Testar voz
@@ -18,16 +17,8 @@
             <i data-lucide="volume-x" class="w-4 h-4"></i> <span id="textoMudoVoz">Silenciar voz</span>
           </button>
         </div>
-        {% endif %}
       </div>
 
-      {% if !usuario.chamada_ativa %}
-      <div class="rounded-3xl border-2 border-dashed border-slate-300 dark:border-slate-700 p-10 text-center text-slate-500">
-        <i data-lucide="bell-off" class="w-10 h-10 mx-auto mb-3"></i>
-        <p class="font-bold">Chamada de pacientes desativada.</p>
-        <p class="text-sm">Para reativar, acesse Configurações → Clínica.</p>
-      </div>
-      {% else %}
       {% let voltar = "/recepcao/chamados/" %}
       {% if let Some(a) = chamados.first() %}
       {# o próximo: o chamado mais antigo, em destaque #}
@@ -64,7 +55,6 @@
         <p class="font-bold">Nenhum paciente solicitado agora.</p>
         <p class="text-sm">Quando um médico clicar em "Solicitar Próximo", ele aparece aqui.</p>
       </div>
-      {% endif %}
       {% endif %}
     </section>
 {% endblock %}
@@ -140,10 +130,8 @@
       atualizarBotaoMudo();
     }
 
-    {% if usuario.chamada_ativa %}
     vigiarAgenda(
       { 'Solicitado à Recepção': a => `${a.medico} chamou o próximo paciente: ${a.paciente}` },
       { aoAvisar: a => falarChamado(a) }
     );
-    {% endif %}
 {% endblock %}

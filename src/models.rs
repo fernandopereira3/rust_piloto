@@ -154,7 +154,7 @@ mod testes {
 
     #[test]
     fn maquina_de_estados_status() {
-        use super::{pode_ir_para, pode_ir_para_com_chamada, formatar_duracao};
+        use super::{pode_ir_para, formatar_duracao};
         // fluxo normal sem triagem (triagem é opcional)
         assert!(pode_ir_para("Agendado", "Confirmado"));
         assert!(pode_ir_para("Confirmado", "Na recepção"));
@@ -165,12 +165,9 @@ mod testes {
         assert!(!pode_ir_para("Agendado", "Atendido"));
         assert!(!pode_ir_para("Confirmado", "Atendido"));
         assert!(!pode_ir_para("Na recepção", "Atendido"));
+        assert!(!pode_ir_para("Na recepção", "Em Atendimento"));
         assert!(!pode_ir_para("Agendado", "Solicitado à Recepção"));
         assert!(!pode_ir_para("Confirmado", "Solicitado à Recepção"));
-        // com chamada desativada: Na recepção vai direto para Em Atendimento (sem Solicitado à Recepção)
-        assert!(pode_ir_para_com_chamada("Na recepção", "Em Atendimento", false));
-        assert!(!pode_ir_para_com_chamada("Na recepção", "Solicitado à Recepção", false));
-        assert!(!pode_ir_para_com_chamada("Na recepção", "Em Atendimento", true));
         // Em triagem: só libera p/ Na recepção (ou Faltou/Cancelado); bloqueia contorno via Confirmado/Agendado
         assert!(pode_ir_para("Em triagem", "Na recepção"));
         assert!(!pode_ir_para("Em triagem", "Confirmado"));
@@ -314,7 +311,7 @@ pub fn formatar_centavos_reais(centavos: i64) -> String {
 }
 
 #[model]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Agendamento {
     #[model(primary_key)]
     pub id: Auto<i64>,
@@ -382,29 +379,22 @@ pub const STATUS: [&str; 9] = [
 /// Triagem é opcional: `Confirmado`/`Na recepção` podem seguir sem passar por `Em triagem`.
 /// Se entrar em `Em triagem`, só sai para `Na recepção` (liberar p/ médico), `Faltou` ou `Cancelado`.
 /// `Atendido` é estado final (travado).
-/// Quando `chamada_ativa` é `false` (Chamados desativado na Clínica), `Na recepção` vai direto para `Em Atendimento`.
-pub fn transicoes_de_com_chamada(atual: &str, chamada_ativa: bool) -> &'static [&'static str] {
-    match (atual, chamada_ativa) {
-        ("Agendado", _) => &["Confirmado", "Na recepção", "Em triagem", "Faltou", "Cancelado"],
-        ("Confirmado", _) => &["Na recepção", "Em triagem", "Agendado", "Faltou", "Cancelado"],
-        ("Na recepção", true) => &["Solicitado à Recepção", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
-        ("Na recepção", false) => &["Em Atendimento", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
-        ("Em triagem", _) => &["Na recepção", "Faltou", "Cancelado"],
-        ("Solicitado à Recepção", _) => &["Em Atendimento", "Na recepção", "Atendido", "Faltou", "Cancelado"],
-        ("Em Atendimento", _) => &["Atendido", "Na recepção"],
-        ("Atendido", _) => &[],
-        ("Faltou" | "Cancelado", _) => &["Agendado"],
+pub fn transicoes_de(atual: &str) -> &'static [&'static str] {
+    match atual {
+        "Agendado" => &["Confirmado", "Na recepção", "Em triagem", "Faltou", "Cancelado"],
+        "Confirmado" => &["Na recepção", "Em triagem", "Agendado", "Faltou", "Cancelado"],
+        "Na recepção" => &["Solicitado à Recepção", "Em triagem", "Confirmado", "Faltou", "Cancelado"],
+        "Em triagem" => &["Na recepção", "Faltou", "Cancelado"],
+        "Solicitado à Recepção" => &["Em Atendimento", "Na recepção", "Atendido", "Faltou", "Cancelado"],
+        "Em Atendimento" => &["Atendido", "Na recepção"],
+        "Atendido" => &[],
+        "Faltou" | "Cancelado" => &["Agendado"],
         _ => &[],
     }
 }
 
-pub fn pode_ir_para_com_chamada(atual: &str, novo: &str, chamada_ativa: bool) -> bool {
-    atual == novo || transicoes_de_com_chamada(atual, chamada_ativa).contains(&novo)
-}
-
-#[cfg(test)]
 pub fn pode_ir_para(atual: &str, novo: &str) -> bool {
-    pode_ir_para_com_chamada(atual, novo, true)
+    atual == novo || transicoes_de(atual).contains(&novo)
 }
 
 // ≈ triagem de uma consulta (uma por Agendamento; todos os campos são opcionais)
@@ -558,5 +548,44 @@ impl Clinica {
 
     pub fn atende_no_dia(&self, dia: chrono::Weekday) -> bool {
         self.atende_iso(dia.number_from_monday())
+    }
+}
+
+// Convênios atendidos pela clínica (ex.: Unimed, Bradesco Saúde, Particular...)
+#[model]
+#[derive(Debug, Clone)]
+pub struct Convenio {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String,             // UUID v4 usado em URL/form no lugar do id
+    pub nome: String,
+    pub codigo_ans: Option<String>, // registro na ANS (opcional, apenas dígitos)
+}
+
+pub const MODALIDADES_PAGAMENTO: [&str; 2] = ["Particular", "Convênio"];
+pub const STATUS_PAGAMENTO: [&str; 2] = ["Pago", "Pendente"];
+pub const FORMAS_PAGAMENTO: [&str; 4] = ["Pix", "Cartão de Crédito", "Cartão de Débito", "Dinheiro"];
+
+// Cobrança registrada no check-in (uma por Agendamento; base para o módulo Financeiro)
+#[model]
+#[derive(Debug, Clone)]
+pub struct Pagamento {
+    #[model(primary_key)]
+    pub id: Auto<i64>,
+    pub codigo: String,
+    pub agendamento: ForeignKey<Agendamento>,
+    pub modalidade: String,              // "Particular" ou "Convênio"
+    pub convenio: Option<String>,        // nome do convênio (quando modalidade = "Convênio")
+    pub valor_centavos: i64,             // em centavos (ex.: 25000 = R$ 250,00)
+    pub forma_pagamento: Option<String>, // Pix, Cartão, Dinheiro ou "Convênio"
+    pub status: String,                  // "Pago" ou "Pendente"
+    pub pago_em: Option<chrono::NaiveDateTime>,
+    pub registrado_por: String,
+    pub registrado_em: chrono::NaiveDateTime,
+}
+
+impl Pagamento {
+    pub fn valor_formatado(&self) -> String {
+        format!("R$ {}", formatar_centavos_reais(self.valor_centavos))
     }
 }

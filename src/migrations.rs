@@ -18,6 +18,8 @@ pub mod m_0013_medico_telefone_opcional;
 pub mod m_0014_medico_telefone_obrigatorio;
 pub mod m_0015_clinica_agenda_config;
 pub mod m_0016_medico_valor_consulta;
+pub mod m_0017_convenio;
+pub mod m_0018_pagamento;
 /// The list of migrations for current app.
 pub const MIGRATIONS: &[&::cot::db::migrations::SyncDynMigration] = &[
     &m_0001_initial::Migration,
@@ -36,4 +38,6 @@ pub const MIGRATIONS: &[&::cot::db::migrations::SyncDynMigration] = &[
     &m_0014_medico_telefone_obrigatorio::Migration,
     &m_0015_clinica_agenda_config::Migration,
     &m_0016_medico_valor_consulta::Migration,
+    &m_0017_convenio::Migration,
+    &m_0018_pagamento::Migration,
 ];

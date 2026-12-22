@@ -700,6 +700,26 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - **Modal `#modalConsultaSemana`**: exibe detalhes + **ação rápida de status** (POST direto em `/recepcao/agendamentos/{codigo}/status/`), além de **Ficha**, **Editar** e **Triagem**.
 - **Medido em `127.0.0.1:8888`**: **Dia** (`2` itens) `6,0 ms`; **Semana** (`10` itens) `6,8 ms`; **Mês** (`220` itens) `19,9 ms`; **clamp 45 dias** (`485` itens) `39,2 ms`.
 
+### 2.64 Convênios em `/controle/convenios/` (22/12/2026)
+
+- **Model `Convenio` + migração `m_0017_convenio.rs`** ([src/models.rs](src/models.rs), [src/migrations.rs](src/migrations.rs)): campos `id`, `codigo` (UUID v4), `nome: String` e `codigo_ans: Option<String>` (opcional, apenas dígitos).
+- **Rotas e views** ([src/main.rs](src/main.rs), [src/views/controle.rs](src/views/controle.rs), área `CONFIGURACOES`): `GET/POST /controle/convenios/` (lista ordenada com `sem_acento()`, cria ou edita no mesmo POST usando `codigo` opcional, valida nome obrigatório/único sem acento e `codigo_ans` numérico até 20 dígitos) e `POST /controle/convenios/{codigo}/excluir/` (exclusão por UUID).
+- **Telas**: [convenios.html](templates/controle/convenios.html) (tabela + modais `#modalConvenio` e `#modalExcluirConvenio`) e cartão **Convênios** em [controle/painel.html](templates/controle/painel.html).
+
+### 2.65 Modal de check-in com resumo do atendimento e cobrança da consulta (22/12/2026)
+
+- **Model `Pagamento` + migração `m_0018_pagamento.rs`** ([src/models.rs](src/models.rs), [src/migrations.rs](src/migrations.rs)): uma cobrança por `Agendamento` (base para o futuro módulo `/financeiro/`), com `modalidade` (`Particular` / `Convênio`), `convenio`, `valor_centavos: i64`, `forma_pagamento` (`Pix`, `Cartão de Crédito`, `Cartão de Débito`, `Dinheiro`, `Convênio`), `status` (`Pago` / `Pendente`), `pago_em`, `registrado_por` e `registrado_em`. Adicionado `Clone` em `Agendamento`.
+- **Rota `POST /recepcao/agendamentos/{codigo}/checkin/`** ([src/main.rs](src/main.rs), [src/views/recepcao.rs](src/views/recepcao.rs)): valida área `AGENDA`, máquina de estados (`→ Na recepção`), modalidade, convênio obrigatório quando `Convênio`, valor via `parse_valor_reais()`, forma de pagamento quando `Pago` e `valor > 0`; grava/atualiza `Pagamento`, muda status para `Na recepção` e dispara `avisar_agenda()`.
+- **UI em [recepcao/painel.html](templates/recepcao/painel.html)**: clicar em **Check-in** (tanto na **Lista** quanto no modal da aba **Calendário**) abre `#modalCheckin` (em `fora_conteudo`) com resumo do atendimento (paciente, horário, médico, observação) + formulário de cobrança pré-preenchido (se o paciente tem convênio ≠ Particular, abre como `Convênio`/`Pendente`; caso contrário, `Particular`/`Pago` com o valor do médico). Usa `<datalist>` com os convênios de `/controle/convenios/`. A coluna **Status** da Lista mostra a pílula do pagamento (`Pago • R$ 250,00`, `Pendente • ...` ou `Convênio`).
+- **Verificado** em `127.0.0.1:8888` (backup em `/tmp/db.sqlite3.before_m0018.bak`): `m_0018` aplicada e check-in `Particular / 250,00 / Pix / Pago` gravado com status alterado para `Na recepção` (registro e status restaurados ao final).
+
+### 2.66 `chamada_ativa = false` apenas oculta o item Chamados na barra lateral (22/12/2026)
+
+- **Ajuste de escopo**: desmarcar `chamada_ativa` em `/controle/clinica/` agora **só oculta o link `Chamados` na barra lateral** (`base_painel.html`), mantendo intacto todo o fluxo de chamada:
+  - [src/models.rs](src/models.rs) e [src/views/recepcao.rs](src/views/recepcao.rs): `transicoes_de()` / `pode_ir_para()` sempre seguem `Na recepção → Solicitado à Recepção → Em Atendimento → Atendido`; removidos os bloqueios por `!u.chamada_ativa` em `estado_do_dia()` e `chamados()`.
+  - [medico/painel.html](templates/medico/painel.html), [recepcao/painel.html](templates/recepcao/painel.html), [recepcao/chamados.html](templates/recepcao/chamados.html) e [agendamentos.html](templates/recepcao/agendamentos.html): botão **Solicitar Próximo**, alertas `_chamado.html`, tela `/recepcao/chamados/` e `<select>` de status funcionam normalmente mesmo com `chamada_ativa = 0`.
+  - [controle/clinica.html](templates/controle/clinica.html): rótulo e descrição do checkbox atualizados (*"Exibir tela de Chamados no menu lateral"*).
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |

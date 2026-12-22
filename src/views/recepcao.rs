@@ -10,7 +10,7 @@ use cot::error::NotFound;
 use cot::request::extractors::{Path, UrlQuery};
 use cot::json::Json;
 use std::collections::{BTreeMap, HashMap};
-use crate::models::{normalizar_cpf, normalizar_telefone, pode_ir_para_com_chamada, sem_acento, tempo_entre, transicoes_de_com_chamada, Agendamento, Medico, Paciente, Prontuario, Receita, Triagem, DURACAO_PADRAO, RISCO, STATUS};
+use crate::models::{normalizar_cpf, normalizar_telefone, parse_valor_reais, pode_ir_para, sem_acento, tempo_entre, transicoes_de, Agendamento, Convenio, Medico, Paciente, Pagamento, Prontuario, Receita, Triagem, DURACAO_PADRAO, FORMAS_PAGAMENTO, MODALIDADES_PAGAMENTO, RISCO, STATUS, STATUS_PAGAMENTO};
 use super::medico::{prontuario_da_consulta, receitas_da_consulta};
 
 #[derive(Template)]
@@ -24,6 +24,8 @@ struct RecepcaoTemplate {
     atendidos: usize,
     faltas: usize,
     triagens: HashMap<String, String>, // codigo do agendamento → risco (ou "" se sem classificação)
+    pagamentos: HashMap<String, Pagamento>, // codigo do agendamento → cobrança registrada no check-in
+    convenios: Vec<Convenio>,      // lista cadastrada em /controle/convenios/ (para o modal de check-in)
     medicos: Vec<Medico>,          // para o <select> do modal "Novo agendamento"
     editando: Option<LinhaAgenda>, // o _campos_agendamento.html pede; aqui sempre None (novo)
     usuario: super::Usuario,
@@ -44,13 +46,16 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     let pacientes = pacientes_dos_agendamentos(&db, &do_dia).await?;
     let medicos = Medico::objects().all(&db).await?;
     let triagens = triagens_dos_agendamentos(&db, &do_dia).await?;
+    let pagamentos = pagamentos_dos_agendamentos(&db, &do_dia).await?;
+    let mut convenios = Convenio::objects().all(&db).await?;
+    convenios.sort_by_cached_key(|c| sem_acento(&c.nome));
     let agenda = montar_linhas(do_dia, &pacientes, &medicos);
 
     let conta = |status: &str| agenda.iter().filter(|a| a.status == status).count();
     let (confirmados, atendidos, faltas) = (conta("Confirmado"), conta("Atendido"), conta("Faltou"));
     let total = agenda.len() - conta("Cancelado");
 
-    Html::new(RecepcaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, triagens, medicos, editando: None, usuario: u }.render()?).into_response()
+    Html::new(RecepcaoTemplate { hoje, agenda, total, confirmados, atendidos, faltas, triagens, pagamentos, convenios, medicos, editando: None, usuario: u }.render()?).into_response()
 }
 
 // GET /recepcao/estado-do-dia/: status das consultas de hoje, em JSON (≈ JsonResponse).
@@ -64,9 +69,6 @@ pub async fn estado_do_dia(auth: Auth, db: Database) -> cot::Result<Response> {
     let do_dia = if u.pode(super::AGENDA) {
         query!(Agendamento, $data_hora >= inicio && $data_hora < fim).all(&db).await?
     } else if u.pode(super::CHAMADOS) {
-        if !u.chamada_ativa {
-            return Json(BTreeMap::<String, BTreeMap<&str, String>>::new()).into_response();
-        }
         // usuário só de Chamados (modo TV): recebe apenas os pacientes solicitados agora
         query!(Agendamento, $data_hora >= inicio && $data_hora < fim && $status == "Solicitado à Recepção").all(&db).await?
     } else if let Some(m) = super::medico_logado(&u, &db).await? {
@@ -135,12 +137,6 @@ pub async fn chamados(auth: Auth, db: Database) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::CHAMADOS) {
         return super::negado(&u);
-    }
-    if !u.chamada_ativa {
-        if !u.so_chamados() {
-            return super::negado(&u);
-        }
-        return Html::new(ChamadosTemplate { chamados: vec![], usuario: u }.render()?).into_response();
     }
     let hoje = chrono::Local::now().date_naive();
     let inicio = hoje.and_time(chrono::NaiveTime::MIN);
@@ -413,9 +409,9 @@ pub struct LinhaAgenda {
 }
 
 impl LinhaAgenda {
-    // próximos status permitidos pela máquina de estados (respeitando se a chamada está ativa ou não)
-    pub fn proximos_status(&self, chamada_ativa: bool) -> &'static [&'static str] {
-        transicoes_de_com_chamada(&self.status, chamada_ativa)
+    // próximos status permitidos pela máquina de estados
+    pub fn proximos_status(&self) -> &'static [&'static str] {
+        transicoes_de(&self.status)
     }
 
     pub fn tempo_atendimento(&self) -> Option<String> {
@@ -431,6 +427,7 @@ impl LinhaAgenda {
 // Ordem explícita das colunas: o raw_as_with do Cot 0.8 lê por posição (mesma ordem da struct no models.rs)
 const COLS_PACIENTE: &str = "id, codigo, nome, nascimento, telefone, convenio, email, cpf";
 const COLS_TRIAGEM: &str = "id, codigo, agendamento, queixa, pressao, frequencia, temperatura, saturacao, peso, altura, alergias, medicacoes, risco, atualizado_em";
+const COLS_PAGAMENTO: &str = "id, codigo, agendamento, modalidade, convenio, valor_centavos, forma_pagamento, status, pago_em, registrado_por, registrado_em";
 
 // busca apenas os pacientes referenciados pelos agendamentos recebidos (em lotes de 900 para respeitar o limite do SQLite)
 pub async fn pacientes_dos_agendamentos(db: &Database, agendamentos: &[Agendamento]) -> cot::Result<Vec<Paciente>> {
@@ -477,6 +474,32 @@ async fn triagens_dos_agendamentos(db: &Database, agendamentos: &[Agendamento]) 
         }
     }
     Ok(triagens)
+}
+
+// busca só os pagamentos das consultas do dia (mesma lógica em lotes de 900)
+async fn pagamentos_dos_agendamentos(db: &Database, agendamentos: &[Agendamento]) -> cot::Result<HashMap<String, Pagamento>> {
+    let mut id_para_codigo = HashMap::with_capacity(agendamentos.len());
+    let mut ids = Vec::with_capacity(agendamentos.len());
+    for a in agendamentos {
+        if let Auto::Fixed(id) = a.id {
+            id_para_codigo.insert(id, a.codigo.clone());
+            ids.push(id);
+        }
+    }
+    let mut pagamentos = HashMap::new();
+    for lote in ids.chunks(900) {
+        let placeholders = vec!["?"; lote.len()].join(", ");
+        let sql = format!("SELECT {COLS_PAGAMENTO} FROM projeto_piloto__pagamento WHERE agendamento IN ({placeholders})");
+        let params: Vec<&dyn ToDbValue> = lote.iter().map(|id| id as &dyn ToDbValue).collect();
+        for p in db.raw_as_with::<Pagamento>(&sql, &params).await? {
+            if let Auto::Fixed(ag_id) = p.agendamento.primary_key() {
+                if let Some(codigo) = id_para_codigo.get(ag_id) {
+                    pagamentos.insert(codigo.clone(), p);
+                }
+            }
+        }
+    }
+    Ok(pagamentos)
 }
 
 // expressão SQLite equivalente a Lower(Unaccent()) — sem coluna extra nem migração
@@ -798,6 +821,8 @@ pub async fn agendamentos_submit(auth: Auth, db: Database, RequestForm(form): Re
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
 
+
+
 // ≈ clean(): o mesmo médico não pode ter duas consultas (não canceladas) que se sobreponham.
 // A consulta nova vai de `inicio` até `inicio + duracao`. `ignorar` = o próprio agendamento
 // (ao editar ou reativar).
@@ -858,8 +883,8 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
         _ => return tela_agendamentos(&auth, &db, Some("Status inválido.".into())).await,
     };
     let status = dados.status;
-    // máquina de estados: bloqueia pulos inválidos (respeitando se a chamada está ativa na Clínica)
-    if !pode_ir_para_com_chamada(&agendamento.status, &status, u.chamada_ativa) {
+    // máquina de estados: bloqueia pulos inválidos
+    if !pode_ir_para(&agendamento.status, &status) {
         if !recepcao {
             return super::negado(&u);
         }
@@ -924,6 +949,116 @@ pub async fn mudar_status(auth: Auth, db: Database, Path(codigo): Path<String>, 
     }
     agendamento.status = status;
     agendamento.save(&db).await?; // já tem id: atualiza
+    super::avisar_agenda();
+    Redirect::new(destino(dados.voltar.as_deref())).into_response()
+}
+
+// ================= CHECK-IN COM COBRANÇA =================
+
+#[derive(Form)]
+pub struct CheckinForm {
+    pub modalidade: String,               // "Particular" ou "Convênio"
+    pub convenio: Option<String>,         // nome do convênio (quando modalidade = "Convênio")
+    pub valor: Option<String>,            // ex.: "250,00" (vazio = 0,00 em Convênio)
+    pub status_pagamento: String,         // "Pago" ou "Pendente"
+    pub forma_pagamento: Option<String>,  // Pix, Cartão de Crédito, Cartão de Débito, Dinheiro
+    pub voltar: Option<String>,
+}
+
+// POST /recepcao/agendamentos/{codigo}/checkin/
+// Grava (ou atualiza) a cobrança da consulta no model Pagamento e muda o status para "Na recepção".
+pub async fn checkin_submit(auth: Auth, db: Database, Path(codigo): Path<String>, RequestForm(form): RequestForm<CheckinForm>) -> cot::Result<Response> {
+    let u = super::usuario(&auth, &db).await?;
+    if !u.pode(super::AGENDA) {
+        return super::negado(&u);
+    }
+    let Some(mut agendamento) = query!(Agendamento, $codigo == codigo).get(&db).await? else {
+        return Err(NotFound::with_message("Agendamento não encontrado").into());
+    };
+    if agendamento.status == "Atendido" {
+        return tela_agendamentos(&auth, &db, Some(ATENDIDO_FIXO.into())).await;
+    }
+    if !pode_ir_para(&agendamento.status, "Na recepção") {
+        return tela_agendamentos(&auth, &db, Some(format!("Check-in não permitido a partir de \"{}\".", agendamento.status))).await;
+    }
+    let FormResult::Ok(dados) = form else {
+        return tela_agendamentos(&auth, &db, Some("Dados inválidos no check-in.".into())).await;
+    };
+    if !MODALIDADES_PAGAMENTO.contains(&dados.modalidade.as_str()) {
+        return tela_agendamentos(&auth, &db, Some("Modalidade de cobrança inválida.".into())).await;
+    }
+    if !STATUS_PAGAMENTO.contains(&dados.status_pagamento.as_str()) {
+        return tela_agendamentos(&auth, &db, Some("Situação de pagamento inválida.".into())).await;
+    }
+    let convenio = if dados.modalidade == "Convênio" {
+        let nome = dados.convenio.map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+        if nome.is_none() {
+            return tela_agendamentos(&auth, &db, Some("Informe o convênio para o check-in.".into())).await;
+        }
+        nome
+    } else {
+        None
+    };
+    let valor_centavos = match dados
+        .valor
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(parse_valor_reais)
+        .transpose()
+    {
+        Ok(Some(v)) => v,
+        Ok(None) => 0,
+        Err(msg) => return tela_agendamentos(&auth, &db, Some(msg.into())).await,
+    };
+    let forma_pagamento = if dados.status_pagamento == "Pago" && valor_centavos > 0 {
+        match dados.forma_pagamento.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            Some(f) if FORMAS_PAGAMENTO.contains(&f) => Some(f.to_string()),
+            Some(_) => return tela_agendamentos(&auth, &db, Some("Forma de pagamento inválida.".into())).await,
+            None => return tela_agendamentos(&auth, &db, Some("Escolha a forma de pagamento.".into())).await,
+        }
+    } else if dados.modalidade == "Convênio" {
+        Some("Convênio".into())
+    } else {
+        dados
+            .forma_pagamento
+            .as_deref()
+            .map(str::trim)
+            .filter(|f| FORMAS_PAGAMENTO.contains(f))
+            .map(str::to_string)
+    };
+
+    let agora = chrono::Local::now().naive_local();
+    let pago_em = (dados.status_pagamento == "Pago").then_some(agora);
+    let da_consulta = &agendamento;
+    let mut pagamento = match query!(Pagamento, $agendamento == da_consulta).get(&db).await? {
+        Some(p) => p,
+        None => Pagamento {
+            id: Auto::auto(),
+            codigo: uuid::Uuid::new_v4().to_string(),
+            agendamento: agendamento.clone().into(),
+            modalidade: String::new(),
+            convenio: None,
+            valor_centavos: 0,
+            forma_pagamento: None,
+            status: String::new(),
+            pago_em: None,
+            registrado_por: String::new(),
+            registrado_em: agora,
+        },
+    };
+    pagamento.modalidade = dados.modalidade;
+    pagamento.convenio = convenio;
+    pagamento.valor_centavos = valor_centavos;
+    pagamento.forma_pagamento = forma_pagamento;
+    pagamento.status = dados.status_pagamento;
+    pagamento.pago_em = pago_em;
+    pagamento.registrado_por = u.nome;
+    pagamento.registrado_em = agora;
+    pagamento.save(&db).await?;
+
+    agendamento.status = "Na recepção".into();
+    agendamento.save(&db).await?;
     super::avisar_agenda();
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
@@ -1010,6 +1145,8 @@ pub async fn editar_agendamento_submit(auth: Auth, db: Database, Path(codigo): P
 
     Redirect::new(destino(dados.voltar.as_deref())).into_response()
 }
+
+
 
 fn destino(voltar: Option<&str>) -> &str {
     match voltar {
@@ -1126,11 +1263,17 @@ pub async fn agenda_semana(auth: Auth, db: Database, UrlQuery(params): UrlQuery<
                 ("data", a.data_hora.format("%Y-%m-%d").to_string()),
                 ("hora", a.data_hora.format("%H:%M").to_string()),
                 ("duracao", dur.to_string()),
-                ("paciente", a.paciente.nome),
-                ("paciente_codigo", a.paciente.codigo),
-                ("medico", a.medico.nome),
-                ("medico_codigo", a.medico.codigo),
-                ("especialidade", a.medico.especialidade),
+                ("paciente", a.paciente.nome.clone()),
+                ("paciente_codigo", a.paciente.codigo.clone()),
+                ("paciente_tel", a.paciente.telefone.clone()),
+                ("paciente_idade", a.paciente.idade().unwrap_or_default()),
+                ("paciente_convenio", a.paciente.convenio.clone().unwrap_or_default()),
+                ("medico", a.medico.nome.clone()),
+                ("medico_codigo", a.medico.codigo.clone()),
+                ("medico_crm", a.medico.crm.clone()),
+                ("especialidade", a.medico.especialidade.clone()),
+                ("valor_consulta", a.medico.valor_consulta_input()),
+                ("observacao", a.observacao.unwrap_or_default()),
                 ("status", a.status),
             ])
         })
@@ -1229,8 +1372,8 @@ pub async fn triagem_submit(auth: Auth, db: Database, Path(codigo): Path<String>
     }
     let em_consulta = agendamento.status == "Solicitado à Recepção" || agendamento.status == "Em Atendimento";
     let novo_status = match dados.acao.as_deref() {
-        Some("triagem") if !em_consulta && pode_ir_para_com_chamada(&agendamento.status, "Em triagem", u.chamada_ativa) => Some("Em triagem"),
-        Some("liberar") if !em_consulta && pode_ir_para_com_chamada(&agendamento.status, "Na recepção", u.chamada_ativa) => Some("Na recepção"),
+        Some("triagem") if !em_consulta && pode_ir_para(&agendamento.status, "Em triagem") => Some("Em triagem"),
+        Some("liberar") if !em_consulta && pode_ir_para(&agendamento.status, "Na recepção") => Some("Na recepção"),
         _ => None, // "manter" ou já em consulta: só salva os dados opcionais da triagem sem mudar o status
     };
     if let Some(s) = novo_status {

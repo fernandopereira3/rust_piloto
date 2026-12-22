@@ -1,0 +1,138 @@
+{% extends "base_painel.html" %}
+
+{% block titulo %}Convênios{% endblock %}
+
+{% block conteudo %}
+    <section class="w-full space-y-5 min-w-0">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="space-y-1">
+          <a href="/controle/" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
+          </a>
+          <h1 class="font-extrabold text-lg sm:text-xl">Convênios</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Operadoras e planos de saúde atendidos pela clínica.</p>
+        </div>
+        <button type="button" onclick="novoConvenio()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i> Novo convênio
+        </button>
+      </div>
+
+      {% if let Some(texto) = salvo %}
+        <div class="rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-4 py-3 text-sm font-semibold">
+          {{ texto }}
+        </div>
+      {% endif %}
+
+      {% if let Some(texto) = erro %}
+        <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
+      {% endif %}
+
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <tr>
+              <th class="py-3 px-4">Nome</th>
+              <th class="py-3 px-4">Código ANS</th>
+              <th class="py-3 px-4 text-right"><span class="sr-only">Ações</span></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for c in convenios %}
+            <tr>
+              <td class="py-3 px-4 font-semibold">{{ c.nome }}</td>
+              <td class="py-3 px-4 font-mono text-xs">{% if let Some(ans) = c.codigo_ans %}{{ ans }}{% else %}—{% endif %}</td>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-3">
+                <button type="button"
+                  data-codigo="{{ c.codigo }}"
+                  data-nome="{{ c.nome }}"
+                  data-ans="{% if let Some(ans) = c.codigo_ans %}{{ ans }}{% endif %}"
+                  onclick="editarConvenio(this)"
+                  class="font-bold text-brand-600 hover:underline">Editar</button>
+                <button type="button"
+                  data-codigo="{{ c.codigo }}"
+                  data-nome="{{ c.nome }}"
+                  onclick="confirmarExcluirConvenio(this)"
+                  class="font-bold text-rose-600 dark:text-rose-400 hover:underline">Excluir</button>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="py-6 px-4 text-center text-slate-500">Nenhum convênio cadastrado ainda.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Modal criar / editar convênio -->
+      <dialog id="modalConvenio" class="w-[min(26rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <form method="post" action="/controle/convenios/" class="p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 id="modalConvenioTitulo" class="font-bold text-base">Novo convênio</h3>
+            <button type="button" onclick="document.getElementById('modalConvenio').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <input type="hidden" name="codigo" id="convCodigo">
+          <label class="block space-y-1 text-xs font-semibold"><span>Nome *</span>
+            <input name="nome" id="convNome" required maxlength="150" placeholder="Ex.: Unimed, Bradesco Saúde, Particular" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <label class="block space-y-1 text-xs font-semibold"><span>Código da ANS <span class="font-normal text-slate-400">(opcional)</span></span>
+            <input name="codigo_ans" id="convAns" type="text" inputmode="numeric" maxlength="20" pattern="[0-9]*" title="Apenas números." placeholder="Ex.: 359017" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalConvenio').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="save" class="w-4 h-4"></i> Salvar
+            </button>
+          </div>
+        </form>
+      </dialog>
+
+      <!-- Modal confirmar exclusão -->
+      <dialog id="modalExcluirConvenio" class="w-[min(22rem,calc(100%-2rem))] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <form id="formExcluirConvenio" method="post" class="p-5 space-y-4">
+          <div class="flex items-start gap-3">
+            <span class="w-9 h-9 shrink-0 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-bold text-base">Excluir convênio?</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Remover <strong id="excluirConvNome"></strong> da lista de convênios? Pacientes já cadastrados mantêm o texto salvo.</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalExcluirConvenio').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="trash-2" class="w-4 h-4"></i> Excluir
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+    function novoConvenio() {
+      document.getElementById('modalConvenioTitulo').textContent = 'Novo convênio';
+      document.getElementById('convCodigo').value = '';
+      document.getElementById('convNome').value = '';
+      document.getElementById('convAns').value = '';
+      document.getElementById('modalConvenio').showModal();
+      document.getElementById('convNome').focus();
+    }
+    function editarConvenio(botao) {
+      const { codigo, nome, ans } = botao.dataset;
+      document.getElementById('modalConvenioTitulo').textContent = 'Editar convênio';
+      document.getElementById('convCodigo').value = codigo || '';
+      document.getElementById('convNome').value = nome || '';
+      document.getElementById('convAns').value = ans || '';
+      document.getElementById('modalConvenio').showModal();
+      document.getElementById('convNome').focus();
+    }
+    function confirmarExcluirConvenio(botao) {
+      const { codigo, nome } = botao.dataset;
+      document.getElementById('excluirConvNome').textContent = nome || '';
+      document.getElementById('formExcluirConvenio').action = `/controle/convenios/${codigo}/excluir/`;
+      document.getElementById('modalExcluirConvenio').showModal();
+    }
+    document.getElementById('convAns')?.addEventListener('input', e => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 20);
+    });
+    function renderView() {}
+    function initView() {}
+{% endblock %}
