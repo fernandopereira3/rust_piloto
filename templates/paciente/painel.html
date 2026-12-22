@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MedFlow 2027 — App do Paciente</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=2" />
-  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=2" />
-  <link rel="shortcut icon" href="/static/img/favicon.ico?v=2" />
-  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=2" />
+  <title>MedFlow — App do Paciente</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=5" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=5" />
+  <link rel="shortcut icon" href="/static/img/favicon.ico?v=5" />
+  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=5" />
 
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Outfit (Display), Inter (UI), JetBrains Mono (Dados) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,19 +23,33 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
+            med: {
+              petrol: '#208AA6',
+              ocean: '#61ABBC',
+              mint: '#28DDC3',
+              mintMid: '#26C6B3',
+              mintDeep: '#26C6AB',
+              abyss: '#061821',
+              deep: '#0B2532',
+              ice: '#F1F7F9',
+              slate: '#587482',
+            },
             brand: {
-              50: '#eef8ff',
-              100: '#d8eeff',
-              200: '#b9e0ff',
-              300: '#89ceff',
-              400: '#52b2ff',
-              500: '#2990ff',
-              600: '#1270f5',
-              700: '#0c5ae1',
-              800: '#1049b6',
-              900: '#14408f',
+              50: '#F1F7F9',
+              100: '#DFF1F4',
+              200: '#BCE1E8',
+              300: '#88CBD8',
+              400: '#61ABBC',
+              500: '#289BB8',
+              600: '#208AA6',
+              700: '#197088',
+              800: '#145A6E',
+              900: '#0B2532',
+              950: '#061821',
             },
           },
         },
@@ -77,25 +91,31 @@
     ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.6); }
 
     body { transition: background-color 0.2s ease, color 0.2s ease; }
+    html.dark body {
+      background-color: #041219;
+      background-image: linear-gradient(135deg, #041219 0%, #061821 55%, #0D3242 100%);
+      background-attachment: fixed;
+    }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-brand-500/20">
+<body class="bg-[#F4F8FA] text-med-abyss dark:bg-med-abyss dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-hidden selection:bg-med-mint/30">
 
   <!-- ================= BARRA SUPERIOR (APP PACIENTE + TEMA) ================= -->
-  <header class="sticky top-0 z-40 w-full border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+  <header class="sticky top-0 z-40 w-full border-b border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-med-deep/95 backdrop-blur-md">
+    <div class="h-0.5 w-full bg-gradient-to-r from-med-petrol via-med-ocean to-med-mint"></div>
     <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <!-- Marca -->
-      <div class="flex items-center gap-2.5 min-w-0">
-        <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-8 h-8 shrink-0 object-contain" />
-        <div class="min-w-0">
+      <!-- Marca Oficial -->
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-8 w-auto shrink-0 object-contain" />
+        <div class="min-w-0 border-l border-slate-200 dark:border-white/15 pl-3">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-extrabold text-sm sm:text-base tracking-tight">MedFlow <span class="text-brand-600 dark:text-brand-400">2027</span></span>
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200/80 dark:border-brand-800">
+            <span class="font-display font-bold text-sm sm:text-base tracking-tight text-med-abyss dark:text-white">Clínica Dr. João Mansano</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-med-ice dark:bg-med-petrol/30 text-med-petrol dark:text-med-mint border border-med-ocean/30 dark:border-med-mint/30">
               App Paciente
             </span>
           </div>
-          <p class="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 truncate">
-            <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-emerald-500 animate-pulse"></span>
+          <p class="text-[11px] text-med-petrol dark:text-med-mint font-medium flex items-center gap-1.5 truncate">
+            <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-med-mint animate-pulse"></span>
             Tempo Real • LGPD &amp; CFM
           </p>
         </div>
@@ -103,15 +123,15 @@
 
       <!-- Ações da Barra Superior -->
       <div class="flex items-center gap-2 shrink-0">
-        <a href="/medico/" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 transition">
-          <i data-lucide="stethoscope" class="w-3.5 h-3.5 shrink-0"></i>
+        <a href="/medico/" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-med-ice/70 dark:bg-med-abyss/70 hover:border-med-petrol/50 dark:hover:border-med-mint/50 text-xs font-semibold text-med-abyss dark:text-slate-200 transition">
+          <i data-lucide="stethoscope" class="w-3.5 h-3.5 text-med-petrol dark:text-med-mint shrink-0"></i>
           <span>Painel Clínico</span>
         </a>
 
         <!-- Botão Alternar Tema Light/Dark -->
-        <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition shrink-0">
-          <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
-          <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+        <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-med-abyss/70 hover:border-med-petrol/50 dark:hover:border-med-mint/50 text-xs font-semibold text-med-abyss dark:text-slate-200 transition shrink-0">
+          <i data-lucide="moon" class="w-3.5 h-3.5 text-med-petrol dark:hidden"></i>
+          <i data-lucide="sun" class="w-3.5 h-3.5 text-med-mint hidden dark:block"></i>
           <span class="dark:hidden">Escuro</span>
           <span class="hidden dark:inline">Claro</span>
         </button>

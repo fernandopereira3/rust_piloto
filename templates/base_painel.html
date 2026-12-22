@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block titulo %}{% endblock %}</title>
-  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=2" />
-  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=2" />
-  <link rel="shortcut icon" href="/static/img/favicon.ico?v=2" />
-  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=2" />
+  <title>MedFlow — {% block titulo %}{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=5" />
+  <link rel="icon" type="image/png" href="/static/img/favicon.png?v=5" />
+  <link rel="shortcut icon" href="/static/img/favicon.ico?v=5" />
+  <link rel="apple-touch-icon" href="/static/img/medflow-icon.png?v=5" />
 
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Outfit (Display), Inter (UI), JetBrains Mono (Dados) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet" />
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,19 +23,33 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Outfit', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
           },
           colors: {
+            med: {
+              petrol: '#208AA6',
+              ocean: '#61ABBC',
+              mint: '#28DDC3',
+              mintMid: '#26C6B3',
+              mintDeep: '#26C6AB',
+              abyss: '#061821',
+              deep: '#0B2532',
+              ice: '#F1F7F9',
+              slate: '#587482',
+            },
             brand: {
-              50: '#eef8ff',
-              100: '#d8eeff',
-              200: '#b9e0ff',
-              300: '#89ceff',
-              400: '#52b2ff',
-              500: '#2990ff',
-              600: '#1270f5',
-              700: '#0c5ae1',
-              800: '#1049b6',
-              900: '#14408f',
+              50: '#F1F7F9',
+              100: '#DFF1F4',
+              200: '#BCE1E8',
+              300: '#88CBD8',
+              400: '#61ABBC',
+              500: '#289BB8',
+              600: '#208AA6',
+              700: '#197088',
+              800: '#145A6E',
+              900: '#0B2532',
+              950: '#061821',
             },
           },
         },
@@ -81,6 +95,28 @@
 
     body { transition: background-color 0.2s ease, color 0.2s ease; }
 
+    /* Tipografia editorial Outfit para títulos de página e cartões (Brandbook) */
+    h1, h2, h3 {
+      font-family: 'Outfit', 'Inter', system-ui, sans-serif;
+      letter-spacing: -0.015em;
+    }
+
+    /* Superfícies Dark harmonizadas com Deep Abyss (#061821 / #0B2532) */
+    html.dark body {
+      background-color: #041219;
+      background-image: linear-gradient(135deg, #041219 0%, #061821 55%, #0D3242 100%);
+      background-attachment: fixed;
+    }
+    .dark .dark\:bg-slate-900 {
+      background-color: #0B2532 !important;
+    }
+    .dark .dark\:border-slate-800 {
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+    .dark .dark\:divide-slate-800 > :not([hidden]) ~ :not([hidden]) {
+      border-color: rgba(255, 255, 255, 0.08) !important;
+    }
+
     /* Menu lateral totalmente retrátil no desktop (oculta para 0px liberando 100% da tela) */
     @media (min-width: 768px) {
       #sidebar.sidebar-anim {
@@ -110,40 +146,42 @@
     }
   </style>
 </head>
-<body class="bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-clip selection:bg-brand-500/20">
+<body class="bg-[#F4F8FA] text-med-abyss dark:bg-med-abyss dark:text-slate-100 min-h-screen flex flex-col antialiased overflow-x-clip selection:bg-med-mint/30">
 
   <!-- ================= BARRA SUPERIOR GLOBAL ================= -->
-  <header class="sticky top-0 z-40 w-full h-14 border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md flex items-center">
-    <div class="w-full px-3 sm:px-5 flex items-center justify-between gap-2">
+  <header class="sticky top-0 z-40 w-full h-14 border-b border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-med-deep/95 backdrop-blur-md flex flex-col justify-center">
+    <div class="h-0.5 w-full bg-gradient-to-r from-med-petrol via-med-ocean to-med-mint shrink-0"></div>
+    <div class="flex-1 w-full px-3 sm:px-5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 sm:gap-3 min-w-0">
         {% if !usuario.so_chamados() %}
         <!-- Botão gaveta mobile -->
-        <button type="button" id="mobileMenuBtn" onclick="openMobileSidebar()" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar" class="md:hidden w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition">
+        <button type="button" id="mobileMenuBtn" onclick="openMobileSidebar()" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="sidebar" class="md:hidden w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-white/15 bg-med-ice/60 dark:bg-med-abyss/60 hover:border-med-petrol/50 dark:hover:border-med-mint/50 flex items-center justify-center text-med-abyss dark:text-slate-200 transition">
           <i data-lucide="menu" class="w-4 h-4"></i>
         </button>
 
         <!-- Botão ocultar/mostrar menu lateral no desktop -->
-        <button type="button" id="sidebarCollapseBtn" onclick="toggleDesktopSidebar()" aria-label="Ocultar ou mostrar menu lateral" aria-expanded="true" aria-controls="sidebar" title="Ocultar menu (Ctrl+B)" class="hidden md:inline-flex w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 items-center justify-center text-slate-600 dark:text-slate-300 transition">
+        <button type="button" id="sidebarCollapseBtn" onclick="toggleDesktopSidebar()" aria-label="Ocultar ou mostrar menu lateral" aria-expanded="true" aria-controls="sidebar" title="Ocultar menu (Ctrl+B)" class="hidden md:inline-flex w-9 h-9 shrink-0 rounded-xl border border-slate-200 dark:border-white/15 bg-med-ice/60 dark:bg-med-abyss/60 hover:border-med-petrol/50 dark:hover:border-med-mint/50 items-center justify-center text-med-abyss dark:text-slate-200 transition">
           <i data-lucide="panel-left-close" id="sidebarIconClose" class="w-4 h-4"></i>
           <i data-lucide="panel-left-open" id="sidebarIconOpen" class="w-4 h-4 hidden"></i>
         </button>
         {% endif %}
 
-        <!-- Marca: volta para o início do usuário -->
-        <a href="{{ usuario.inicio() }}" aria-label="Ir para o início" class="flex items-center gap-2.5 min-w-0">
-          <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-8 h-8 shrink-0 object-contain" />
-          <span class="min-w-0 truncate font-extrabold text-sm sm:text-base tracking-tight">{% if let Some(cn) = usuario.clinica_nome %}{{ cn }} - {% endif %}<span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
+        <!-- Marca Oficial: volta para o início do usuário -->
+        <a href="{{ usuario.inicio() }}" aria-label="Ir para o início" class="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
+          <img src="/static/img/medflow-logo.svg?v=3" alt="MedFlow" class="h-7 sm:h-8 w-auto shrink-0 object-contain" />
+          <span class="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-white/15 shrink-0"></span>
+          <span class="min-w-0 truncate font-display font-bold text-sm sm:text-[15px] tracking-tight text-med-abyss dark:text-white group-hover:text-med-petrol dark:group-hover:text-med-mint transition">Clínica Dr. João Mansano</span>
         </a>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <!-- Botão Alternar Tema Light/Dark -->
-        <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold transition shrink-0">
-          <i data-lucide="moon" class="w-3.5 h-3.5 dark:hidden"></i>
-          <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block"></i>
+        <button type="button" onclick="toggleTheme()" aria-label="Alternar tema" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-med-ice/70 dark:bg-med-abyss/70 hover:border-med-petrol/50 dark:hover:border-med-mint/50 text-xs font-semibold text-med-abyss dark:text-slate-200 transition shrink-0">
+          <i data-lucide="moon" class="w-3.5 h-3.5 text-med-petrol dark:hidden"></i>
+          <i data-lucide="sun" class="w-3.5 h-3.5 text-med-mint hidden dark:block"></i>
           <span class="hidden sm:inline"><span class="dark:hidden">Escuro</span><span class="hidden dark:inline">Claro</span></span>
         </button>
         {% if usuario.so_chamados() %}
-        <button type="button" onclick="confirmarSaida()" title="Sair da conta" aria-label="Sair da conta" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 text-xs font-semibold text-slate-600 dark:text-slate-300 transition shrink-0">
+        <button type="button" onclick="confirmarSaida()" title="Sair da conta" aria-label="Sair da conta" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-med-abyss/70 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-600 dark:hover:text-rose-400 text-xs font-semibold text-slate-600 dark:text-slate-300 transition shrink-0">
           <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Sair</span>
         </button>
@@ -154,24 +192,24 @@
 
   {% if !usuario.so_chamados() %}
   <!-- Fundo escuro da gaveta no celular -->
-  <div id="sidebarBackdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-sm md:hidden transition-opacity"></div>
+  <div id="sidebarBackdrop" onclick="closeMobileSidebar()" class="hidden fixed inset-0 z-40 bg-med-abyss/70 backdrop-blur-sm md:hidden transition-opacity"></div>
   {% endif %}
 
   <div class="flex-1 w-full flex min-h-0">
 
     {% if !usuario.so_chamados() %}
-    <!-- ================= MENU LATERAL ================= -->
+    <!-- ================= MENU LATERAL (DEEP ABYSS — BRANDBOOK) ================= -->
     <!-- No celular abre como gaveta deslizante; no desktop retrai completamente para 0px -->
-    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 md:w-64 shrink-0 overflow-hidden -translate-x-full md:translate-x-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800/90 transition-transform duration-200 md:transition-none shadow-2xl md:shadow-none">
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-50 w-72 md:w-64 shrink-0 overflow-hidden -translate-x-full md:translate-x-0 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] bg-med-abyss text-slate-200 border-r border-white/10 transition-transform duration-200 md:transition-none shadow-2xl md:shadow-none">
       <div class="sidebar-inner w-72 md:w-64 h-full flex flex-col">
 
       <!-- Cabeçalho da gaveta (visível só no celular) -->
-      <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div class="flex items-center gap-2 min-w-0">
-          <img src="/static/img/icon.svg?v=2" alt="MedFlow" class="w-7 h-7 shrink-0 object-contain" />
-          <span class="min-w-0 truncate font-extrabold text-sm">{% if let Some(cn) = usuario.clinica_nome %}{{ cn }} - {% endif %}<span class="text-brand-600 dark:text-brand-400">MedFlow</span></span>
+      <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-white/10">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="/static/img/medflow-logo-dark.svg?v=3" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain" />
+          <span class="min-w-0 truncate font-display font-bold text-xs text-slate-200">Clínica Dr. João Mansano</span>
         </div>
-        <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 transition">
+        <button type="button" id="sidebarCloseBtn" onclick="closeMobileSidebar(true)" aria-label="Fechar menu" class="w-8 h-8 shrink-0 rounded-lg hover:bg-white/10 flex items-center justify-center text-slate-300 transition">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -179,19 +217,19 @@
       <!-- Links de navegação -->
       <nav aria-label="Áreas do sistema" class="flex-1 overflow-y-auto px-3 py-4 space-y-4">
         {% if usuario.ve_pep() %}
-        <div class="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
             Atendimento
           </p>
           <div class="space-y-1">
-            <a href="/medico/" data-aba title="Médico (PEP)" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/medico/" data-aba title="Médico (PEP)" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="stethoscope" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Médico (PEP)</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Fila e prontuário</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Fila e prontuário</span>
               </span>
             </a>
           </div>
@@ -199,60 +237,60 @@
         {% endif %}
 
         {% if usuario.ve_agenda() || usuario.ve_chamados() || usuario.ve_pacientes() %}
-        <div class="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
             Recepção
           </p>
           <div class="space-y-1">
             {% if usuario.ve_agenda() %}
-            <a href="/recepcao/" data-aba title="Agenda do dia" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/recepcao/" data-aba title="Agenda do dia" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Recepção e Agenda</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Painel e check-in</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Painel e check-in</span>
               </span>
             </a>
 
             {% endif %}
 
-            {% if usuario.ve_chamados() && usuario.chamada_ativa %}
-            <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            {% if usuario.ve_chamados() %}
+            <a href="/recepcao/chamados/" data-aba title="Chamados" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="bell-ring" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Chamados</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Próximo paciente solicitado</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Próximo paciente solicitado</span>
               </span>
             </a>
             {% endif %}
 
             {% if usuario.ve_agenda() %}
-            <a href="/recepcao/agendamentos/" data-aba title="Agendamentos" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/recepcao/agendamentos/" data-aba title="Agendamentos" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="calendar-days" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Agendamentos</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Consultas e horários</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Consultas e horários</span>
               </span>
             </a>
             {% endif %}
 
             {% if usuario.ve_pacientes() %}
-            <a href="/recepcao/pacientes/" data-aba title="Pacientes" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/recepcao/pacientes/" data-aba title="Pacientes" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="users" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Pacientes</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Lista e fichas</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Lista e fichas</span>
               </span>
             </a>
             {% endif %}
@@ -261,32 +299,32 @@
         {% endif %}
 
         {% if usuario.ve_financeiro() || usuario.ve_configuracoes() %}
-        <div class="pt-4 border-t border-slate-200/80 dark:border-slate-800/80 first:border-t-0 first:pt-0">
-          <p class="sidebar-section-title px-3 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+        <div class="pt-4 border-t border-white/10 first:border-t-0 first:pt-0">
+          <p class="sidebar-section-title px-3 mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-med-ocean/80">
             Administração
           </p>
           <div class="space-y-1">
             {% if usuario.ve_financeiro() %}
-            <a href="/financeiro/" data-aba title="Financeiro" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/financeiro/" data-aba title="Financeiro" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="wallet" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Financeiro</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Caixa e repasses</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Caixa e repasses</span>
               </span>
             </a>
             {% endif %}
             {% if usuario.ve_configuracoes() %}
-            <a href="/controle/" data-aba title="Configurações" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white transition">
-              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-brand-600 transition-opacity"></span>
-              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 flex items-center justify-center transition">
+            <a href="/controle/" data-aba title="Configurações" class="sidebar-link group relative flex items-center gap-3 px-2.5 py-2 rounded-xl text-sm font-semibold text-slate-300 hover:bg-white/[0.07] hover:text-white transition">
+              <span data-aba-bar class="sidebar-active-bar opacity-0 absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-med-mint transition-opacity"></span>
+              <span data-aba-icon class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.06] text-med-ocean group-hover:bg-med-petrol/40 group-hover:text-med-mint flex items-center justify-center transition">
                 <i data-lucide="settings" class="w-4 h-4"></i>
               </span>
               <span class="sidebar-label min-w-0 flex-1">
                 <span class="block text-xs font-bold leading-tight truncate">Configurações</span>
-                <span data-aba-sub class="block text-[11px] font-normal text-slate-500 dark:text-slate-400 truncate mt-0.5">Usuários e auditoria</span>
+                <span data-aba-sub class="block text-[11px] font-normal text-slate-400 truncate mt-0.5">Usuários e auditoria</span>
               </span>
             </a>
             {% endif %}
@@ -296,20 +334,22 @@
       </nav>
 
       <!-- Rodapé do menu lateral -->
-      <div class="shrink-0 p-3 border-t border-slate-200/80 dark:border-slate-800/80 space-y-2">
-        <div class="sidebar-footer-card px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60 flex items-center gap-2">
-          <i data-lucide="user-round" class="w-4 h-4 shrink-0 text-brand-600 dark:text-brand-400"></i>
+      <div class="shrink-0 p-3 border-t border-white/10 space-y-2 bg-black/15">
+        <div class="sidebar-footer-card px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 flex items-center gap-2.5">
+          <span class="w-8 h-8 shrink-0 rounded-full bg-med-petrol/40 border border-med-mint/30 text-med-mint flex items-center justify-center">
+            <i data-lucide="user-round" class="w-4 h-4"></i>
+          </span>
           <div class="min-w-0 flex-1">
             {# nome do Perfil (Display do Usuario) e as funções do login #}
-            <p class="text-[11px] font-bold leading-tight truncate">{{ usuario }}</p>
-            <p class="text-[10px] text-slate-500 dark:text-slate-400 truncate" title="{{ usuario.funcoes|join(", ") }}">{{ usuario.funcoes|join(" • ") }}</p>
+            <p class="text-[11px] font-bold text-white leading-tight truncate">{{ usuario }}</p>
+            <p class="text-[10px] text-slate-400 truncate mt-0.5" title="{{ usuario.funcoes|join(", ") }}">{{ usuario.funcoes|join(" • ") }}</p>
           </div>
-          <button type="button" onclick="abrirSenha()" title="Trocar minha senha" aria-label="Trocar minha senha" class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-white dark:hover:bg-slate-700 transition">
+          <button type="button" onclick="abrirSenha()" title="Trocar minha senha" aria-label="Trocar minha senha" class="shrink-0 p-1.5 rounded-lg text-slate-400 hover:text-med-mint hover:bg-white/10 transition">
             <i data-lucide="key-round" class="w-4 h-4"></i>
           </button>
         </div>
-        <button type="button" onclick="confirmarSaida()" title="Sair da conta" class="sidebar-link w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-500 dark:text-slate-400 hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 transition text-left">
-          <span class="w-8 h-8 shrink-0 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+        <button type="button" onclick="confirmarSaida()" title="Sair da conta" class="sidebar-link w-full flex items-center gap-3 px-2.5 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:bg-rose-500/15 hover:text-rose-300 transition text-left">
+          <span class="w-8 h-8 shrink-0 rounded-lg bg-white/[0.05] flex items-center justify-center">
             <i data-lucide="log-out" class="w-4 h-4"></i>
           </span>
           <span class="sidebar-label truncate">Sair da conta</span>
@@ -515,10 +555,10 @@
       const container = document.getElementById('toastContainer');
       if (!container) return;
       const styles = {
-        success: 'bg-emerald-600 text-white',
+        success: 'bg-med-abyss text-white border border-med-mint/40',
         warning: 'bg-amber-500 text-slate-950',
-        error: 'bg-red-600 text-white',
-        info: 'bg-slate-900 dark:bg-brand-600 text-white'
+        error: 'bg-rose-600 text-white',
+        info: 'bg-med-petrol text-white'
       };
       const toast = document.createElement('div');
       toast.className = `pointer-events-auto px-3.5 py-2.5 rounded-2xl shadow-lg text-xs font-bold flex items-center gap-2 mobile-screen-anim ${styles[type] || styles.info}`;
@@ -815,18 +855,18 @@
       links.forEach(a => {
         if (a === ativo) {
           a.setAttribute('aria-current', 'page');
-          a.classList.add('bg-brand-50', 'dark:bg-brand-950/60', 'text-brand-700', 'dark:text-brand-300', 'ring-1', 'ring-brand-200/80', 'dark:ring-brand-800/70', 'shadow-sm');
-          a.classList.remove('text-slate-600', 'dark:text-slate-400', 'hover:bg-slate-100/80', 'dark:hover:bg-slate-800/70');
+          a.classList.add('bg-med-petrol/35', 'text-white', 'ring-1', 'ring-med-mint/40', 'shadow-sm');
+          a.classList.remove('text-slate-300', 'hover:bg-white/[0.07]');
 
           const iconBox = a.querySelector('[data-aba-icon]');
           if (iconBox) {
-            iconBox.classList.remove('bg-slate-100', 'dark:bg-slate-800', 'text-slate-500', 'dark:text-slate-400');
-            iconBox.classList.add('bg-brand-600', 'text-white', 'shadow-sm');
+            iconBox.classList.remove('bg-white/[0.06]', 'text-med-ocean');
+            iconBox.classList.add('bg-med-mint', 'text-med-abyss', 'shadow-sm');
           }
           const sub = a.querySelector('[data-aba-sub]');
           if (sub) {
-            sub.classList.remove('text-slate-500', 'dark:text-slate-400');
-            sub.classList.add('text-brand-700/80', 'dark:text-brand-300/80');
+            sub.classList.remove('text-slate-400');
+            sub.classList.add('text-med-mint/90');
           }
           const bar = a.querySelector('[data-aba-bar]');
           if (bar) {
