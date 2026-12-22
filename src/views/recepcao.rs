@@ -1083,7 +1083,7 @@ pub async fn agenda_medico(auth: Auth, db: Database, UrlQuery(params): UrlQuery<
     Json(ocupados).into_response()
 }
 
-// GET /recepcao/agenda-semana/?inicio=2026-12-21&fim=2026-12-28: consultas do período (padrão: seg → dom da semana).
+// GET /recepcao/agenda-semana/?inicio=2026-12-20&fim=2026-12-27: consultas do período (padrão: dom → sáb da semana).
 // Serve as visões Dia, Semana e Mês (limitado a 45 dias por chamada). Usa pacientes_dos_agendamentos() e retorna 403 sem permissão.
 pub async fn agenda_semana(auth: Auth, db: Database, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
     use chrono::Datelike;
@@ -1101,12 +1101,12 @@ pub async fn agenda_semana(auth: Auth, db: Database, UrlQuery(params): UrlQuery<
     ) {
         (Some(i), Some(f)) if f > i => (i, f.min(i + chrono::Duration::days(45))),
         (Some(i), _) => {
-            let seg = i - chrono::Duration::days(i.weekday().num_days_from_monday() as i64);
-            (seg, seg + chrono::Duration::days(7))
+            let dom = i - chrono::Duration::days(i.weekday().num_days_from_sunday() as i64);
+            (dom, dom + chrono::Duration::days(7))
         }
         _ => {
-            let seg = hoje - chrono::Duration::days(hoje.weekday().num_days_from_monday() as i64);
-            (seg, seg + chrono::Duration::days(7))
+            let dom = hoje - chrono::Duration::days(hoje.weekday().num_days_from_sunday() as i64);
+            (dom, dom + chrono::Duration::days(7))
         }
     };
     let inicio = data_ini.and_time(chrono::NaiveTime::MIN);

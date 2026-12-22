@@ -303,7 +303,7 @@
       '#dc2626', // coral
       '#4f46e5', // índigo
     ];
-    const DIAS_SEMANA_UPPER = ['SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB', 'DOM'];
+    const DIAS_SEMANA_UPPER = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
     const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
     const PX_HORA = 60; // 1 px por minuto (igual ao sistemasg_white)
     const PX_POR_MIN = PX_HORA / 60;
@@ -347,9 +347,9 @@
       dt.setDate(dt.getDate() + dias);
       return formatarDataISO(dt);
     }
-    function segundaDaSemana(iso) {
+    function domingoDaSemana(iso) {
       const dt = parseDataISO(iso);
-      dt.setDate(dt.getDate() - ((dt.getDay() + 6) % 7));
+      dt.setDate(dt.getDate() - dt.getDay()); // dom = 0 ... sáb = 6
       return formatarDataISO(dt);
     }
     function minutosDaHora(hhmm) {
@@ -374,13 +374,13 @@
       if (modoCal === 'mes') {
         const dt = parseDataISO(refIso);
         const primeiro = new Date(dt.getFullYear(), dt.getMonth(), 1);
-        const ini = segundaDaSemana(formatarDataISO(primeiro));
+        const ini = domingoDaSemana(formatarDataISO(primeiro));
         const ultimo = new Date(dt.getFullYear(), dt.getMonth() + 1, 0);
-        const segUlt = segundaDaSemana(formatarDataISO(ultimo));
-        return { ini, fim: somarDias(segUlt, 7) };
+        const domUlt = domingoDaSemana(formatarDataISO(ultimo));
+        return { ini, fim: somarDias(domUlt, 7) };
       }
-      const seg = segundaDaSemana(refIso);
-      return { ini: seg, fim: somarDias(seg, 7) };
+      const dom = domingoDaSemana(refIso);
+      return { ini: dom, fim: somarDias(dom, 7) };
     }
     function proximaAcaoStatus(status) {
       switch (status) {
@@ -658,14 +658,16 @@
         titulo.textContent = `${maiuscula(MESES_LONGOS[refDt.getMonth()])} de ${refDt.getFullYear()}`;
         desenharVisaoMes(grade, refDt, hoje, diasAtivos, filtrados);
       } else {
-        const dias = modoCal === 'dia'
+        let dias = modoCal === 'dia'
           ? [refIso]
-          : Array.from({ length: 7 }, (_, i) => somarDias(segundaDaSemana(refIso), i));
+          : Array.from({ length: 7 }, (_, i) => somarDias(domingoDaSemana(refIso), i))
+              .filter(iso => diasAtivos.has(parseDataISO(iso).getDay() || 7));
+        if (!dias.length) dias = [refIso];
         if (modoCal === 'dia') {
           titulo.textContent = `${refDt.getDate()} de ${MESES_LONGOS[refDt.getMonth()]} de ${refDt.getFullYear()}`;
         } else {
           const dIni = parseDataISO(dias[0]);
-          const dFim = parseDataISO(dias[6]);
+          const dFim = parseDataISO(dias[dias.length - 1]);
           titulo.textContent = dIni.getMonth() === dFim.getMonth()
             ? `${dIni.getDate()} – ${dFim.getDate()} de ${MESES_LONGOS[dFim.getMonth()]} de ${dFim.getFullYear()}`
             : `${dIni.getDate()} de ${MESES_LONGOS[dIni.getMonth()].slice(0, 3)} – ${dFim.getDate()} de ${MESES_LONGOS[dFim.getMonth()].slice(0, 3)} de ${dFim.getFullYear()}`;
@@ -677,34 +679,40 @@
     }
 
     function desenharVisaoMes(grade, refDt, hoje, diasAtivos, filtrados) {
-      grade.className = 'p-3 sm:p-4 min-w-[700px]';
+      // só exibe os dias configurados em Configurações → Agenda, na ordem DOM → SÁB
+      let diasCols = [0, 1, 2, 3, 4, 5, 6].filter(d => diasAtivos.has(d || 7));
+      if (!diasCols.length) diasCols = [0, 1, 2, 3, 4, 5, 6];
+      const colsCss = `repeat(${diasCols.length}, minmax(0, 1fr))`;
+
+      grade.className = 'p-3 sm:p-4';
+      grade.style.minWidth = `${Math.max(320, diasCols.length * 105)}px`;
       const cab = document.createElement('div');
-      cab.className = 'grid grid-cols-7 gap-1.5 mb-2';
-      DIAS_SEMANA_UPPER.forEach(nome => {
+      cab.className = 'grid gap-1.5 mb-2';
+      cab.style.gridTemplateColumns = colsCss;
+      diasCols.forEach(d => {
         const h = document.createElement('div');
         h.className = 'text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 py-1';
-        h.textContent = nome;
+        h.textContent = DIAS_SEMANA_UPPER[d];
         cab.appendChild(h);
       });
       grade.appendChild(cab);
 
       const { ini, fim } = intervaloDoModo(formatarDataISO(refDt));
       const grid = document.createElement('div');
-      grid.className = 'grid grid-cols-7 gap-1.5';
+      grid.className = 'grid gap-1.5';
+      grid.style.gridTemplateColumns = colsCss;
       for (let iso = ini; iso < fim; iso = somarDias(iso, 1)) {
         const dt = parseDataISO(iso);
+        const isoSem = dt.getDay() || 7;
+        if (!diasAtivos.has(isoSem)) continue;
         const outroMes = dt.getMonth() !== refDt.getMonth();
         const ehHoje = iso === hoje;
-        const isoSem = dt.getDay() || 7;
-        const fechado = !diasAtivos.has(isoSem);
 
         const cell = document.createElement('div');
         cell.className = 'min-h-[104px] rounded-xl border p-2 flex flex-col gap-1 transition ' +
           (ehHoje
             ? 'border-med-petrol dark:border-med-mint bg-brand-50/50 dark:bg-med-petrol/15'
-            : fechado
-              ? 'border-slate-200/70 dark:border-white/[0.06] bg-slate-100/70 dark:bg-white/[0.02]'
-              : 'border-slate-200/80 dark:border-white/10 bg-white dark:bg-med-abyss/30 hover:border-med-ocean/60') +
+            : 'border-slate-200/80 dark:border-white/10 bg-white dark:bg-med-abyss/30 hover:border-med-ocean/60') +
           (outroMes ? ' opacity-45' : '');
 
         const numBtn = document.createElement('button');
@@ -714,9 +722,7 @@
         numBtn.className = 'self-start text-xs font-bold mb-0.5 transition ' +
           (ehHoje
             ? 'w-6 h-6 rounded-full bg-med-petrol dark:bg-med-mint text-white dark:text-med-abyss flex items-center justify-center'
-            : fechado
-              ? 'text-slate-400 dark:text-slate-500 hover:underline'
-              : 'text-med-abyss dark:text-slate-200 hover:text-med-petrol dark:hover:text-med-mint hover:underline');
+            : 'text-med-abyss dark:text-slate-200 hover:text-med-petrol dark:hover:text-med-mint hover:underline');
         numBtn.addEventListener('click', () => abrirDiaNoCal(iso));
         cell.appendChild(numBtn);
 
@@ -754,7 +760,8 @@
     }
 
     function desenharVisaoTempo(grade, wrap, dias, hoje, diasAtivos, filtrados, rolarParaAgora) {
-      grade.className = modoCal === 'dia' ? 'min-w-[320px]' : 'min-w-[780px]';
+      grade.className = '';
+      grade.style.minWidth = modoCal === 'dia' ? '320px' : `${Math.max(320, 56 + dias.length * 105)}px`;
 
       // Faixa horária padrão 08:00–19:00; expande automaticamente se houver consulta fora
       let minHora = 8;
@@ -785,7 +792,7 @@
         const dNome = document.createElement('span');
         dNome.className = 'block text-[10px] font-bold uppercase tracking-wider mb-1 ' +
           (ehHoje ? 'text-med-petrol dark:text-med-mint' : 'text-slate-400 dark:text-slate-500');
-        dNome.textContent = DIAS_SEMANA_UPPER[isoSem - 1];
+        dNome.textContent = DIAS_SEMANA_UPPER[dt.getDay()];
         const dNum = document.createElement('span');
         dNum.className = ehHoje
           ? 'inline-flex items-center justify-center w-8 h-8 rounded-full bg-med-petrol dark:bg-med-mint text-white dark:text-med-abyss text-sm font-bold shadow-sm'
