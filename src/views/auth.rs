@@ -188,6 +188,7 @@ pub async fn cadastro_submit(auth: Auth, db: Database, RequestForm(form): Reques
             crm,
             usuario: None, // gravar_funcoes liga ao login
             valor_consulta_centavos,
+            cor: None, // escolhida depois em Médicos
         })
     } else {
         None

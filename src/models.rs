@@ -218,6 +218,18 @@ mod testes {
         assert_eq!(formatar_centavos_reais(25000), "250,00");
         assert_eq!(formatar_centavos_reais(125090), "1.250,90");
     }
+
+    #[test]
+    fn cor_do_medico() {
+        use super::validar_cor;
+        assert_eq!(validar_cor("#1A2b3C"), Some("#1a2b3c".into()));
+        assert_eq!(validar_cor(" #208aa6 "), Some("#208aa6".into()));
+        assert_eq!(validar_cor(""), None);
+        assert_eq!(validar_cor("#fff"), None);
+        assert_eq!(validar_cor("red"), None);
+        assert_eq!(validar_cor("#12345g"), None);
+        assert_eq!(validar_cor("\"><script>"), None);
+    }
 }
 
 #[model]
@@ -235,6 +247,15 @@ pub struct Medico {
     pub usuario: Option<String>, // username do login desse médico (≈ OneToOneField(User))
     // valor da consulta em centavos (ex.: 25000 = R$ 250,00); evita erro de ponto flutuante
     pub valor_consulta_centavos: Option<i64>,
+    // cor do médico no calendário ("#rrggbb", do <input type="color">); None = cor automática
+    pub cor: Option<String>,
+}
+
+// aceita só "#rrggbb" (o que o <input type="color"> manda); qualquer outra coisa vira None
+pub fn validar_cor(texto: &str) -> Option<String> {
+    let t = texto.trim().to_ascii_lowercase();
+    let ok = t.len() == 7 && t.starts_with('#') && t[1..].chars().all(|c| c.is_ascii_hexdigit());
+    ok.then_some(t)
 }
 
 impl Medico {

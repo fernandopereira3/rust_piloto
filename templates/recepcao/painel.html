@@ -148,7 +148,7 @@
 
                   <!-- Coluna 2: Paciente (Superfície clara limpa com nome em destaque) -->
                   <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors">
-                    <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/" class="font-display font-bold text-[13px] text-med-abyss dark:text-white hover:text-med-petrol dark:hover:text-med-mint hover:underline transition">{{ a.paciente.nome }}</a>
+                    <span class="font-display font-bold text-[13px] text-med-abyss dark:text-white">{{ a.paciente.nome }}</span>
                     <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-med-slate dark:text-slate-400">
                       <span>{% if let Some(i) = a.paciente.idade() %}{{ i }} • {% endif %}{{ a.paciente.telefone }}</span>
                     </div>
@@ -305,7 +305,7 @@
                 <div class="flex flex-wrap items-center gap-2">
                   <select id="filtroMedicoSemana" aria-label="Filtrar por médico" onchange="filtrarMedicoSemana(this.value)" class="rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-med-deep px-3 py-1.5 text-xs font-medium text-med-abyss dark:text-slate-100">
                     <option value="">Todos os médicos</option>
-                    {% for m in medicos %}<option value="{{ m.codigo }}">{{ m.nome }}</option>{% endfor %}
+                    {% for m in medicos %}<option value="{{ m.codigo }}" data-cor="{% if let Some(c) = m.cor %}{{ c }}{% endif %}">{{ m.nome }}</option>{% endfor %}
                   </select>
                   <div role="group" aria-label="Modo do calendário" class="inline-flex items-center p-0.5 rounded-xl bg-slate-200/70 dark:bg-med-abyss border border-slate-200 dark:border-white/10">
                     <button type="button" data-cal-modo="dia" onclick="trocarModoCal('dia')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Dia</button>
@@ -492,6 +492,7 @@
     const PX_POR_MIN = PX_HORA / 60;
     const ORDEM_MEDICOS_SEMANA = [];
     const NOMES_MEDICOS_SEMANA = {};
+    const CORES_ESCOLHIDAS_SEMANA = {}; // cor escolhida em Médicos (data-cor do <option>); sem ela, usa a paleta
     function carregarMapaMedicosSemana() {
       const sel = document.getElementById('filtroMedicoSemana');
       if (!sel || ORDEM_MEDICOS_SEMANA.length) return;
@@ -499,6 +500,7 @@
         if (!opt.value) continue;
         ORDEM_MEDICOS_SEMANA.push(opt.value);
         NOMES_MEDICOS_SEMANA[opt.value] = opt.textContent;
+        if (/^#[0-9a-f]{6}$/i.test(opt.dataset.cor || '')) CORES_ESCOLHIDAS_SEMANA[opt.value] = opt.dataset.cor;
       }
     }
 
@@ -540,6 +542,7 @@
       return h * 60 + m;
     }
     function corDoMedico(codigo) {
+      if (CORES_ESCOLHIDAS_SEMANA[codigo]) return CORES_ESCOLHIDAS_SEMANA[codigo];
       const idx = ORDEM_MEDICOS_SEMANA.indexOf(codigo);
       if (idx >= 0) return CORES_MEDICOS_SEMANA[idx % CORES_MEDICOS_SEMANA.length];
       let hash = 0;
@@ -725,9 +728,8 @@
 
         const topo = document.createElement('div');
         topo.className = 'flex items-center justify-between gap-2';
-        const pac = document.createElement('a');
-        pac.href = `/recepcao/pacientes/${c.paciente_codigo}/ficha/`;
-        pac.className = 'font-bold text-sm hover:underline text-med-abyss dark:text-white';
+        const pac = document.createElement('span');
+        pac.className = 'font-bold text-sm text-med-abyss dark:text-white';
         pac.textContent = c.paciente;
         const st = document.createElement('span');
         st.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200/80 dark:bg-white/10 text-slate-700 dark:text-slate-200 whitespace-nowrap';

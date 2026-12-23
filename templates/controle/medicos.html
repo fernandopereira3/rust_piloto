@@ -10,7 +10,7 @@
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Voltar para Configurações
           </a>
           <h1 class="font-extrabold text-lg sm:text-xl">Médicos</h1>
-          <p class="text-sm text-slate-500 dark:text-slate-400">Corpo clínico, dados profissionais e valor da consulta.</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Corpo clínico, dados profissionais, valor da consulta e cor no calendário.</p>
         </div>
       </div>
 
@@ -24,7 +24,7 @@
         <div class="rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 px-4 py-3 text-sm font-semibold">{{ texto }}</div>
       {% endif %}
 
-      <p class="text-sm text-slate-500 dark:text-slate-400">Médico novo é cadastrado junto com o login, em <a href="/cadastro/" class="font-bold text-brand-600 hover:underline">Criar acesso</a> (marque "Médico"). A edição dos dados médicos é feita exclusivamente aqui.</p>
+      <p class="text-sm text-slate-500 dark:text-slate-400">Médico novo é cadastrado junto com o login, em <a href="/controle/acessos/#novo" class="font-bold text-brand-600 hover:underline">Criar acesso</a> (marque "Médico"). A edição dos dados médicos é feita exclusivamente aqui.</p>
 
       {# Lista de médicos: mesmo for/empty do Django (aqui é for/else) #}
       <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
@@ -43,7 +43,7 @@
           <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
             {% for m in medicos %}
             <tr>
-              <td class="py-3 px-4 font-semibold">{{ m.nome }}</td>
+              <td class="py-3 px-4 font-semibold"><span class="inline-flex items-center gap-2">{% if let Some(c) = m.cor %}<span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color: {{ c }}" title="Cor no calendário"></span>{% endif %}{{ m.nome }}</span></td>
               <td class="py-3 px-4 font-mono text-xs">{{ m.crm }}</td>
               <td class="py-3 px-4">{{ m.especialidade }}</td>
               <td class="py-3 px-4 whitespace-nowrap text-xs">{% if !m.telefone.is_empty() %}{{ m.telefone }}{% else %}—{% endif %}{% if let Some(t2) = m.telefone2 %}<div class="text-slate-400">{{ t2 }}</div>{% endif %}</td>
@@ -58,6 +58,7 @@
                   data-telefone="{{ m.telefone }}"
                   data-telefone2="{% if let Some(t2) = m.telefone2 %}{{ t2 }}{% endif %}"
                   data-valor="{{ m.valor_consulta_input() }}"
+                  data-cor="{% if let Some(c) = m.cor %}{{ c }}{% endif %}"
                   onclick="editarMedico(this)"
                   class="font-bold text-brand-600 hover:underline">Editar</button>
               </td>
@@ -92,6 +93,14 @@
           </div>
           <label class="block space-y-1 text-xs font-semibold"><span>Valor da consulta (R$) <span class="font-normal text-slate-400">(opcional)</span></span>
             <input name="valor_consulta" id="medValor" type="text" inputmode="decimal" maxlength="15" placeholder="250,00" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          {# <input type="color"> sempre manda um valor; com "Automática" marcada ele fica disabled e não é enviado (cor = None) #}
+          <div class="space-y-1 text-xs font-semibold">
+            <span>Cor no calendário</span>
+            <div class="flex items-center gap-3">
+              <input type="color" name="cor" id="medCor" value="#208aa6" aria-label="Cor do médico no calendário" class="h-9 w-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+              <label class="flex items-center gap-2 font-normal"><input type="checkbox" id="medCorAuto" onchange="document.getElementById('medCor').disabled = this.checked"> Automática</label>
+            </div>
+          </div>
           <datalist id="especialidades">
             <option value="Clínica Geral"></option><option value="Cardiologia"></option><option value="Dermatologia"></option>
             <option value="Pediatria"></option><option value="Ginecologia"></option><option value="Ortopedia"></option>
@@ -109,7 +118,7 @@
 
 {% block scripts %}
     function editarMedico(botao) {
-      const { codigo, nome, crm, especialidade, telefone, telefone2, valor } = botao.dataset;
+      const { codigo, nome, crm, especialidade, telefone, telefone2, valor, cor } = botao.dataset;
       document.getElementById('medCodigo').value = codigo || '';
       document.getElementById('medNome').value = nome || '';
       document.getElementById('medCrm').value = crm || '';
@@ -117,6 +126,9 @@
       document.getElementById('medTelefone').value = telefone || '';
       document.getElementById('medTelefone2').value = telefone2 || '';
       document.getElementById('medValor').value = valor || '';
+      document.getElementById('medCor').value = cor || '#208aa6';
+      document.getElementById('medCor').disabled = !cor;
+      document.getElementById('medCorAuto').checked = !cor;
       document.getElementById('modalMedico').showModal();
     }
     function renderView() {}

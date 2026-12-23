@@ -55,8 +55,8 @@ def main():
             return
 
         if subprocess.run(["which", "ruff"], capture_output=True).returncode == 0:
-                run(["ruff", "format", "."], "Formatando código")
-                run(["ruff", "check", "--fix", "."], "Checando erros (Ruff)")
+            run(["ruff", "format", "."], "Formatando código")
+            run(["ruff", "check", "--fix", "."], "Checando erros (Ruff)")
         else:
             print(
                 f"{Style.CYAN}Nota: Ruff não encontrado, pulando linting.{Style.RESET}"

@@ -1,4 +1,4 @@
-# Estudo: o que mudou no projeto_piloto (10 a 18/12/2026)
+# Estudo: o que mudou no projeto_piloto (10 a 23/12/2026)
 
 Diário de estudo do MedFlow, vindo do Django para Rust + Cot. Para cada mudança: **o que foi feito**, **onde está** e **o equivalente no Django**.
 
@@ -737,6 +737,45 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 
 - Todas as 15 ocorrências textuais de `"Eixo Clin"` (`<title>`, `alt`, cabeçalhos e rodapés) nos 4 templates ([base_auth.html](templates/base_auth.html), [base_painel.html](templates/base_painel.html), [medico/receita_imprimir.html](templates/medico/receita_imprimir.html) e [paciente/painel.html](templates/paciente/painel.html)) foram trocadas de volta para `"MedFlow"`. (Os arquivos de imagem em `static/img/` continuam com a arte de `2.68` até serem revertidos/trocados.)
 
+### 2.70 "Criar acesso" virou modal na tela Usuários (23/12/2026)
+
+- [controle/acessos.html](templates/controle/acessos.html): botão **Criar acesso** no cabeçalho abre `<dialog id="modalCriar">` com o mesmo form do `/cadastro/` (login, nome, senha, funções via `_funcoes.html` e dados do médico via `_medico.html`). O form **continua postando em `/cadastro/`**, então o Rust não mudou.
+- Abrir por link: `/controle/acessos/#novo` abre o modal sozinho (`initView` olha o `location.hash`). O cartão "Criar acesso" das Configurações e o link em Médicos apontam para ele.
+- Mesmo padrão do editar paciente: a página `auth/cadastro.html` só aparece quando o POST dá erro (ela mostra a mensagem); o link dela agora volta para Usuários.
+- ≈ Django: é como deixar o `CreateView` com `template_name` próprio para erros, e renderizar o form dentro de um modal de outra página (`{% include %}` do form).
+- Depois: o cartão "Criar acesso" foi retirado das Configurações (`/controle/`); o caminho agora é Configurações → Usuários → Criar acesso.
+- Pendente (Rust, para o dono): depois de criar, `cadastro_submit` ainda faz `Redirect::new("/controle/")`; trocar para `"/controle/acessos/"` para voltar à lista.
+
+### 2.71 Nome do paciente sem link nas tabelas da Agenda do Dia e de Agendamentos (23/12/2026)
+
+- [recepcao/painel.html](templates/recepcao/painel.html) (ia para `/recepcao/pacientes/{codigo}/`, a edição) e [recepcao/agendamentos.html](templates/recepcao/agendamentos.html) (ia para a ficha): o `<a>` do nome virou `<span>`, texto simples. No modal do Calendário (`abrirModalConsultaSemana()`, no JS do mesmo `painel.html`) o nome também virou `<span>`; a ficha continua pelo botão **Ficha** do modal e pela lista de Pacientes.
+
+### 2.72 Cor de cada médico no calendário (23/12/2026)
+
+- **Model** ([models.rs](src/models.rs)): `Medico.cor: Option<String>` ≈ `cor = models.CharField(max_length=7, null=True, blank=True)`. É `Option` porque a tabela já tinha linhas (o SQLite recusa `ADD COLUMN NOT NULL` sem default). `None` = cor automática (a paleta de antes).
+- **Validação** `validar_cor()` ≈ `clean_cor()`: só aceita `#rrggbb` e devolve em minúsculo; qualquer outra coisa vira `None`. Usa `Option::then_some` (`ok.then_some(t)` = `t if ok else None`). Teste: `cargo test cor_do_medico`.
+- **Migração** `m_0019_medico_cor` (`cot migration make`, apagado o `remove_model` falso de `projeto_piloto__usuario` e renomeado o arquivo de `m_0019_auto_...` para um nome legível, também em `src/migrations.rs`).
+- **Form/view** ([controle.rs](src/views/controle.rs)): `MedicoEditarForm.cor: Option<String>` e `medico.cor = dados.cor.as_deref().and_then(validar_cor);` em `medicos_submit`. `and_then` ≈ "se tem valor, aplica a função que também pode dar None". No cadastro (`auth.rs`) o médico novo nasce com `cor: None`.
+- **Tela Médicos** ([controle/medicos.html](templates/controle/medicos.html)): `<input type="color">` nativo (sem biblioteca) + checkbox **Automática**. Campo `disabled` não é enviado pelo navegador, então marcar "Automática" grava `None`. A lista mostra um quadradinho com a cor ao lado do nome.
+- **Calendário** ([recepcao/painel.html](templates/recepcao/painel.html)): cada `<option>` do filtro de médicos leva `data-cor`; `carregarMapaMedicosSemana()` guarda em `CORES_ESCOLHIDAS_SEMANA` e `corDoMedico()` usa essa cor antes da paleta (borda/fundo dos blocos e a legenda). Status Atendido/Em Atendimento/Faltou continuam com as cores fixas de status.
+
+### 2.73 Banco populado para testes (23/12/2026)
+
+- Script Python (fora do projeto, direto no SQLite, sem passar pelo Rust) acrescentou dados de **23/11/2026 a 23/01/2027**: 5 médicos novos com login (`dra.ana`, `dr.rafael`, `dra.juliana`, `dr.paulo`, `dra.carla`, senha `medflow123`) + recepcionista `recepcao`, 5 convênios, 400 pacientes (CPF válido, telefone padronizado) e 1.935 consultas.
+- Consultas passadas: ~85% **Atendido** (com `atendimento_inicio`/`fim`, `Pagamento` do check-in, `Prontuario` SOAP com CID, receitas e ~70% com `Triagem`), resto Faltou/Cancelado. Futuras: Agendado, e Confirmado na próxima semana. Nenhum médico tem dois pacientes no mesmo horário.
+- Particular paga o `valor_consulta_centavos` do médico (90% Pago); convênio grava `modalidade = "Convênio"`, quase sempre R$ 0 e Pendente (a receber do convênio).
+- A senha foi gravada com o mesmo hash do Cot (`argon2id`, crate `password-auth`), por isso o login funciona. ≈ Django: é como um `manage.py loaddata`/script de seed, mas escrevendo nas tabelas.
+- Backup de antes: `data/backup-2026-12-23.sqlite3` (para voltar: pare o servidor e copie por cima de `data/db.sqlite3`).
+
+### 2.74 "Minha agenda" do médico no PEP (23/12/2026)
+
+- **Rust (escrito pelo dono)** em [medico.rs](src/views/medico.rs): structs `DiaAgenda { data, consultas }` e `AgendaSemana { dias, hoje, anterior, proxima }` (≈ montar o `context` com `{% regroup %}` pronto) e campo `agenda: Option<AgendaSemana>` no `MedicoTemplate` (`None` na tela de escolher médico).
+- A `pep` passou a receber `UrlQuery(params): UrlQuery<HashMap<String, String>>` (≈ `request.GET`): `?semana=` vira `NaiveDate` com `parse_from_str(...).ok()` e `.unwrap_or(hoje)` (data inválida = semana atual). A segunda-feira sai de `base.weekday().num_days_from_monday()` (precisa de `use chrono::Datelike;`, um *trait*: sem ele o método não existe).
+- `(0..7).map(...).map(...).filter(...).collect()` ≈ list comprehension; `.cloned()` porque `iter()` entrega referências.
+- Erros do caminho: **import duplicado** (`E0252`, Rust não deixa declarar o mesmo nome duas vezes no módulo) e o atalho de campo `MedicoTemplate { com_receita, agenda }` = `com_receita: com_receita` (≈ `dict(com_receita=com_receita)`). Todo `MedicoTemplate { ... }` precisa de todos os campos, por isso o `agenda: None` na `painel`.
+- **Template** [medico/painel.html](templates/medico/painel.html): seção `#agenda` com um cartão por dia (hoje destacado), hora + paciente + selo `recepcao/_status.html`, canceladas riscadas, e navegação ‹ Hoje › por link (`?semana=...#agenda`). A atualização automática (SSE) busca `location.href`, então mantém a semana escolhida.
+- Depois virou **modal** (`<dialog id="modalAgenda">`) aberto pelo item **Minha agenda** no menu lateral ([base_painel.html](templates/base_painel.html), só `usuario.e_medico()`): no PEP o `onclick` abre o modal (`return false` cancela o link); em outra página o link vai para `/medico/#agenda`, o redirect para `/medico/{codigo}/` mantém o `#agenda` e o `initView` abre o modal. As setas ‹ › recarregam com `?semana=...#agenda` e o modal reabre; ao fechar, o `onclose` tira o `#agenda` da URL (`history.replaceState`) para a atualização automática não reabrir.
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |
@@ -775,6 +814,12 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
 | `opcao.map(f).transpose()` | `None if x is None else f(x)` (erro sobe) | CPF opcional em `pacientes_submit` |
 | `lista.retain(\|a\| ...)` | `lista[:] = [a for a in lista if ...]` | `chamados` |
 | `.first()` / `.iter().skip(1)` | `l[0] if l else None` / `l[1:]` | `recepcao/chamados.html` |
+| `cond.then_some(x)` | `x if cond else None` | `validar_cor` |
+| `opcao.as_deref().and_then(f)` | `f(x) if x is not None else None` (e `f` também pode dar `None`) | `medico.cor` em `medicos_submit` |
+| `use chrono::Datelike;` (importar um *trait*) | sem equivalente: o método `.weekday()` só existe com o trait no escopo | agenda do médico (`pep`) |
+| `UrlQuery(params): UrlQuery<HashMap<String, String>>` | `request.GET` | `?semana=` na `pep` |
+| `Struct { campo }` (atalho) | `dict(campo=campo)` | `MedicoTemplate { com_receita, agenda }` |
+| `i64` em centavos | `DecimalField(decimal_places=2)` | `valor_consulta_centavos`, `Pagamento.valor_centavos` |
 
 Extratores: a view **declara** o que precisa nos parâmetros (`db: Database`, `auth: Auth`, `RequestForm(form)`) e o Cot entrega pronto, sem ler o `request` na mão.
 
@@ -813,13 +858,13 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 
 ## 6. Próximos passos sugeridos
 
-1. ~~**CPF do Carlos Alberto** (`123.456.789-00`)~~: não se aplica mais após o reset do banco em 2.43 (Carlos Alberto foi removido; o banco atual tem 20.000 pacientes com CPFs válidos).
+1. ~~**CPF do Carlos Alberto** (`123.456.789-00`)~~: não se aplica mais após o reset do banco em 2.43 (Carlos Alberto foi removido; desde 2.73 o banco tem 402 pacientes com CPFs válidos).
 2. **Lista de espera** do WhatsApp na Agenda do Dia (o cartão está desativado no template).
 3. **Receita num POST só** (≈ formset) em vez de um `fetch` por remédio.
 4. **Ficha mais rápida**: buscar SOAP e receitas de todas as consultas numa query (hoje são algumas por consulta).
 5. ~~Atualizar endereço, telefone e CNPJ de exemplo no cabeçalho de `templates/medico/receita_imprimir.html`~~: resolvido em 2.53 com o cadastro da clínica (`/controle/clinica/`).
 6. ~~**Telefone do médico**~~: resolvido em 2.54 (`Medico.telefone: String` obrigatório e `telefone2: Option<String>` opcional, de volta nas telas de cadastro/edição/lista, migrações `m_0013`/`m_0014`).
-7. **Financeiro**: rota, permissão e tela já existem (2.34); faltam os models (pagamento por consulta, despesas, repasse ao médico) e ligar os cartões a eles.
+7. **Financeiro**: rota, permissão e tela já existem (2.34) e o pagamento por consulta já é gravado no check-in (model `Pagamento`, `m_0018`); faltam despesas e repasse ao médico, e ligar os cartões aos dados (recebido por médico sai com JOIN `pagamento → agendamento → medico`, sem coluna nova: decisão de 23/12).
 8. **Adendo ao SOAP**: hoje, depois de "Atendido", SOAP e receita travam e não há como corrigir um erro; um adendo (texto novo com data, sem apagar o antigo) resolveria.
 9. ~~**Tempo real de verdade**~~: feito em 2.55 com SSE (`/recepcao/eventos/` via `tokio::sync::broadcast` + `EventSource`).
 10. ~~**Máscara no formulário**~~: feito em 2.40 (`base_painel.html`, `pacientes.html`, `_form_paciente_editar.html`).
@@ -830,3 +875,6 @@ Para matar servidores pausados: `jobs` e `kill %1`, ou `kill -9 <pid>`.
 15. ~~**Esconder Chamada**~~: feito em 2.53 (checkbox em `/controle/clinica/`).
 16. **Chat dentro do sistema**: descartado por enquanto (decisão do dono em 21/12).
 17. ~~**Adicionar Tempo de atendimento**~~: feito em 2.53 (timer ao vivo + duração salva no histórico da ficha).
+18. **Voltar para Usuários depois de "Criar acesso"**: em `cadastro_submit` ([auth.rs](src/views/auth.rs)) trocar `Redirect::new("/controle/")` por `Redirect::new("/controle/acessos/")` (ver 2.70).
+19. ~~**Cor do médico no calendário**~~: feito em 2.72.
+20. ~~**Agenda do médico**~~: feito em 2.74 (modal "Minha agenda" no menu lateral).

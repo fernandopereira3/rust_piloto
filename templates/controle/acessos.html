@@ -12,6 +12,9 @@
           <h1 class="font-extrabold text-lg sm:text-xl">Usuários</h1>
           <p class="text-sm text-slate-500 dark:text-slate-400">Funções e senha de cada login. Uma pessoa pode ter várias funções.</p>
         </div>
+        <button type="button" onclick="abrirCriar()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> Criar acesso
+        </button>
       </div>
 
       {% if let Some(texto) = erro %}
@@ -76,6 +79,34 @@
           </div>
         </form>
       </dialog>
+
+      {# modal "Criar acesso": posta em /cadastro/ (CadastroForm); se der erro, o servidor mostra a página /cadastro/ com a mensagem #}
+      <dialog id="modalCriar" class="w-[min(32rem,calc(100%-2rem))] max-h-[calc(100dvh-2rem)] rounded-2xl p-0 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 shadow-xl backdrop:bg-slate-900/50">
+        <form method="post" action="/cadastro/" class="p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="font-bold text-base">Criar acesso</h3>
+            <button type="button" onclick="document.getElementById('modalCriar').close()" aria-label="Fechar" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+          </div>
+          <label class="block space-y-1 text-xs font-semibold"><span>Usuário (login) <span class="font-normal text-slate-400">— sem espaços, não é o nome. Ex.: carla.gomes</span></span>
+            <input name="username" required autocomplete="off" minlength="2" maxlength="64" pattern="[A-Za-z0-9._-]{2,64}" title="Use de 2 a 64 caracteres: apenas letras sem acento, números, ponto (.), hífen (-) ou underline (_), sem espaços." class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <label class="block space-y-1 text-xs font-semibold"><span>Como gostaria de ser chamado(a)? <span class="font-normal text-slate-400">Ex.: Dra. Carla Gomes</span></span>
+            <input name="nome" required maxlength="150" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block space-y-1 text-xs font-semibold"><span>Senha <span class="font-normal text-slate-400">(mín. 8)</span></span>
+              <input type="password" name="password" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+            <label class="block space-y-1 text-xs font-semibold"><span>Confirmar senha</span>
+              <input type="password" name="confirm_password" required minlength="8" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"></label>
+          </div>
+{% include "controle/_funcoes.html" %}
+{% include "controle/_medico.html" %}
+          <div class="flex flex-wrap justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" onclick="document.getElementById('modalCriar').close()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Cancelar</button>
+            <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-sm transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Cadastrar
+            </button>
+          </div>
+        </form>
+      </dialog>
     </section>
 {% endblock %}
 
@@ -96,6 +127,15 @@
       document.getElementById('avisoMedicoAcessos').hidden = ehMedico !== '1';
       modal.showModal();
     }
+    // abre o "Criar acesso" limpo (link /controle/acessos/#novo também abre)
+    function abrirCriar() {
+      const modal = document.getElementById('modalCriar');
+      modal.querySelector('form').reset();
+      document.getElementById('e-medico').dispatchEvent(new Event('change')); // esconde os dados do médico
+      modal.showModal();
+    }
     function renderView() {}
-    function initView() {}
+    function initView() {
+      if (location.hash === '#novo') abrirCriar();
+    }
 {% endblock %}

@@ -7,7 +7,7 @@ use cot::request::extractors::{Path, RequestForm};
 use cot::response::{IntoResponse, Redirect, Response};
 use cot::auth::db::DatabaseUser;
 use cot::common_types::Password;
-use crate::models::{normalizar_telefone, parse_valor_reais, sem_acento, Clinica, Convenio, Funcao, Medico, Perfil};
+use crate::models::{normalizar_telefone, parse_valor_reais, sem_acento, validar_cor, Clinica, Convenio, Funcao, Medico, Perfil};
 
 #[derive(Debug, Template)]
 #[template(path = "controle/painel.html")]
@@ -23,8 +23,8 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
 }
 
 // ================= MÉDICOS =================
-// Lista e edição exclusiva dos dados do médico (CRM, especialidade, telefones e valor da consulta).
-// O cadastro inicial é feito junto com o login, em Criar acesso (/cadastro/).
+// Lista e edição exclusiva dos dados do médico (CRM, especialidade, telefones, valor da consulta e cor no calendário).
+// O cadastro inicial é feito junto com o login, em Usuários → Criar acesso (modal que posta em /cadastro/).
 
 #[derive(Form)]
 pub struct MedicoEditarForm {
@@ -35,6 +35,7 @@ pub struct MedicoEditarForm {
     pub telefone: String,
     pub telefone2: Option<String>,
     pub valor_consulta: Option<String>,
+    pub cor: Option<String>, // "#rrggbb" do <input type="color">
 }
 
 #[derive(Template)]
@@ -103,6 +104,7 @@ pub async fn medicos_submit(auth: Auth, db: Database, RequestForm(form): Request
     medico.telefone = telefone;
     medico.telefone2 = telefone2;
     medico.valor_consulta_centavos = valor_consulta_centavos;
+    medico.cor = dados.cor.as_deref().and_then(validar_cor); // inválida = volta à cor automática
     medico.save(&db).await?;
     // mantém o nome de exibição do Perfil sincronizado se o médico tiver login ligado
     if let Some(login) = medico.usuario {

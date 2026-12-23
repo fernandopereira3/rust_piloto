@@ -136,7 +136,7 @@
 
               <!-- Coluna 2: Paciente (Superfície clara com link para ficha e convênio/telefone) -->
               <td class="py-3.5 px-4 bg-white dark:bg-med-deep/55 group-hover:bg-med-ice/50 dark:group-hover:bg-white/[0.04] transition-colors">
-                <a href="/recepcao/pacientes/{{ a.paciente.codigo }}/ficha/" class="font-display font-bold text-[13px] text-med-abyss dark:text-white hover:text-med-petrol dark:hover:text-med-mint hover:underline transition">{{ a.paciente.nome }}</a>
+                <span class="font-display font-bold text-[13px] text-med-abyss dark:text-white">{{ a.paciente.nome }}</span>
                 <div class="mt-0.5 text-[11px] text-med-slate dark:text-slate-400">
                   {{ a.paciente.telefone }}{% if let Some(c) = a.paciente.convenio %} • <span class="font-semibold text-med-petrol/90 dark:text-med-ocean">{{ c }}</span>{% endif %}
                 </div>

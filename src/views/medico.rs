@@ -6,8 +6,10 @@ use cot::response::{IntoResponse, Redirect, Response};
 use super::recepcao::{montar_linhas, pacientes_dos_agendamentos, triagem_da_consulta, LinhaAgenda};
 use cot::db::{Auto, Database, Model, query};
 use cot::form::{Form, FormResult};
-use cot::request::extractors::{Path, RequestForm};
 use crate::models::{Agendamento, Clinica, Medico, Paciente, Prontuario, Receita, Triagem};
+use cot::request::extractors::{Path, RequestForm, UrlQuery};
+use std::collections::HashMap;
+use chrono::Datelike; // traz o .weekday() para as datas
 
 
 #[derive(Template)]
@@ -25,6 +27,21 @@ struct MedicoTemplate {
     receitas: Vec<Receita>,         // receitas já emitidas na consulta atual
     com_receita: Vec<String>,       // códigos das consultas da fila que têm receita (botão Imprimir)
     e_o_medico_do_pep: bool,        // true só quando o login é exatamente o médico dono deste PEP (para imprimir receita)
+    agenda: Option<AgendaSemana>,
+}
+
+// um dia da agenda semanal (≈ um grupo do {% regroup %} do Django)
+struct DiaAgenda {
+    data: chrono::NaiveDate,
+    consultas: Vec<LinhaAgenda>,
+}
+
+// a semana inteira + as datas dos botões ‹ semana anterior / próxima ›
+struct AgendaSemana {
+    dias: Vec<DiaAgenda>,
+    hoje: chrono::NaiveDate,
+    anterior: chrono::NaiveDate, // segunda-feira da semana anterior
+    proxima: chrono::NaiveDate,  // segunda-feira da próxima semana
 }
 
 // GET /medico/  → abre o PEP do médico ligado a este login
@@ -38,11 +55,11 @@ pub async fn painel(auth: Auth, db: Database) -> cot::Result<Response> {
     }
     // Admin sem médico ligado escolhe qual PEP abrir; quem é só Médico e não está ligado vê o aviso
     let medicos = if u.admin() { Medico::objects().all(&db).await? } else { vec![] };
-    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, em_triagem: false, atual: None, usuario: u, prontuario: None, triagem: None, receitas: vec![], com_receita: vec![], e_o_medico_do_pep: false }.render()?).into_response()
+    Html::new(MedicoTemplate { medicos, medico: None, fila: vec![], proximo: None, em_triagem: false, atual: None, usuario: u, prontuario: None, triagem: None, receitas: vec![], com_receita: vec![], e_o_medico_do_pep: false, agenda: None }.render()?).into_response()
 }
 
 // GET /medico/{codigo}/  → PEP desse médico, com a fila de hoje
-pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::Result<Response> {
+pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>, UrlQuery(params): UrlQuery<HashMap<String, String>>) -> cot::Result<Response> {
     let u = super::usuario(&auth, &db).await?; // ≈ @user_passes_test
     if !u.pode(super::PEP) {
         return super::negado(&u);
@@ -89,8 +106,25 @@ pub async fn pep(auth: Auth, db: Database, Path(codigo): Path<String>) -> cot::R
             com_receita.push(a.codigo.clone());
         }
     }
+    let base = params
+        .get("semana")
+        .and_then(|d| chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").ok()) // data inválida vira None
+        .unwrap_or(hoje);
+    let segunda = base - chrono::Duration::days(base.weekday().num_days_from_monday() as i64);
+    let ini_semana = segunda.and_time(chrono::NaiveTime::MIN);
+    let fim_semana = ini_semana + chrono::Duration::days(7);
+    let da_semana = query!(Agendamento, $medico == do_medico && $data_hora >= ini_semana && $data_hora < fim_semana).all(&db).await?;
+    let pacientes_semana = pacientes_dos_agendamentos(&db, &da_semana).await?;
+    let mut linhas = montar_linhas(da_semana, &pacientes_semana, std::slice::from_ref(&medico));
+    linhas.sort_by_key(|a| a.data_hora); // ≈ .order_by("data_hora")
+    let dias = (0..7)
+        .map(|i| segunda + chrono::Duration::days(i))
+        .map(|data| DiaAgenda { data, consultas: linhas.iter().filter(|a| a.data_hora.date() == data).cloned().collect() })
+        .filter(|d| d.data.weekday().num_days_from_monday() < 5 || !d.consultas.is_empty()) // sáb/dom só se tiver consulta
+        .collect();
+    let agenda = Some(AgendaSemana { dias, hoje, anterior: segunda - chrono::Duration::days(7), proxima: segunda + chrono::Duration::days(7) });
     let e_o_medico_do_pep = super::medico_logado(&u, &db).await?.is_some_and(|ml| ml.id == medico.id);
-    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, em_triagem, atual, usuario: u, prontuario, triagem, receitas, com_receita, e_o_medico_do_pep }.render()?).into_response()
+    Html::new(MedicoTemplate { medicos, medico: Some(medico), fila, proximo, em_triagem, atual, usuario: u, prontuario, triagem, receitas, com_receita, e_o_medico_do_pep, agenda }.render()?).into_response()
 }
 
 // ≈ Prontuario.objects.filter(agendamento__codigo=codigo).first()
