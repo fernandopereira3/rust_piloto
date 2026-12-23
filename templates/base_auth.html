@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eixo Clin{% if let Some(cn) = clinica_nome %} — {{ cn }}{% endif %}</title>
+  <title>MedFlow{% if let Some(cn) = clinica_nome %} — {{ cn }}{% endif %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=6" />
   <link rel="icon" type="image/png" href="/static/img/favicon.png?v=6" />
   <link rel="shortcut icon" href="/static/img/favicon.ico?v=6" />
@@ -96,7 +96,7 @@
     <!-- Marca Oficial -->
     <div class="flex flex-col items-center gap-3 mb-7">
       <div class="px-5 py-3.5 rounded-2xl bg-white/90 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/15 shadow-sm backdrop-blur-md">
-        <img src="/static/img/medflow-logo.svg?v=6" alt="Eixo Clin" class="h-12 w-auto object-contain" />
+        <img src="/static/img/medflow-logo.svg?v=6" alt="MedFlow" class="h-12 w-auto object-contain" />
       </div>
       <div class="text-center space-y-1">
         {% if let Some(cn) = clinica_nome %}
@@ -122,7 +122,7 @@
     </div>
 
     <p class="mt-5 text-center font-mono text-[10px] uppercase tracking-[0.2em] text-med-slate/80 dark:text-slate-400">
-      Eixo Clin • Gestão Clínica Integrada
+      MedFlow • Gestão Clínica Integrada
     </p>
   </main>
 

@@ -733,6 +733,10 @@ Onde está: model `Agendamento` em `src/models.rs`, migração `src/migrations/m
   - **Símbolo e favicons**: [icon.svg](static/img/icon.svg), [medflow-icon.svg](static/img/medflow-icon.svg), [favicon.svg](static/img/favicon.svg), [favicon.png](static/img/favicon.png) (`64×64`), [favicon.ico](static/img/favicon.ico) (`16/32/48px`) e [medflow-icon.png](static/img/medflow-icon.png) (`512×512`) regenerados com o novo símbolo centralizado e fundo transparente.
 - Atualização de cache-busting (`?v=6`), `alt="Eixo Clin"` e textos visíveis de marca (`<title>`, rodapés e cabeçalhos) de `"MedFlow"` para `"Eixo Clin"` nos templates [base_auth.html](templates/base_auth.html), [base_painel.html](templates/base_painel.html), [medico/receita_imprimir.html](templates/medico/receita_imprimir.html) e [paciente/painel.html](templates/paciente/painel.html) (mantendo chaves internas de `localStorage` e nomes dos arquivos em `static/img/`).
 
+### 2.69 Textos de marca voltados para `MedFlow` (22/12/2026)
+
+- Todas as 15 ocorrências textuais de `"Eixo Clin"` (`<title>`, `alt`, cabeçalhos e rodapés) nos 4 templates ([base_auth.html](templates/base_auth.html), [base_painel.html](templates/base_painel.html), [medico/receita_imprimir.html](templates/medico/receita_imprimir.html) e [paciente/painel.html](templates/paciente/painel.html)) foram trocadas de volta para `"MedFlow"`. (Os arquivos de imagem em `static/img/` continuam com a arte de `2.68` até serem revertidos/trocados.)
+
 ## 3. Conceitos de Rust que apareceram
 
 | Rust | Django/Python | Exemplo no projeto |

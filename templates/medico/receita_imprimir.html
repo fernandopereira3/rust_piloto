@@ -321,10 +321,10 @@
 
     <header class="cabecalho">
       <div class="marca-bloco">
-        <img class="logo" src="/static/img/medflow-logo.svg?v=6" alt="Eixo Clin" />
+        <img class="logo" src="/static/img/medflow-logo.svg?v=6" alt="MedFlow" />
         <div>
           <p class="clinica">{{ clinica.nome }}</p>
-          <p class="subclinica">Eixo Clin • Receituário Clínico</p>
+          <p class="subclinica">MedFlow • Receituário Clínico</p>
         </div>
       </div>
       <div class="medico-topo">
@@ -360,7 +360,7 @@
       {% if clinica.endereco.is_some() || clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some() %}
       {% if let Some(e) = clinica.endereco %}{{ e }}{% endif %}{% if clinica.endereco.is_some() && (clinica.telefone.is_some() || clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(t) = clinica.telefone %}Telefone {{ t }}{% endif %}{% if clinica.telefone.is_some() && (clinica.cnpj.is_some() || clinica.email.is_some()) %} • {% endif %}{% if let Some(c) = clinica.cnpj %}CNPJ {{ c }}{% endif %}{% if clinica.cnpj.is_some() && clinica.email.is_some() %} • {% endif %}{% if let Some(em) = clinica.email %}{{ em }}{% endif %}<br />
       {% endif %}
-      Eixo Clin • documento gerado automaticamente
+      MedFlow • documento gerado automaticamente
     </footer>
   </main>
 

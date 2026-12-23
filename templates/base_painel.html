@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eixo Clin — {% block titulo %}{% endblock %}</title>
+  <title>MedFlow — {% block titulo %}{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v=6" />
   <link rel="icon" type="image/png" href="/static/img/favicon.png?v=6" />
   <link rel="shortcut icon" href="/static/img/favicon.ico?v=6" />
@@ -168,7 +168,7 @@
 
         <!-- Marca Oficial: volta para o início do usuário -->
         <a href="{{ usuario.inicio() }}" aria-label="Ir para o início" class="flex items-center gap-2.5 sm:gap-3 min-w-0 group">
-          <img src="/static/img/medflow-logo.svg?v=6" alt="Eixo Clin" class="h-7 sm:h-8 w-auto shrink-0 object-contain" />
+          <img src="/static/img/medflow-logo.svg?v=6" alt="MedFlow" class="h-7 sm:h-8 w-auto shrink-0 object-contain" />
           {% if let Some(cn) = usuario.clinica_nome %}
           <span class="hidden sm:inline-block h-5 w-px bg-slate-200 dark:bg-white/15 shrink-0"></span>
           <span class="min-w-0 truncate font-display font-bold text-sm sm:text-[15px] tracking-tight text-med-abyss dark:text-white group-hover:text-med-petrol dark:group-hover:text-med-mint transition">{{ cn }}</span>
@@ -208,8 +208,8 @@
       <!-- Cabeçalho da gaveta (visível só no celular) -->
       <div class="md:hidden flex items-center justify-between gap-2 px-4 py-3.5 border-b border-slate-200/80 dark:border-white/10">
         <div class="flex items-center gap-2.5 min-w-0">
-          <img src="/static/img/medflow-logo.svg?v=6" alt="Eixo Clin" class="h-7 w-auto shrink-0 object-contain dark:hidden" />
-          <img src="/static/img/medflow-logo-dark.svg?v=6" alt="Eixo Clin" class="h-7 w-auto shrink-0 object-contain hidden dark:block" />
+          <img src="/static/img/medflow-logo.svg?v=6" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain dark:hidden" />
+          <img src="/static/img/medflow-logo-dark.svg?v=6" alt="MedFlow" class="h-7 w-auto shrink-0 object-contain hidden dark:block" />
           {% if let Some(cn) = usuario.clinica_nome %}
           <span class="min-w-0 truncate font-display font-bold text-xs text-med-abyss dark:text-slate-200">{{ cn }}</span>
           {% endif %}
